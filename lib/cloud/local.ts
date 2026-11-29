@@ -9,7 +9,11 @@ import { keyOf, emptyState, type Row, type SyncState, type Kind } from "./sync";
 const PROJECTS = "fabriq_projects";
 const STUDIO = "fabriq_studio_v1";
 /** single values kept as one record each (kind "pref", id = the key) */
-const PREFS = ["fabriq_shop", "fabriq_offcuts", "fabriq_finish", "fabriq_brand"];
+const PREFS = ["fabriq_shop", "fabriq_offcuts", "fabriq_finish", "fabriq_brand", "fabriq.quote.defaults.v1"];
+/** quotations (founder 2026-11-29: online too): the quotation maker's list, one record
+ *  each, and each job's quotation details (customer, extras), id "job." + its key */
+const QUOTES = "fabriq.quotes.v1";
+const JOB_QUOTE = "fabriq.quote.job.v1.";
 const STATE = "fabriq_cloud";
 
 const read = (k: string): unknown => { try { const v = localStorage.getItem(k); return v === null ? undefined : JSON.parse(v); } catch { return undefined; } };
@@ -27,6 +31,14 @@ export function snapshot(): Record<string, unknown> {
   const studio = read(STUDIO) as Studio | undefined;
   for (const s of studio?.systems ?? []) if (s?.id) out[keyOf("system", s.id)] = s;
   for (const p of studio?.profiles ?? []) if (p?.id) out[keyOf("profile", p.id)] = p;
+  const quotes = read(QUOTES);
+  if (Array.isArray(quotes)) for (const q of quotes as Item[]) if (q?.id) out[keyOf("quote", q.id)] = q;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k?.startsWith(JOB_QUOTE)) { const v = read(k); if (v !== undefined) out[keyOf("quote", "job." + k.slice(JOB_QUOTE.length))] = v; }
+    }
+  } catch { /* storage blocked */ }
   // prefs are kept as their raw text (some are plain strings, not JSON)
   for (const k of PREFS) { const v = rawRead(k); if (v !== null) out[keyOf("pref", k)] = v; }
   return out;
@@ -58,6 +70,23 @@ export function applyRows(rows: Row[]): number {
     studio.systems = merge(studio.systems, sy);
     studio.profiles = merge(studio.profiles, pf);
     write(STUDIO, studio);
+  }
+
+  const qs = by("quote");
+  if (qs.length) {
+    const list = ((read(QUOTES) as Item[] | undefined) ?? []).filter((q) => q?.id);
+    const map = new Map(list.map((q) => [q.id, q]));
+    let listChanged = false;
+    for (const r of qs) {
+      if (r.id.startsWith("job.")) {
+        const k = JOB_QUOTE + r.id.slice(4);
+        try { if (gone(r)) localStorage.removeItem(k); else write(k, r.data); } catch { /* storage full */ }
+        continue;
+      }
+      listChanged = true;
+      if (gone(r)) map.delete(r.id); else map.set(r.id, r.data as Item);
+    }
+    if (listChanged) write(QUOTES, [...map.values()].sort((a, b) => ((b as { updated?: number }).updated ?? 0) - ((a as { updated?: number }).updated ?? 0)));
   }
 
   for (const r of by("pref")) {

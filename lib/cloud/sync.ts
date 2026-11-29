@@ -11,7 +11,7 @@
  * so everything on the phone is uploaded — nothing is lost.
  */
 
-export type Kind = "project" | "system" | "profile" | "pref";
+export type Kind = "project" | "system" | "profile" | "pref" | "quote";
 export type Key = `${Kind}:${string}`;
 
 /** A record as the cloud holds it. */

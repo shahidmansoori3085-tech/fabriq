@@ -16,16 +16,20 @@ const ROWS: { hi: string; en: string }[] = [
     en: "The app works without a login. Then all your work (sizes, jobs, rates) stays only on your phone — nothing comes to us.",
   },
   {
-    hi: "\"Save online\" me login karne par hum rakhte hain: aapka mobile number, dukaan ka naam, address, aur aapke jobs / window series — taaki doosre phone par bhi mile aur phone kho jaye to kaam na khoye.",
-    en: "When you log in to \"Save online\" we keep: your mobile number, shop name, address, and your jobs / window series — so they are on your other phone too, and safe if a phone is lost.",
+    hi: "\"Save online\" me login karne par hum rakhte hain: aapka mobile number, dukaan ka naam, address, aur aapke jobs, quotation aur window series — taaki doosre phone par bhi mile aur phone kho jaye to kaam na khoye.",
+    en: "When you log in to \"Save online\" we keep: your mobile number, shop name, address, and your jobs, quotations and window series — so they are on your other phone too, and safe if a phone is lost.",
   },
   {
     hi: "Mobile number sirf login (SMS code) aur zarurat padne par aapse sampark ke liye hai.",
     en: "Your mobile number is used only for login (SMS code) and to contact you if needed.",
   },
   {
-    hi: "Data India me (Mumbai server) surakshit rakha jata hai. Har dukaan ka data sirf usi dukaan ke login se khulta hai.",
-    en: "Data is kept safely in India (Mumbai server). Each shop's data opens only with that shop's login.",
+    hi: "Data India me (Mumbai server) surakshit rakha jata hai. Koi doosri dukaan aapka data nahi dekh sakti.",
+    en: "Data is kept safely in India (Mumbai server). No other shop can see your data.",
+  },
+  {
+    hi: "FabriQ team aapki madad aur app behtar banane ke liye online save hui dukaan ki details, jobs aur quotation dekh sakti hai. Yeh team ke andar hi rehta hai.",
+    en: "To help you and improve the app, the FabriQ team can see an online-saved shop's details, jobs and quotations. It stays within the team.",
   },
   {
     hi: "Hum aapka number ya data kisi ko bechte ya dete nahi. Na ad ke liye, na kisi company ko.",

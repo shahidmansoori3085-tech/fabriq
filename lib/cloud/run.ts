@@ -83,7 +83,7 @@ export async function deleteMyData(): Promise<void> {
 
 export interface AdminShop {
   shop_id: string; name: string; mobile: string; address: string; city: string; created_at: string;
-  members: number; jobs: number; systems: number; last_active: string | null;
+  members: number; jobs: number; systems: number; quotes: number; last_active: string | null;
 }
 
 /** The admin list, or null when this login is not an admin. */
@@ -94,4 +94,14 @@ export async function adminShops(): Promise<AdminShop[] | null> {
   const { data, error } = await c.rpc("admin_shops");
   if (error) throw error;
   return (data ?? []) as AdminShop[];
+}
+
+export interface AdminRecord { kind: "project" | "quote" | "pref"; id: string; data: unknown; updated_at: string }
+
+/** One shop's jobs and quotations, for the admin page. */
+export async function adminShopRecords(shopId: string): Promise<AdminRecord[]> {
+  const c = cloud(); if (!c) return [];
+  const { data, error } = await c.rpc("admin_shop_records", { p_shop: shopId });
+  if (error) throw error;
+  return (data ?? []) as AdminRecord[];
 }

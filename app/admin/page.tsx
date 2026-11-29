@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState } from "react";
 import { cloudOn } from "@/lib/cloud/client";
 import { adminShops, currentUser, signOut, type AdminShop } from "@/lib/cloud/run";
 import { PhoneLogin } from "@/components/cloud";
+import { AdminShopView } from "@/components/admin-shop";
 
 type View = { kind: "loading" } | { kind: "off" } | { kind: "out" } | { kind: "denied"; who: string } | { kind: "list"; shops: AdminShop[]; week: number } | { kind: "error"; msg: string };
 
@@ -18,6 +19,8 @@ const day = (s: string | null) => (s ? new Date(s).toLocaleDateString("en-GB", {
 export default function AdminPage() {
   const [v, setV] = useState<View>({ kind: "loading" });
   const [q, setQ] = useState("");
+  /** the shop opened from the list */
+  const [open, setOpen] = useState<AdminShop | null>(null);
 
   const load = async () => {
     if (!cloudOn()) return setV({ kind: "off" });
@@ -64,7 +67,9 @@ export default function AdminPage() {
         <p className="card mt-4 p-4 text-sm">This page does not open for {v.who}.</p>
       )}
 
-      {v.kind === "list" && (
+      {v.kind === "list" && open && <AdminShopView shop={open} onBack={() => setOpen(null)} />}
+
+      {v.kind === "list" && !open && (
         <>
           <div className="mt-3 grid grid-cols-3 gap-2">
             {([
@@ -84,13 +89,13 @@ export default function AdminPage() {
             {shown.length === 0 && <p className="p-4 text-sm" style={{ color: "var(--ink-3)" }}>No shops yet.</p>}
             {shown.map((s, i) => (
               <div key={s.shop_id} className="flex items-center gap-3 px-4 py-3" style={i ? { borderTop: "1px solid var(--line)" } : undefined}>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-bold">{s.name || "No name"}</span>
+                <button type="button" onClick={() => { setOpen(s); window.scrollTo({ top: 0 }); }} className="min-w-0 flex-1 text-left">
+                  <span className="block truncate text-[15px] font-bold">{s.name || "No name"} <span className="text-xs font-semibold" style={{ color: "var(--accent)" }}>›</span></span>
                   <span className="block truncate text-xs" style={{ color: "var(--ink-3)" }}>{[s.address, s.city].filter(Boolean).join(", ") || "No address"}</span>
                   <span className="block text-xs tabnum" style={{ color: "var(--ink-3)" }}>
-                    Joined {day(s.created_at)} · last used {day(s.last_active)} · {s.jobs} jobs · {s.systems} series
+                    Joined {day(s.created_at)} · last used {day(s.last_active)} · {s.jobs} jobs · {s.quotes} quotations
                   </span>
-                </span>
+                </button>
                 {s.mobile && (
                   <span className="flex shrink-0 flex-col items-end gap-1">
                     <a href={`tel:+91${s.mobile}`} className="text-sm font-bold tabnum" style={{ color: "var(--accent)" }}>{s.mobile}</a>
