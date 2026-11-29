@@ -3093,7 +3093,8 @@ function QuotePanel({ shop, items, jobName }: { shop: ShopProfile; items: JobIte
   const rows = items.map((it) => {
     const [name, ...rest] = itemLabel(it).split(" · ");
     return {
-      id: it.id, name, detail: rest.join(" · "), size: openingText(it),
+      // the quotation names no jali (founder 2026-11-29)
+      id: it.id, name, detail: rest.filter((x) => !/jali|mesh/i.test(x)).join(" · "), size: openingText(it),
       drawing: <MiniElevation item={it} size={56} />,
       kind: rateKind(it, it.system === "studio" ? systemOfItem(it)?.name : undefined),
       qty: it.qty, sqft: sqftOf(it),

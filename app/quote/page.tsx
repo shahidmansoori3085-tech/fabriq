@@ -9,7 +9,7 @@
  * Everything is saved on this phone.
  */
 import Link from "next/link";
-import { useEffect, useId, useState, type ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import { loadShop, type ShopProfile } from "@/lib/shop";
 import {
   dropQuote, inr, loadDefaults, loadQuotes, newQuote, putQuote, quickDetail, quickKind, quoteTotals, saveDefaults, sqftOf,
@@ -42,8 +42,7 @@ function writeJSON(k: string, v: unknown) {
 
 /* ————————————————— a clean line drawing of each item ————————————————— */
 
-function QuickSketch({ it, size = 56 }: { it: Pick<QuickItem, "type" | "tracks" | "mesh" | "w" | "h">; size?: number }) {
-  const pid = useId().replace(/:/g, "");
+function QuickSketch({ it, size = 56 }: { it: Pick<QuickItem, "type" | "tracks" | "w" | "h">; size?: number }) {
   const ratio = it.w && it.h ? Math.max(0.45, Math.min(2.2, it.w / it.h)) : it.type === "door" ? 0.5 : 1.2;
   const W = ratio >= 1 ? 100 : 100 * ratio, H = ratio >= 1 ? 100 / ratio : 100;
   const x0 = (100 - W) / 2 + 2, y0 = (100 - H) / 2 + 2, w = W - 4, h = H - 4;
@@ -52,9 +51,8 @@ function QuickSketch({ it, size = 56 }: { it: Pick<QuickItem, "type" | "tracks" 
     const n = Math.max(1, it.tracks ?? 2);
     for (let i = 0; i < n; i++) {
       const px = x0 + 3 + (i * (w - 6)) / n, pw = (w - 6) / n;
-      const isMesh = it.mesh && i === n - 1;
-      rails.push(<rect key={i} x={px + 0.8} y={y0 + 3} width={pw - 1.6} height={h - 6} fill={isMesh ? `url(#m${pid})` : glass} stroke={frame} strokeWidth={1.6} />);
-      if (!isMesh) rails.push(<path key={`g${i}`} d={`M${px + pw * 0.3} ${y0 + h * 0.3} l${pw * 0.25} ${-h * 0.12}`} stroke="#fff" strokeWidth={2} strokeLinecap="round" />);
+      rails.push(<rect key={i} x={px + 0.8} y={y0 + 3} width={pw - 1.6} height={h - 6} fill={glass} stroke={frame} strokeWidth={1.6} />);
+      rails.push(<path key={`g${i}`} d={`M${px + pw * 0.3} ${y0 + h * 0.3} l${pw * 0.25} ${-h * 0.12}`} stroke="#fff" strokeWidth={2} strokeLinecap="round" />);
     }
   } else if (it.type === "door") {
     rails.push(<rect key="t" x={x0 + 4} y={y0 + 4} width={w - 8} height={h * 0.45} fill={glass} stroke={frame} strokeWidth={1.6} />);
@@ -69,11 +67,6 @@ function QuickSketch({ it, size = 56 }: { it: Pick<QuickItem, "type" | "tracks" 
   }
   return (
     <svg viewBox="0 0 104 104" width={size} height={size} aria-hidden style={{ display: "block" }}>
-      <defs>
-        <pattern id={`m${pid}`} width="4" height="4" patternUnits="userSpaceOnUse">
-          <rect width="4" height="4" fill="#f1f5f9" /><path d="M0 0L4 4M4 0L0 4" stroke="#94a3b8" strokeWidth="0.5" />
-        </pattern>
-      </defs>
       <rect x={x0} y={y0} width={w} height={h} rx={1.5} fill="#f8fafc" stroke={frame} strokeWidth={2.6} />
       {rails}
     </svg>
@@ -112,7 +105,7 @@ function ItemSheet({ start, d, setD, onSave, onClose, onDelete }: {
   const pickType = (t: Kind) => {
     const last = readJSON<Record<string, string>>(LAST_KEY, {});
     setOwn(false);
-    setIt((p) => ({ ...p, type: t, series: t === "other" ? "" : last[t] ?? SERIES[t][0], tracks: t === "window" ? p.tracks ?? 2 : undefined, mesh: t === "window" ? p.mesh : undefined }));
+    setIt((p) => ({ ...p, type: t, series: t === "other" ? "" : last[t] ?? SERIES[t][0], tracks: t === "window" ? p.tracks ?? 2 : undefined, mesh: undefined }));
   };
   const switchUnit = (u: SizeUnit) => {
     setSizes(parsed.map((r) => ({ w: r.wu ? formatSizeIn(r.wu, u) : r.w, h: r.hu ? formatSizeIn(r.hu, u) : r.h, qty: r.qty })));
@@ -163,20 +156,12 @@ function ItemSheet({ start, d, setD, onSave, onClose, onDelete }: {
       )}
 
       {it.type === "window" && (
-        <div className="mt-5 grid grid-cols-2 gap-3">
-          <div>
-            <div className="mb-2 text-[15px] font-bold">Kitne track?</div>
-            <div className="flex gap-1.5">
-              {[2, 3, 4].map((n) => <button key={n} type="button" className={`${chip(it.tracks === n)} flex-1 px-0`} onClick={() => setIt((p) => ({ ...p, tracks: n }))}>{n}</button>)}
-            </div>
+        <>
+          {q("Kitne track?")}
+          <div className="flex gap-2">
+            {[2, 3, 4].map((n) => <button key={n} type="button" className={`${chip(it.tracks === n)} w-16`} onClick={() => setIt((p) => ({ ...p, tracks: n }))}>{n}</button>)}
           </div>
-          <div>
-            <div className="mb-2 text-[15px] font-bold">Jali lagegi?</div>
-            <div className="flex gap-1.5">
-              {([[false, "No"], [true, "Yes"]] as const).map(([v, l]) => <button key={l} type="button" className={`${chip(!!it.mesh === v)} flex-1 px-0`} onClick={() => setIt((p) => ({ ...p, mesh: v }))}>{l}</button>)}
-            </div>
-          </div>
-        </div>
+        </>
       )}
 
       <div className="mb-2 mt-5 flex items-center justify-between">
@@ -278,7 +263,7 @@ export default function QuotePage() {
     const prev = cur?.items[cur.items.length - 1];
     return prev
       ? { ...prev, id: `i${Date.now().toString(36)}`, w: 0, h: 0, qty: 1 }
-      : { id: `i${Date.now().toString(36)}`, type: "window", series: last.window ?? "Domal", tracks: 2, mesh: false, w: 0, h: 0, qty: 1 };
+      : { id: `i${Date.now().toString(36)}`, type: "window", series: last.window ?? "Domal", tracks: 2, w: 0, h: 0, qty: 1 };
   };
 
   if (!ready) return <main className="mx-auto w-full max-w-xl flex-1 px-4 pt-3" />;

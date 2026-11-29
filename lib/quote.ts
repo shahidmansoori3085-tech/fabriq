@@ -118,7 +118,7 @@ export interface QuoteJob {
   discount: { kind: "%" | "₹"; value: number };
 }
 
-export const INCLUDE_CHOICES = ["Glass", "Mesh", "Hardware", "Fitting", "Transport"] as const;
+export const INCLUDE_CHOICES = ["Glass", "Hardware", "Fitting", "Transport"] as const;
 
 export const DEFAULT_TERMS = [
   "50% advance with the order, balance on fitting.",
@@ -142,7 +142,7 @@ export function loadDefaults(): QuoteDefaults {
   return {
     rates: d.rates && typeof d.rates === "object" ? d.rates : {},
     gst: !!d.gst,
-    includes: Array.isArray(d.includes) ? d.includes : ["Glass", "Hardware", "Fitting"],
+    includes: Array.isArray(d.includes) ? d.includes.filter((x) => (INCLUDE_CHOICES as readonly string[]).includes(x)) : ["Glass", "Hardware", "Fitting"],
     terms: typeof d.terms === "string" ? d.terms : DEFAULT_TERMS,
   };
 }
@@ -206,11 +206,10 @@ export function quickKind(it: QuickItem): string {
   return `${it.series ? `${it.series} ` : ""}${TYPE_NAME[it.type]}`;
 }
 
-/** "3 track · 2 glass + 1 mesh" */
+/** "3 track" — a quotation names no jali (founder 2026-11-29) */
 export function quickDetail(it: QuickItem): string {
   if (it.type !== "window" || !it.tracks) return "";
-  const glass = it.tracks - (it.mesh ? 1 : 0);
-  return `${it.tracks} track · ${glass} glass${it.mesh ? " + 1 mesh" : ""}`;
+  return `${it.tracks} track`;
 }
 
 const QKEY = "fabriq.quotes.v1";
