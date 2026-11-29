@@ -1,30 +1,26 @@
 /**
- * Cloud save on the phone: login with Google, the shop's details once, and
+ * Cloud save on the phone: login (lib/cloud/firebase.ts), the shop's details once, and
  * syncing (pull → merge → push). The merge rules are in ./sync.ts.
  */
 import { cloud } from "./client";
+import { fbLogout, fbUser } from "./firebase";
 import { reconcile, type Row } from "./sync";
 import { snapshot, applyRows, loadCloudLocal, saveCloudLocal, clearCloudLocal } from "./local";
 
 export interface ShopDetails { name: string; mobile: string; address: string }
 
-export async function signInWithGoogle(): Promise<void> {
-  const c = cloud(); if (!c) return;
-  await c.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin + window.location.pathname } });
-}
-
+/** Leave: the phone keeps its data; it just stops syncing. */
 export async function signOut(): Promise<void> {
-  const c = cloud(); if (!c) return;
-  await c.auth.signOut();
-  // the phone keeps its data; it just stops syncing
+  await fbLogout();
   clearCloudLocal();
 }
 
+/** Who is logged in: a mobile number (phone login) or an email (Google). */
 export async function currentUser(): Promise<{ id: string; email: string; name: string } | null> {
-  const c = cloud(); if (!c) return null;
-  const { data } = await c.auth.getSession();
-  const u = data.session?.user;
-  return u ? { id: u.id, email: u.email ?? "", name: (u.user_metadata?.full_name as string) ?? "" } : null;
+  const u = await fbUser();
+  if (!u) return null;
+  const who = u.phoneNumber ? u.phoneNumber.replace(/^\+91/, "") : u.email ?? "";
+  return { id: u.uid, email: who, name: u.displayName ?? "" };
 }
 
 /** The shop this login belongs to, or null when the shop details are still to be given. */
