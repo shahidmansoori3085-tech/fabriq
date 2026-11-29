@@ -3,7 +3,7 @@
  * syncing (pull → merge → push). The merge rules are in ./sync.ts.
  */
 import { cloud } from "./client";
-import { fbLogout, fbUser } from "./firebase";
+import { fbDeleteMe, fbLogout, fbUser } from "./firebase";
 import { reconcile, type Row } from "./sync";
 import { snapshot, applyRows, loadCloudLocal, saveCloudLocal, clearCloudLocal } from "./local";
 
@@ -69,4 +69,29 @@ export async function syncNow(): Promise<{ pulled: number; pushed: number; appli
   }
   saveCloudLocal({ shopId, state: r.state, lastSync: Date.now() });
   return { pulled: pulled.length, pushed: r.push.length, applied };
+}
+
+/** "Delete my data": the shop online (when nobody else is in it) and the login itself.
+ *  What is on this phone stays — it was here before the login. */
+export async function deleteMyData(): Promise<void> {
+  const c = cloud(); if (!c) return;
+  const { error } = await c.rpc("delete_my_data");
+  if (error) throw error;
+  clearCloudLocal();
+  await fbDeleteMe();
+}
+
+export interface AdminShop {
+  shop_id: string; name: string; mobile: string; address: string; city: string; created_at: string;
+  members: number; jobs: number; systems: number; last_active: string | null;
+}
+
+/** The admin list, or null when this login is not an admin. */
+export async function adminShops(): Promise<AdminShop[] | null> {
+  const c = cloud(); if (!c) return null;
+  const { data: ok } = await c.rpc("is_app_admin");
+  if (!ok) return null;
+  const { data, error } = await c.rpc("admin_shops");
+  if (error) throw error;
+  return (data ?? []) as AdminShop[];
 }

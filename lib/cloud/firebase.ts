@@ -85,3 +85,10 @@ function plain(e: unknown): string {
   if (code.includes("operation-not-allowed")) return "Phone login is not switched on yet.";
   return "Could not log in. Please try again.";
 }
+
+/** Remove the login itself (after the shop's data is deleted). If Firebase wants a
+ *  fresh login first, just log out — the data is already gone. */
+export async function fbDeleteMe(): Promise<void> {
+  const a = fbAuth(); if (!a?.currentUser) return;
+  try { await a.currentUser.delete(); } catch { await fbSignOut(a); }
+}

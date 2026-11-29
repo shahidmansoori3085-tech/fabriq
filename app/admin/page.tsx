@@ -1,0 +1,107 @@
+"use client";
+/**
+ * Every shop that saved online — name, mobile, city, when it joined, how much it
+ * uses the app (founder 2026-11-29: "phone numbers and all details should come to
+ * us"). Opens only for numbers in the database's app_admins list; the list itself
+ * comes from a database function that checks that again.
+ */
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { cloudOn } from "@/lib/cloud/client";
+import { adminShops, currentUser, signOut, type AdminShop } from "@/lib/cloud/run";
+import { PhoneLogin } from "@/components/cloud";
+
+type View = { kind: "loading" } | { kind: "off" } | { kind: "out" } | { kind: "denied"; who: string } | { kind: "list"; shops: AdminShop[]; week: number } | { kind: "error"; msg: string };
+
+const day = (s: string | null) => (s ? new Date(s).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "2-digit" }) : "—");
+
+export default function AdminPage() {
+  const [v, setV] = useState<View>({ kind: "loading" });
+  const [q, setQ] = useState("");
+
+  const load = async () => {
+    if (!cloudOn()) return setV({ kind: "off" });
+    try {
+      const u = await currentUser();
+      if (!u) return setV({ kind: "out" });
+      const shops = await adminShops();
+      const now = Date.now();
+      setV(shops ? { kind: "list", shops, week: shops.filter((s) => now - new Date(s.created_at).getTime() < 7 * 864e5).length } : { kind: "denied", who: u.email });
+    } catch (e) {
+      setV({ kind: "error", msg: (e as Error).message || "Could not load." });
+    }
+  };
+  // the login lives outside React (browser storage): read it once after mounting
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { void load(); }, []);
+
+  const shown = useMemo(() => {
+    if (v.kind !== "list") return [];
+    const t = q.trim().toLowerCase();
+    return t ? v.shops.filter((s) => `${s.name} ${s.mobile} ${s.address} ${s.city}`.toLowerCase().includes(t)) : v.shops;
+  }, [v, q]);
+
+  return (
+    <main className="mx-auto w-full max-w-xl flex-1 px-4 pb-16 pt-3">
+      <div className="flex items-center justify-between py-1">
+        <Link href="/" className="btn-ghost px-3 py-2 text-sm">← Home</Link>
+        <span className="text-base font-bold">Shops</span>
+        {v.kind === "list" || v.kind === "denied"
+          ? <button type="button" className="btn-ghost px-3 py-2 text-sm" onClick={() => void signOut().then(load)}>Log out</button>
+          : <span className="w-[72px]" />}
+      </div>
+
+      {v.kind === "loading" && <p className="mt-6 text-center text-sm" style={{ color: "var(--ink-3)" }}>Loading…</p>}
+      {v.kind === "off" && <p className="card mt-4 p-4 text-sm">Online save is not switched on for this version of the app.</p>}
+      {v.kind === "error" && <p className="card mt-4 p-4 text-sm" style={{ color: "var(--bad)" }}>{v.msg}</p>}
+      {v.kind === "out" && (
+        <div className="card mt-4 p-4">
+          <div className="text-sm font-bold">Log in to see the shops</div>
+          <PhoneLogin onIn={() => void load()} />
+        </div>
+      )}
+      {v.kind === "denied" && (
+        <p className="card mt-4 p-4 text-sm">This page does not open for {v.who}.</p>
+      )}
+
+      {v.kind === "list" && (
+        <>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {([
+              ["Shops", v.shops.length],
+              ["Joined this week", v.week],
+              ["Jobs saved", v.shops.reduce((a, s) => a + Number(s.jobs), 0)],
+            ] as const).map(([l, n]) => (
+              <div key={l} className="card p-3 text-center">
+                <div className="text-2xl font-extrabold tabnum">{n}</div>
+                <div className="text-[11px] font-semibold" style={{ color: "var(--ink-3)" }}>{l}</div>
+              </div>
+            ))}
+          </div>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, number, city"
+            className="dim-input mt-3 w-full px-3 py-2.5 text-base" aria-label="Search shops" />
+          <div className="card mt-3 overflow-hidden">
+            {shown.length === 0 && <p className="p-4 text-sm" style={{ color: "var(--ink-3)" }}>No shops yet.</p>}
+            {shown.map((s, i) => (
+              <div key={s.shop_id} className="flex items-center gap-3 px-4 py-3" style={i ? { borderTop: "1px solid var(--line)" } : undefined}>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-bold">{s.name || "No name"}</span>
+                  <span className="block truncate text-xs" style={{ color: "var(--ink-3)" }}>{[s.address, s.city].filter(Boolean).join(", ") || "No address"}</span>
+                  <span className="block text-xs tabnum" style={{ color: "var(--ink-3)" }}>
+                    Joined {day(s.created_at)} · last used {day(s.last_active)} · {s.jobs} jobs · {s.systems} series
+                  </span>
+                </span>
+                {s.mobile && (
+                  <span className="flex shrink-0 flex-col items-end gap-1">
+                    <a href={`tel:+91${s.mobile}`} className="text-sm font-bold tabnum" style={{ color: "var(--accent)" }}>{s.mobile}</a>
+                    <a href={`https://wa.me/91${s.mobile}`} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold" style={{ color: "var(--wa)" }}>WhatsApp</a>
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </main>
+  );
+}

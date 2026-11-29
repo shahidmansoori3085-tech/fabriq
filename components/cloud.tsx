@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from "react";
 import { cloudOn } from "@/lib/cloud/client";
-import { signOut, currentUser, myShop, createShop, syncNow, type ShopDetails } from "@/lib/cloud/run";
+import { signOut, currentUser, myShop, createShop, syncNow, deleteMyData, type ShopDetails } from "@/lib/cloud/run";
 import { sendCode, confirmCode } from "@/lib/cloud/firebase";
 import type { ConfirmationResult } from "firebase/auth";
 import { loadCloudLocal } from "@/lib/cloud/local";
@@ -81,6 +81,15 @@ export function CloudCard() {
             <button className="btn-ghost py-2.5 text-sm" disabled={busy} onClick={() => run(async () => { const r = await syncNow(); setMsg(r.applied ? "Updated from your other phone." : "Everything is saved."); if (r.applied) window.location.reload(); })}>Save now</button>
             <button className="btn-ghost py-2.5 text-sm" disabled={busy} onClick={() => run(async () => { await signOut(); await refresh(); })}>Log out</button>
           </div>
+          {/* the shop's right to have its data removed (privacy page, point 7) */}
+          <div className="mt-3 flex items-center justify-between gap-2 text-xs">
+            <a href="/privacy" className="underline" style={{ color: "var(--ink-3)" }}>Privacy</a>
+            <button type="button" className="font-semibold underline" style={{ color: "var(--bad)" }} disabled={busy}
+              onClick={() => {
+                if (!window.confirm("Delete your shop, jobs and login from online save?\n\nThis cannot be undone. What is on this phone stays.")) return;
+                void run(async () => { await deleteMyData(); setMsg("Your online data is deleted."); await refresh(); });
+              }}>Delete my data</button>
+          </div>
         </>
       )}
       {msg && <p className="mt-2 text-xs" style={{ color: "var(--ink-2)" }}>{msg}</p>}
@@ -93,7 +102,7 @@ export function CloudCard() {
  * fill it from the SMS (Android shows it above the keyboard, iPhone too), and the
  * login goes through by itself at the sixth digit.
  */
-function PhoneLogin({ onIn }: { onIn: (mobile: string) => void }) {
+export function PhoneLogin({ onIn }: { onIn: (mobile: string) => void }) {
   const [num, setNum] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState<ConfirmationResult | null>(null);
@@ -139,6 +148,9 @@ function PhoneLogin({ onIn }: { onIn: (mobile: string) => void }) {
           <button id="fabriq-send-code" type="button" disabled={!mobile || busy} onClick={() => void send()} className="btn-primary mt-3 w-full py-3 disabled:opacity-50">
             {busy ? "Sending…" : "Send code"}
           </button>
+          <p className="mt-2 text-center text-[11px] leading-snug" style={{ color: "var(--ink-3)" }}>
+            Your number is used only for login. We never share it. <a href="/privacy" className="font-semibold underline">Privacy</a>
+          </p>
         </>
       ) : (
         <>
