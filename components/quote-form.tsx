@@ -1,14 +1,17 @@
 "use client";
 /**
- * The quotation form — customer, rates, extra charges, discount, GST, what the
- * rate covers, terms — then the green Send button and the page the customer
- * gets. Used by the job's Quotation tab and by the stand-alone quotation maker.
+ * The quotation form — three plain steps (founder 2026-11-29: "confusing — make it
+ * professional and easy"): 1 customer, 2 items, 3 total (extra charges, discount and
+ * GST inside it). The total and one button stay at the bottom; the button shows the
+ * PDF the customer gets and sends it on WhatsApp from there.
+ * Used by the job's Quotation tab and by the stand-alone quotation maker.
  */
 import { useRef, useState, type ReactNode } from "react";
 import type { ShopProfile } from "@/lib/shop";
 import { INCLUDE_CHOICES, inr, quoteTotals, type QuoteDefaults, type QuoteJob } from "@/lib/quote";
 import { QuoteDoc, type QuoteRow } from "@/components/quote-doc";
 import { SendOrder } from "@/components/send-order";
+import { Sheet } from "@/components/studio-ui";
 import { elementToPdfBlob } from "@/lib/pdf";
 
 export type QuoteFormRow = QuoteRow & { kind: string; qty: number; sqft: number };
@@ -38,6 +41,17 @@ function pdfFile(name: string): string {
   return `${slug ? `${slug}-` : ""}quotation-${date}.pdf`;
 }
 
+/** A numbered step heading: what to do here, in order. */
+export function QuoteStep({ n, title, right }: { n: number; title: string; right?: ReactNode }) {
+  return (
+    <div className="mb-3 flex items-center gap-2.5">
+      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-extrabold text-white" style={{ background: "var(--ink)" }}>{n}</span>
+      <span className="flex-1 text-[15px] font-bold">{title}</span>
+      {right}
+    </div>
+  );
+}
+
 export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, nameFallback = "" }: {
   shop: ShopProfile;
   rows: QuoteFormRow[];
@@ -45,30 +59,26 @@ export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, n
   setD: (f: (p: QuoteDefaults) => QuoteDefaults) => void;
   j: QuoteJob;
   setJ: (f: (p: QuoteJob) => QuoteJob) => void;
-  /** the windows section, when the page draws its own (the quotation maker) */
+  /** step 2 drawn by the page itself (the quotation maker's items) */
   items?: ReactNode;
-  /** show the "rate per sq ft" card with one rate per kind */
+  /** step 2 as one rate per kind, for a job's own windows */
   rates?: boolean;
   nameFallback?: string;
 }) {
   const docRef = useRef<HTMLDivElement>(null);
+  const [preview, setPreview] = useState(false);
+  const [more, setMore] = useState(false);
   const kinds = [...new Set(rows.map((r) => r.kind))];
   const totals = quoteTotals({ lines: rows, rates: d.rates, extras: j.extras, discount: j.discount, gst: d.gst });
   const date = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
   const setExtra = (i: number, patch: Partial<{ name: string; amount: number }>) =>
     setJ((p) => ({ ...p, extras: p.extras.map((e, k) => (k === i ? { ...e, ...patch } : e)) }));
-  const field = (k: "customer" | "phone" | "site", label: string, ph: string, mode?: "tel") => (
-    <label className="flex flex-col gap-1 text-xs font-semibold" style={{ color: "var(--ink-2)" }}>
+  const input = (k: "customer" | "phone" | "site", label: string, ph: string, mode?: "tel") => (
+    <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-semibold" style={{ color: "var(--ink-3)" }}>
       {label}
       <input value={j[k]} onChange={(e) => setJ((p) => ({ ...p, [k]: e.target.value }))} placeholder={ph} inputMode={mode}
-        className="dim-input w-full px-3 py-2.5 text-base font-normal" />
+        className="dim-input w-full px-3 py-2.5 text-base font-normal" style={{ color: "var(--ink)" }} />
     </label>
-  );
-  const head = (t: string, sub?: string) => (
-    <div className="mb-2">
-      <div className="text-sm font-bold">{t}</div>
-      {sub && <div className="text-xs" style={{ color: "var(--ink-3)" }}>{sub}</div>}
-    </div>
   );
   const url = typeof window !== "undefined" ? window.location.origin : "";
   const waText = [
@@ -78,28 +88,26 @@ export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, n
     `*Total: ${inr(totals.grand)}*`,
     ...(url ? ["", `_Made with FabriQ — ${url}_`] : []),
   ].join("\n");
+  const ready = rows.length > 0 && totals.missing.length === 0;
 
   return (
-    <div className="flex flex-col gap-3">
-      {!shop.name && (
-        <p className="card p-3 text-sm" style={{ borderColor: "var(--accent)" }}>
-          Add your shop name and mobile in <b>Settings</b> (⚙ on the first screen). They print on top of the quotation.
-        </p>
-      )}
+    <div className="flex flex-col gap-3 pb-24">
+      {/* 1 · who it is for */}
       <div className="card p-4">
-        {head("Customer")}
+        <QuoteStep n={1} title="Customer" />
         <div className="flex flex-col gap-3">
-          {field("customer", "Name", "e.g. Sharma ji")}
-          {field("phone", "Mobile", "Optional", "tel")}
-          {field("site", "Site address", "Optional")}
+          {input("customer", "Name", "e.g. Sharma ji")}
+          <div className="flex gap-2">
+            {input("phone", "Mobile", "Optional", "tel")}
+            {input("site", "Site", "Optional")}
+          </div>
         </div>
       </div>
 
-      {items}
-
-      {rates && rows.length > 0 && (
+      {/* 2 · what is quoted */}
+      {items ?? (rates && rows.length > 0 && (
         <div className="card p-4">
-          {head("Rate per sq ft", "Saved for your next jobs.")}
+          <QuoteStep n={2} title="Rate per sq ft" right={<span className="text-xs" style={{ color: "var(--ink-3)" }}>saved for next time</span>} />
           <div className="flex flex-col gap-2">
             {kinds.map((k) => (
               <div key={k} className="flex items-center gap-3">
@@ -115,12 +123,10 @@ export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, n
               const l = totals.lines[i];
               return (
                 <div key={r.id} className="flex items-center gap-3 py-2 text-sm" style={{ borderTop: "1px solid var(--line)" }}>
-                  <span className="w-14 shrink-0">{r.drawing}</span>
+                  <span className="w-12 shrink-0">{r.drawing}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold leading-tight">{r.name}</span>
-                    <span className="block text-xs tabnum" style={{ color: "var(--ink-3)" }}>
-                      {r.size} · {l.qty} pc · {sqText(l.sqft * l.qty)} sq ft
-                    </span>
+                    <span className="block text-xs tabnum" style={{ color: "var(--ink-3)" }}>{r.size} · {l.qty} pc · {sqText(l.sqft * l.qty)} sq ft</span>
                   </span>
                   <span className="shrink-0 font-bold tabnum">{l.rate ? inr(l.amount) : "—"}</span>
                 </div>
@@ -128,90 +134,133 @@ export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, n
             })}
           </div>
         </div>
-      )}
+      ))}
 
-      {rows.length > 0 && (<>
+      {/* 3 · the money — everything that changes it in one place */}
+      {rows.length > 0 && (
         <div className="card p-4">
-          {head("Extra charges", "Fitting, transport, hardware — anything not in the rate.")}
-          <div className="flex flex-col gap-2">
-            {j.extras.map((e, i) => (
-              <div key={i} className="flex items-center gap-2">
-                <input aria-label="Charge name" value={e.name} onChange={(ev) => setExtra(i, { name: ev.target.value })} placeholder="Name"
-                  className="dim-input min-w-0 flex-1 px-3 py-2 text-base" />
-                <span className="text-sm" style={{ color: "var(--ink-3)" }}>₹</span>
-                <NumBox label={`Amount for ${e.name || "charge"}`} value={e.amount} onChange={(n) => setExtra(i, { amount: n })} placeholder="0" />
-                <button type="button" aria-label={`Remove ${e.name || "charge"}`} className="px-1 text-xl leading-none" style={{ color: "var(--ink-3)" }}
-                  onClick={() => setJ((p) => ({ ...p, extras: p.extras.filter((_, k) => k !== i) }))}>×</button>
-              </div>
-            ))}
+          <QuoteStep n={3} title="Total" />
+          <div className="flex items-center justify-between py-1.5 text-sm">
+            <span style={{ color: "var(--ink-2)" }}>Items · {sqText(totals.totalSqft)} sq ft</span>
+            <span className="font-semibold tabnum">{inr(totals.windows)}</span>
           </div>
-          <div className="mt-2 flex flex-wrap gap-2">
+
+          {j.extras.map((e, i) => (
+            <div key={i} className="flex items-center gap-2 py-1">
+              <input aria-label="Charge name" value={e.name} onChange={(ev) => setExtra(i, { name: ev.target.value })} placeholder="Charge name"
+                className="dim-input min-w-0 flex-1 px-3 py-2 text-sm" />
+              <NumBox label={`Amount for ${e.name || "charge"}`} value={e.amount} onChange={(n) => setExtra(i, { amount: n })} placeholder="₹ 0" className="w-24" />
+              <button type="button" aria-label={`Remove ${e.name || "charge"}`} className="px-1 text-xl leading-none" style={{ color: "var(--ink-3)" }}
+                onClick={() => setJ((p) => ({ ...p, extras: p.extras.filter((_, k) => k !== i) }))}>×</button>
+            </div>
+          ))}
+          <div className="flex flex-wrap gap-1.5 py-1.5">
             {["Fitting", "Transport", "Hardware", "Other"].filter((n) => n === "Other" || !j.extras.some((e) => e.name === n)).map((n) => (
-              <button key={n} type="button" className="chip px-3 py-1.5 text-sm font-semibold"
-                onClick={() => setJ((p) => ({ ...p, extras: [...p.extras, { name: n === "Other" ? "" : n, amount: 0 }] }))}>+ {n}</button>
+              <button key={n} type="button" className="chip px-2.5 py-1 text-xs font-semibold"
+                onClick={() => setJ((p) => ({ ...p, extras: [...p.extras, { name: n === "Other" ? "" : n, amount: 0 }] }))}>
+                + {n === "Other" ? "Other charge" : n}
+              </button>
             ))}
           </div>
-        </div>
 
-        <div className="card p-4">
-          {head("Discount and GST")}
-          <div className="flex items-center gap-2">
-            <span className="min-w-0 flex-1 text-sm font-semibold">Discount</span>
+          <div className="flex items-center gap-2 py-1.5" style={{ borderTop: "1px solid var(--line)" }}>
+            <span className="min-w-0 flex-1 text-sm" style={{ color: "var(--ink-2)" }}>Discount</span>
             <div className="flex rounded-full p-0.5" style={{ background: "var(--surface-3)" }}>
               {(["₹", "%"] as const).map((k) => (
-                <button key={k} type="button" aria-pressed={j.discount.kind === k} className="rounded-full px-3 py-1 text-sm font-bold"
+                <button key={k} type="button" aria-pressed={j.discount.kind === k} className="rounded-full px-2.5 py-0.5 text-xs font-bold"
                   style={j.discount.kind === k ? { background: "var(--surface)" } : { color: "var(--ink-3)" }}
                   onClick={() => setJ((p) => ({ ...p, discount: { ...p.discount, kind: k } }))}>{k}</button>
               ))}
             </div>
-            <NumBox label="Discount" value={j.discount.value} placeholder="0"
+            <NumBox label="Discount" value={j.discount.value} placeholder="0" className="w-24"
               onChange={(n) => setJ((p) => ({ ...p, discount: { ...p.discount, value: n } }))} />
           </div>
-          <label className="mt-3 flex items-center gap-3 text-sm font-semibold">
+          <label className="flex items-center gap-3 py-1.5 text-sm" style={{ color: "var(--ink-2)" }}>
             <input type="checkbox" checked={d.gst} onChange={(e) => setD((p) => ({ ...p, gst: e.target.checked }))} className="h-5 w-5 accent-[var(--accent)]" />
-            <span className="flex-1">Add GST 18%</span>
-            {d.gst && <span className="tabnum">{inr(totals.gst)}</span>}
+            <span className="flex-1">GST 18%</span>
+            <span className="font-semibold tabnum" style={{ color: "var(--ink)" }}>{d.gst ? inr(totals.gst) : "—"}</span>
           </label>
-          <div className="mt-3 flex items-baseline justify-between pt-3" style={{ borderTop: "1px solid var(--line)" }}>
+
+          <div className="mt-2 flex items-center justify-between rounded-xl px-4 py-3" style={{ background: "#0f172a", color: "#fff" }}>
             <span className="text-sm font-bold">Total</span>
-            <span className="text-xl font-extrabold tabnum">{inr(totals.grand)}</span>
+            <span className="text-2xl font-extrabold tabnum">{inr(totals.grand)}</span>
           </div>
         </div>
+      )}
 
-        <div className="card p-4">
-          {head("Rate includes", "Printed so the customer knows what the rate covers.")}
-          <div className="flex flex-wrap gap-2">
-            {INCLUDE_CHOICES.map((n) => {
-              const on = d.includes.includes(n);
-              return (
-                <button key={n} type="button" aria-pressed={on} className={`chip px-3 py-1.5 text-sm font-semibold ${on ? "selected" : ""}`}
-                  onClick={() => setD((p) => ({ ...p, includes: on ? p.includes.filter((x) => x !== n) : INCLUDE_CHOICES.filter((x) => x === n || p.includes.includes(x)) }))}>
-                  {on ? "✓ " : ""}{n}
-                </button>
-              );
-            })}
-          </div>
-          <label className="mt-4 flex flex-col gap-1 text-xs font-semibold" style={{ color: "var(--ink-2)" }}>
-            Terms · one per line
-            <textarea value={d.terms} rows={4} onChange={(e) => setD((p) => ({ ...p, terms: e.target.value }))}
-              className="dim-input w-full px-3 py-2 text-sm font-normal leading-snug" />
-          </label>
+      {/* what the rate covers and the terms: set once, rarely touched */}
+      {rows.length > 0 && (
+        <div className="card overflow-hidden">
+          <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more} className="flex w-full items-center gap-3 px-4 py-3 text-left">
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-bold">Rate includes and terms</span>
+              <span className="block truncate text-xs" style={{ color: "var(--ink-3)" }}>
+                {d.includes.length ? d.includes.join(", ") : "Nothing marked"} · {d.terms.split("\n").filter((t) => t.trim()).length} terms
+              </span>
+            </span>
+            <span className="text-sm font-semibold" style={{ color: "var(--accent)" }}>{more ? "Done" : "Change"}</span>
+          </button>
+          {more && (
+            <div className="px-4 pb-4">
+              <div className="flex flex-wrap gap-2">
+                {INCLUDE_CHOICES.map((n) => {
+                  const on = d.includes.includes(n);
+                  return (
+                    <button key={n} type="button" aria-pressed={on} className={`chip px-3 py-1.5 text-sm font-semibold ${on ? "selected" : ""}`}
+                      onClick={() => setD((p) => ({ ...p, includes: on ? p.includes.filter((x) => x !== n) : INCLUDE_CHOICES.filter((x) => x === n || p.includes.includes(x)) }))}>
+                      {on ? "✓ " : ""}{n}
+                    </button>
+                  );
+                })}
+              </div>
+              <label className="mt-3 flex flex-col gap-1 text-xs font-semibold" style={{ color: "var(--ink-3)" }}>
+                Terms · one per line
+                <textarea value={d.terms} rows={4} onChange={(e) => setD((p) => ({ ...p, terms: e.target.value }))}
+                  className="dim-input w-full px-3 py-2 text-sm font-normal leading-snug" style={{ color: "var(--ink)" }} />
+              </label>
+            </div>
+          )}
         </div>
+      )}
 
-        {totals.missing.length > 0
-          ? <p className="card p-3 text-center text-sm font-semibold" style={{ color: "var(--bad)" }}>Add the rate for {totals.missing.join(", ")} to send the quotation.</p>
-          : <SendOrder label="Send quotation" sub={`${j.no} · ${inr(totals.grand)}`}
+      {!shop.name && rows.length > 0 && (
+        <p className="px-1 text-xs" style={{ color: "var(--ink-3)" }}>
+          Tip: add your shop name and mobile in <b>Settings</b> (⚙ on the first screen). They print on top of the quotation.
+        </p>
+      )}
+
+      {/* always in reach: the total and the one next step */}
+      {rows.length > 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-30" style={{ background: "var(--surface)", borderTop: "1px solid var(--line)", paddingBottom: "env(safe-area-inset-bottom)" }}>
+          <div className="mx-auto flex max-w-xl items-center gap-3 px-4 py-2.5">
+            <span className="min-w-0 flex-1">
+              <span className="block text-[11px] font-semibold" style={{ color: "var(--ink-3)" }}>Total</span>
+              <span className="block text-xl font-extrabold leading-tight tabnum">{inr(totals.grand)}</span>
+            </span>
+            {ready ? (
+              <button type="button" onClick={() => setPreview(true)} className="btn-primary px-5 py-3 text-[15px] font-bold">See and send →</button>
+            ) : (
+              <span className="text-right text-xs font-semibold" style={{ color: "var(--bad)" }}>Add the rate for<br />{totals.missing.join(", ")}</span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {preview && (
+        <Sheet title="Your quotation" sub={`${j.no} · ${inr(totals.grand)}`} onClose={() => setPreview(false)}>
+          <div ref={docRef}>
+            <QuoteDoc shop={shop} no={j.no} date={date} customer={j.customer} phone={j.phone} site={j.site}
+              rows={rows} totals={totals} extras={j.extras}
+              discountLabel={j.discount.kind === "%" && j.discount.value ? ` ${j.discount.value}%` : ""}
+              includes={d.includes} terms={d.terms} />
+          </div>
+          <div className="sticky bottom-0 -mx-5 mt-3 px-5 pb-1 pt-2" style={{ background: "var(--surface)" }}>
+            <SendOrder label="Send on WhatsApp" sub={`${j.no} · ${inr(totals.grand)}`}
               filename={pdfFile(j.customer || nameFallback)} text={waText}
-              build={() => elementToPdfBlob(docRef.current!, { width: 760 })} />}
-
-        <div className="mt-1 text-xs font-semibold" style={{ color: "var(--ink-3)" }}>The customer gets this</div>
-        <div ref={docRef}>
-          <QuoteDoc shop={shop} no={j.no} date={date} customer={j.customer} phone={j.phone} site={j.site}
-            rows={rows} totals={totals} extras={j.extras}
-            discountLabel={j.discount.kind === "%" && j.discount.value ? ` ${j.discount.value}%` : ""}
-            includes={d.includes} terms={d.terms} />
-        </div>
-      </>)}
+              build={() => elementToPdfBlob(docRef.current!, { width: 760 })} />
+          </div>
+        </Sheet>
+      )}
     </div>
   );
 }

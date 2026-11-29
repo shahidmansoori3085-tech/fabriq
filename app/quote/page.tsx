@@ -15,7 +15,7 @@ import {
   dropQuote, inr, loadDefaults, loadQuotes, newQuote, putQuote, quickDetail, quickKind, quoteTotals, saveDefaults, sqftOf,
   type QuickItem, type QuoteDefaults, type QuoteJob, type SavedQuote,
 } from "@/lib/quote";
-import { NumBox, QuoteForm, type QuoteFormRow } from "@/components/quote-form";
+import { NumBox, QuoteForm, QuoteStep, type QuoteFormRow } from "@/components/quote-form";
 import { Sheet } from "@/components/studio-ui";
 import { formatFtIn, parseSizeIn, formatSizeIn, type SizeUnit } from "@/lib/engine/units";
 
@@ -312,9 +312,9 @@ export default function QuotePage() {
 
   const itemsCard = (
     <div className="card overflow-hidden">
-      <div className="flex items-center justify-between px-4 pb-2 pt-3">
-        <span className="text-sm font-bold">Items</span>
-        {rows.length > 0 && <span className="text-xs tabnum" style={{ color: "var(--ink-3)" }}>{sq(totals.totalSqft)} sq ft</span>}
+      <div className="px-4 pt-4 [&>div]:mb-2">
+        <QuoteStep n={2} title="Windows, doors, partitions"
+          right={rows.length > 0 ? <span className="text-xs tabnum" style={{ color: "var(--ink-3)" }}>{sq(totals.totalSqft)} sq ft</span> : undefined} />
       </div>
       {cur.items.map((it, i) => {
         const l = totals.lines[i];
