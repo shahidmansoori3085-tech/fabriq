@@ -58,6 +58,8 @@ import { loadShop, saveShop, type ShopProfile } from "@/lib/shop";
 import { InstallButton } from "@/components/install";
 import { ShareAppBanner, ShareAppCard, ShareHomeBanner } from "@/components/share-app";
 import { FeedbackCard } from "@/components/feedback";
+import { QuoteDoc } from "@/components/quote-doc";
+import { INCLUDE_CHOICES, inr, loadDefaults, loadJob, quoteTotals, rateKind, saveDefaults, saveJob, sqftOf, type QuoteDefaults, type QuoteJob } from "@/lib/quote";
 import { SeriesCheck, leaveList } from "@/components/series-check";
 
 /* ————————————————— item options ————————————————— */
@@ -570,7 +572,7 @@ export default function FabriQ() {
   const backToJob = () => {
     toSizes.current = true;
     // from the Cutting Sheet that is two pages back: past the Material List too
-    if (window.history.state?.tab === "cutting") window.history.go(-2);
+    if (window.history.state?.tab === "cutting" || window.history.state?.tab === "quote") window.history.go(-2);
     else if (window.history.state?.fabriq === "result") window.history.back();
     else setView("job");
     window.scrollTo({ top: 0 });
@@ -2277,7 +2279,12 @@ function timeAgo(ts: number): string {
 
 /* ————————————————— result ————————————————— */
 
-type Tab = "material" | "cutting";
+type Tab = "material" | "cutting" | "quote";
+/** the open tab, as the phone's history holds it (a reload comes back to it) */
+const historyTab = (): Tab => {
+  const t = typeof window !== "undefined" ? window.history.state?.tab : undefined;
+  return t === "cutting" || t === "quote" ? t : "material";
+};
 
 /** The cuts that matter in a system (what moves a piece or a pane). */
 const cutsKey = (s: StudioSystem) => JSON.stringify([s.sizes, s.parts.map((p) => [p.id, p.profile, p.meshProfile, p.length, p.count, p.enabled, p.angle])]);
@@ -2293,19 +2300,23 @@ function Result({ items, shop, jobName, onBack, onNew, onScrap, onItems }: {
   onScrap: (pct: number) => void;
 }) {
   // a reload on the Cutting Sheet comes back to the Cutting Sheet
-  const [tab, setTab] = useState<Tab>(() =>
-    typeof window !== "undefined" && window.history.state?.tab === "cutting" ? "cutting" : "material");
+  const [tab, setTab] = useState<Tab>(historyTab);
   // The Cutting Sheet is one more page: the phone's Back returns to the
   // Material List, not past it to the sizes.
   useEffect(() => {
-    const onPop = () => setTab(window.history.state?.tab === "cutting" ? "cutting" : "material");
+    const onPop = () => setTab(historyTab());
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
   const showTab = (t: Tab) => {
     if (t === tab) return;
-    if (t === "cutting") { markStep("cutting-sheet"); window.history.pushState({ fabriq: "result", tab: "cutting" }, ""); }
-    else if (window.history.state?.tab === "cutting") { window.history.back(); return; }
+    // the Cutting Sheet and the Quotation are one page past the Material List
+    if (t === "material") { if (historyTab() !== "material") { window.history.back(); return; } }
+    else {
+      markStep(t === "cutting" ? "cutting-sheet" : "quotation");
+      if (historyTab() === "material") window.history.pushState({ fabriq: "result", tab: t }, "");
+      else window.history.replaceState({ fabriq: "result", tab: t }, "");
+    }
     setTab(t);
     window.scrollTo({ top: 0 });
   };
@@ -2415,7 +2426,7 @@ function Result({ items, shop, jobName, onBack, onNew, onScrap, onItems }: {
           Sizes
         </button>
         <div className="min-w-0 flex-1 text-center">
-          <div className="truncate text-base font-bold">{jobName || (tab === "material" ? "Material List" : "Cutting Sheet")}</div>
+          <div className="truncate text-base font-bold">{jobName || (tab === "material" ? "Material List" : tab === "cutting" ? "Cutting Sheet" : "Quotation")}</div>
           <div className="text-xs" style={{ color: "var(--ink-3)" }}>{plural(openings, "pc")}</div>
         </div>
         {/* balances the back button so the title sits in the middle */}
@@ -2423,10 +2434,10 @@ function Result({ items, shop, jobName, onBack, onNew, onScrap, onItems }: {
       </div>
 
       <div className="no-print">
-        <div role="tablist" className="grid grid-cols-2 gap-1 rounded-[var(--radius)] p-1" style={{ background: "var(--surface-3)" }}>
-          {([["material", "Material List"], ["cutting", "Cutting Sheet"]] as const).map(([v, label]) => (
+        <div role="tablist" className="grid grid-cols-3 gap-1 rounded-[var(--radius)] p-1" style={{ background: "var(--surface-3)" }}>
+          {([["material", "Material List"], ["cutting", "Cutting Sheet"], ["quote", "Quotation"]] as const).map(([v, label]) => (
             <button key={v} role="tab" aria-selected={tab === v} onClick={() => showTab(v)}
-              className="rounded-[8px] py-2 text-sm font-bold"
+              className="rounded-[8px] px-1 py-2 text-[13px] font-bold leading-tight sm:text-sm"
               style={tab === v
                 ? { background: "var(--surface)", color: "var(--ink)", boxShadow: "0 1px 2px rgba(17, 24, 39, 0.08)" }
                 : { color: "var(--ink-3)" }}>
@@ -2453,18 +2464,20 @@ function Result({ items, shop, jobName, onBack, onNew, onScrap, onItems }: {
 
       {tab === "material"
         ? <MaterialPanel list={list} shop={shop} items={items} jobName={jobName} onItems={onItems} />
-        : <CuttingPanel list={list} shop={shop} items={items} jobName={jobName} onItems={onItems} />}
+        : tab === "cutting"
+          ? <CuttingPanel list={list} shop={shop} items={items} jobName={jobName} onItems={onItems} />
+          : <QuotePanel shop={shop} items={items} jobName={jobName} />}
 
-      {/* did it match their own sums? — what a new fabricator is checking */}
-      <FeedbackCard fix={fixLink}
+      {/* did it match their own sums? — what a new fabricator is checking (not asked on the quotation) */}
+      {tab !== "quote" && <FeedbackCard fix={fixLink}
         system={[...new Set(items.map((it) => `${it.type}-${it.system}`))].join("+")}
-        jobKey={String([...JSON.stringify(items)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7))} />
+        jobKey={String([...JSON.stringify(items)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7))} />}
 
       <ShareAppCard />
 
       {/* starting over is the last thing on the page, never one slip away at the top */}
       {/* the first list of a series asks, once looked at, whether its cuts match the shop */}
-      <SeriesCheck series={fixLink} size={firstWin ? `${formatFtInSut(firstWin.width)} × ${formatFtInSut(firstWin.height)}` : undefined} cuts={keyCuts} />
+      {tab !== "quote" && <SeriesCheck series={fixLink} size={firstWin ? `${formatFtInSut(firstWin.width)} × ${formatFtInSut(firstWin.height)}` : undefined} cuts={keyCuts} />}
       <button onClick={() => leaveList(onNew)} className="no-print btn-ghost mt-2 w-full py-3 text-sm">Start a new job</button>
     </div>
   );
@@ -2797,7 +2810,7 @@ function SendOrder({ label, sub, filename, text, build, compact }: {
   /** an order that left the phone (shared, or saved to attach) is counted once per tap */
   const counted = (r: ShareResult) => {
     if (r !== "shared" && r !== "downloaded") return;
-    const kind = /cutting-sheet/.test(filename) ? "sent/cutting-sheet" : /glass-order/.test(filename) ? "sent/glass-order" : "sent/aluminium-order";
+    const kind = /cutting-sheet/.test(filename) ? "sent/cutting-sheet" : /quotation/.test(filename) ? "sent/quotation" : /glass-order/.test(filename) ? "sent/glass-order" : "sent/aluminium-order";
     markStep(kind);
   };
   const go = async () => {
@@ -3142,6 +3155,201 @@ function CuttingPanel({ list, shop, items, jobName, onItems }: {
   );
 }
 
+/** A money or number box that lets "12." be typed on the way to "12.5". */
+function NumBox({ value, onChange, placeholder, label, wide }: {
+  value: number; onChange: (n: number) => void; placeholder?: string; label: string; wide?: boolean;
+}) {
+  // the box is the only thing that changes this number, so its own text is the truth
+  const [text, setText] = useState(value ? String(value) : "");
+  return (
+    <input aria-label={label} inputMode="decimal" value={text} placeholder={placeholder}
+      onChange={(e) => {
+        const t = e.target.value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1");
+        setText(t);
+        onChange(parseFloat(t) || 0);
+      }}
+      className={`dim-input ${wide ? "w-full" : "w-28"} px-3 py-2 text-right text-base tabnum`} />
+  );
+}
+
+/**
+ * The customer's quotation (founder 2026-11-29): each window's sq ft × the shop's rate for that
+ * kind, extra charges, discount and GST — then one tap sends the PDF on WhatsApp. Rates, GST,
+ * "rate includes" and terms are kept for the next job; the customer and extras stay with this job.
+ */
+function QuotePanel({ shop, items, jobName }: { shop: ShopProfile; items: JobItem[]; jobName: string }) {
+  const key = jobName.trim() || `job-${[...JSON.stringify(items.map((it) => [it.width, it.height, it.qty]))].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)}`;
+  const [d, setD] = useState<QuoteDefaults>(loadDefaults);
+  const [j, setJ] = useState<QuoteJob>(() => loadJob(key));
+  useEffect(() => { saveDefaults(d); }, [d]);
+  useEffect(() => { saveJob(key, j); }, [key, j]);
+  const docRef = useRef<HTMLDivElement>(null);
+
+  const rows = items.map((it) => {
+    const [name, ...rest] = itemLabel(it).split(" · ");
+    return {
+      id: it.id, name, detail: rest.join(" · "), size: openingText(it),
+      drawing: <MiniElevation item={it} size={56} />,
+      kind: rateKind(it, it.system === "studio" ? systemOfItem(it)?.name : undefined),
+      qty: it.qty, sqft: sqftOf(it),
+    };
+  });
+  const kinds = [...new Set(rows.map((r) => r.kind))];
+  const totals = quoteTotals({ lines: rows, rates: d.rates, extras: j.extras, discount: j.discount, gst: d.gst });
+  const date = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  const setRate = (k: string, n: number) => setD((p) => ({ ...p, rates: { ...p.rates, [k]: n } }));
+  const setExtra = (i: number, patch: Partial<{ name: string; amount: number }>) =>
+    setJ((p) => ({ ...p, extras: p.extras.map((e, k) => (k === i ? { ...e, ...patch } : e)) }));
+  const field = (k: "customer" | "phone" | "site", label: string, ph: string, mode?: "tel") => (
+    <label className="flex flex-col gap-1 text-xs font-semibold" style={{ color: "var(--ink-2)" }}>
+      {label}
+      <input value={j[k]} onChange={(e) => setJ((p) => ({ ...p, [k]: e.target.value }))} placeholder={ph} inputMode={mode}
+        className="dim-input w-full px-3 py-2.5 text-base font-normal" />
+    </label>
+  );
+  const head = (t: string, sub?: string) => (
+    <div className="mb-2">
+      <div className="text-sm font-bold">{t}</div>
+      {sub && <div className="text-xs" style={{ color: "var(--ink-3)" }}>{sub}</div>}
+    </div>
+  );
+  const waText = withBrand([
+    `*Quotation ${j.no}*${shop.name ? ` — ${shop.name}` : ""}`,
+    ...(j.customer ? [`For: ${j.customer}`] : []),
+    `${plural(items.reduce((a, it) => a + it.qty, 0), "pc")} · ${totals.totalSqft.toLocaleString("en-IN", { maximumFractionDigits: 2 })} sq ft`,
+    `*Grand total: ${inr(totals.grand)}*`,
+  ]).join("\n");
+
+  return (
+    <div className="flex flex-col gap-3">
+      {!shop.name && (
+        <p className="card p-3 text-sm" style={{ borderColor: "var(--accent)" }}>
+          Add your shop name and mobile in <b>Settings</b> (⚙ on the first screen). They print on top of the quotation.
+        </p>
+      )}
+      <div className="card p-4">
+        {head("Customer")}
+        <div className="flex flex-col gap-3">
+          {field("customer", "Name", "e.g. Sharma ji")}
+          {field("phone", "Mobile", "Optional", "tel")}
+          {field("site", "Site address", "Optional")}
+        </div>
+      </div>
+
+      <div className="card p-4">
+        {head("Rate per sq ft", "Saved for your next jobs.")}
+        <div className="flex flex-col gap-2">
+          {kinds.map((k) => (
+            <div key={k} className="flex items-center gap-3">
+              <span className="min-w-0 flex-1 text-sm font-semibold">{k}</span>
+              <span className="text-sm" style={{ color: "var(--ink-3)" }}>₹</span>
+              <NumBox label={`Rate per sq ft for ${k}`} value={d.rates[k] ?? 0} onChange={(n) => setRate(k, n)} placeholder="0" />
+            </div>
+          ))}
+        </div>
+        <div className="mt-3 flex flex-col">
+          {rows.map((r, i) => {
+            const l = totals.lines[i];
+            return (
+              <div key={r.id} className="flex items-center gap-3 py-2 text-sm" style={{ borderTop: "1px solid var(--line)" }}>
+                <span className="shrink-0">{r.drawing}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold leading-tight">{r.name}</span>
+                  <span className="block text-xs tabnum" style={{ color: "var(--ink-3)" }}>
+                    {r.size} · {l.qty} pc · {(l.sqft * l.qty).toLocaleString("en-IN", { maximumFractionDigits: 2 })} sq ft
+                  </span>
+                </span>
+                <span className="shrink-0 font-bold tabnum">{l.rate ? inr(l.amount) : "—"}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="card p-4">
+        {head("Extra charges", "Fitting, transport, hardware — anything not in the rate.")}
+        <div className="flex flex-col gap-2">
+          {j.extras.map((e, i) => (
+            <div key={i} className="flex items-center gap-2">
+              <input aria-label="Charge name" value={e.name} onChange={(ev) => setExtra(i, { name: ev.target.value })} placeholder="Name"
+                className="dim-input min-w-0 flex-1 px-3 py-2 text-base" />
+              <span className="text-sm" style={{ color: "var(--ink-3)" }}>₹</span>
+              <NumBox label={`Amount for ${e.name || "charge"}`} value={e.amount} onChange={(n) => setExtra(i, { amount: n })} placeholder="0" />
+              <button type="button" aria-label={`Remove ${e.name || "charge"}`} className="px-1 text-xl leading-none" style={{ color: "var(--ink-3)" }}
+                onClick={() => setJ((p) => ({ ...p, extras: p.extras.filter((_, k) => k !== i) }))}>×</button>
+            </div>
+          ))}
+        </div>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {["Fitting", "Transport", "Hardware", "Other"].filter((n) => n === "Other" || !j.extras.some((e) => e.name === n)).map((n) => (
+            <button key={n} type="button" className="chip px-3 py-1.5 text-sm font-semibold"
+              onClick={() => setJ((p) => ({ ...p, extras: [...p.extras, { name: n === "Other" ? "" : n, amount: 0 }] }))}>+ {n}</button>
+          ))}
+        </div>
+      </div>
+
+      <div className="card p-4">
+        {head("Discount and GST")}
+        <div className="flex items-center gap-2">
+          <span className="min-w-0 flex-1 text-sm font-semibold">Discount</span>
+          <div className="flex rounded-full p-0.5" style={{ background: "var(--surface-3)" }}>
+            {(["₹", "%"] as const).map((k) => (
+              <button key={k} type="button" aria-pressed={j.discount.kind === k}
+                className="rounded-full px-3 py-1 text-sm font-bold"
+                style={j.discount.kind === k ? { background: "var(--surface)" } : { color: "var(--ink-3)" }}
+                onClick={() => setJ((p) => ({ ...p, discount: { ...p.discount, kind: k } }))}>{k}</button>
+            ))}
+          </div>
+          <NumBox label="Discount" value={j.discount.value} onChange={(n) => setJ((p) => ({ ...p, discount: { ...p.discount, value: n } }))} placeholder="0" />
+        </div>
+        <label className="mt-3 flex items-center gap-3 text-sm font-semibold">
+          <input type="checkbox" checked={d.gst} onChange={(e) => setD((p) => ({ ...p, gst: e.target.checked }))} className="h-5 w-5 accent-[var(--accent)]" />
+          <span className="flex-1">Add GST 18%</span>
+          {d.gst && <span className="tabnum">{inr(totals.gst)}</span>}
+        </label>
+        <div className="mt-3 flex items-baseline justify-between pt-3" style={{ borderTop: "1px solid var(--line)" }}>
+          <span className="text-sm font-bold">Grand total</span>
+          <span className="text-xl font-extrabold tabnum">{inr(totals.grand)}</span>
+        </div>
+      </div>
+
+      <div className="card p-4">
+        {head("Rate includes", "Printed so the customer knows what the rate covers.")}
+        <div className="flex flex-wrap gap-2">
+          {INCLUDE_CHOICES.map((n) => {
+            const on = d.includes.includes(n);
+            return (
+              <button key={n} type="button" aria-pressed={on} className={`chip px-3 py-1.5 text-sm font-semibold ${on ? "selected" : ""}`}
+                onClick={() => setD((p) => ({ ...p, includes: on ? p.includes.filter((x) => x !== n) : INCLUDE_CHOICES.filter((x) => x === n || p.includes.includes(x)) }))}>
+                {on ? "✓ " : ""}{n}
+              </button>
+            );
+          })}
+        </div>
+        <label className="mt-4 flex flex-col gap-1 text-xs font-semibold" style={{ color: "var(--ink-2)" }}>
+          Terms · one per line
+          <textarea value={d.terms} rows={4} onChange={(e) => setD((p) => ({ ...p, terms: e.target.value }))}
+            className="dim-input w-full px-3 py-2 text-sm font-normal leading-snug" />
+        </label>
+      </div>
+
+      {totals.missing.length > 0
+        ? <p className="card p-3 text-center text-sm font-semibold" style={{ color: "var(--bad)" }}>Add the rate for {totals.missing.join(", ")} to send the quotation.</p>
+        : <SendOrder label="Send quotation" sub={`${j.no} · ${inr(totals.grand)}`}
+            filename={pdfName(j.customer || jobName, "quotation")} text={waText}
+            build={() => elementToPdfBlob(docRef.current!, { width: 760 })} />}
+
+      <div className="mt-1 text-xs font-semibold" style={{ color: "var(--ink-3)" }}>The customer gets this</div>
+      <div ref={docRef}>
+        <QuoteDoc shop={shop} no={j.no} date={date} customer={j.customer} phone={j.phone} site={j.site}
+          rows={rows} totals={totals} extras={j.extras}
+          discountLabel={j.discount.kind === "%" && j.discount.value ? ` ${j.discount.value}%` : ""}
+          includes={d.includes} terms={d.terms} />
+      </div>
+    </div>
+  );
+}
+
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg py-2" style={{ background: "var(--surface-2)" }}>
@@ -3284,13 +3492,14 @@ function SettingsModal({ shop, onSave, onClose }: {
 
         <h3 className="mt-5 text-sm font-bold">Your business</h3>
         <p className="mt-0.5 text-xs" style={{ color: "var(--ink-3)" }}>
-          Printed on order PDFs. All fields are optional.
+          Printed on order and quotation PDFs. All fields are optional.
         </p>
 
         <div className="mt-4 flex flex-col gap-3">
           {field("name", "Business name", "e.g. Al-Noor Aluminium")}
           {field("phone", "Mobile", "98765 43210", "tel")}
           {field("address", "Address", "Optional")}
+          {field("gstin", "GST number", "Optional · printed on the quotation")}
         </div>
 
         <CloudCard />

@@ -1,0 +1,180 @@
+/**
+ * The quotation a fabricator gives the customer (founder 2026-11-29).
+ *
+ * Every window is quoted the way shops in India quote: its area in sq ft times
+ * the shop's own rate for that kind of window. The rate is saved once per kind
+ * ("Domal", "Normal Sliding", …), so the next job is priced the moment it opens.
+ * Extra charges (fitting, transport), a discount and GST sit on top.
+ * The app never suggests a rate: every rupee on the quotation was typed by the shop.
+ */
+import type { JobItem } from "./engine/types";
+
+const UM_PER_FT = 304800;
+
+/** One window's area in sq ft, both sides as built, rounded to 2 places. */
+export function sqftOf(it: { width: number; height: number }): number {
+  return Math.round((it.width / UM_PER_FT) * (it.height / UM_PER_FT) * 100) / 100;
+}
+
+export interface QuoteLine {
+  id: string;
+  /** the rate this line is priced at is saved under this name */
+  kind: string;
+  qty: number;
+  /** one piece */
+  sqft: number;
+  rate: number;
+  amount: number;
+}
+
+export interface Extra { name: string; amount: number }
+
+export interface QuoteInput {
+  lines: { id: string; kind: string; qty: number; sqft: number }[];
+  rates: Record<string, number>;
+  extras: Extra[];
+  discount: { kind: "%" | "₹"; value: number };
+  gst: boolean;
+}
+
+export const GST_PCT = 18;
+
+export interface QuoteTotals {
+  lines: QuoteLine[];
+  windows: number;
+  extras: number;
+  subtotal: number;
+  discount: number;
+  taxable: number;
+  gst: number;
+  grand: number;
+  totalSqft: number;
+  /** kinds that still have no rate */
+  missing: string[];
+}
+
+const money = (n: number) => Math.round(n * 100) / 100;
+
+export function quoteTotals(q: QuoteInput): QuoteTotals {
+  const lines = q.lines.map((l) => {
+    const rate = Math.max(0, q.rates[l.kind] || 0);
+    return { ...l, rate, amount: money(l.sqft * l.qty * rate) };
+  });
+  const windows = money(lines.reduce((a, l) => a + l.amount, 0));
+  const extras = money(q.extras.reduce((a, e) => a + Math.max(0, e.amount || 0), 0));
+  const subtotal = money(windows + extras);
+  const d = Math.max(0, q.discount.value || 0);
+  const discount = money(Math.min(subtotal, q.discount.kind === "%" ? subtotal * Math.min(d, 100) / 100 : d));
+  const taxable = money(subtotal - discount);
+  const gst = q.gst ? money(taxable * GST_PCT / 100) : 0;
+  return {
+    lines, windows, extras, subtotal, discount, taxable, gst,
+    grand: Math.round(taxable + gst),
+    totalSqft: money(lines.reduce((a, l) => a + l.sqft * l.qty, 0)),
+    missing: [...new Set(lines.filter((l) => !l.rate).map((l) => l.kind))],
+  };
+}
+
+/** ₹ 1,23,456 — Indian grouping. */
+export const inr = (n: number) => "₹ " + Math.round(n).toLocaleString("en-IN");
+
+/** Indian-system amount in words: "One Lakh Twenty Thousand Rupees Only". */
+export function amountInWords(n: number): string {
+  n = Math.round(n);
+  if (n <= 0) return "Zero Rupees Only";
+  const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine",
+    "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+  const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+  const two = (x: number): string => (x < 20 ? ones[x] : `${tens[Math.floor(x / 10)]}${x % 10 ? " " + ones[x % 10] : ""}`);
+  const three = (x: number): string => (x >= 100 ? `${ones[Math.floor(x / 100)]} Hundred${x % 100 ? " " + two(x % 100) : ""}` : two(x));
+  const parts: string[] = [];
+  const crore = Math.floor(n / 1e7); n %= 1e7;
+  const lakh = Math.floor(n / 1e5); n %= 1e5;
+  const thousand = Math.floor(n / 1000); n %= 1000;
+  if (crore) parts.push(`${three(crore)} Crore`);
+  if (lakh) parts.push(`${three(lakh)} Lakh`);
+  if (thousand) parts.push(`${three(thousand)} Thousand`);
+  if (n) parts.push(three(n));
+  return parts.join(" ") + " Rupees Only";
+}
+
+/* ————————————————— saved on the phone ————————————————— */
+
+/** What the shop sets once and every quotation reuses. */
+export interface QuoteDefaults {
+  rates: Record<string, number>;
+  gst: boolean;
+  includes: string[];
+  terms: string;
+}
+
+/** What belongs to one job's quotation. */
+export interface QuoteJob {
+  no: string;
+  customer: string;
+  phone: string;
+  site: string;
+  extras: Extra[];
+  discount: { kind: "%" | "₹"; value: number };
+}
+
+export const INCLUDE_CHOICES = ["Glass", "Mesh", "Hardware", "Fitting", "Transport"] as const;
+
+export const DEFAULT_TERMS = [
+  "50% advance with the order, balance on fitting.",
+  "Sizes may change after final site measurement; billing on final size.",
+  "This quotation is valid for 15 days.",
+].join("\n");
+
+const DKEY = "fabriq.quote.defaults.v1";
+const JKEY = "fabriq.quote.job.v1.";
+const NKEY = "fabriq.quote.counter.v1";
+
+function read<T>(key: string): T | null {
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) as T : null; } catch { return null; }
+}
+function write(key: string, v: unknown) {
+  try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* storage full or blocked */ }
+}
+
+export function loadDefaults(): QuoteDefaults {
+  const d = read<Partial<QuoteDefaults>>(DKEY) ?? {};
+  return {
+    rates: d.rates && typeof d.rates === "object" ? d.rates : {},
+    gst: !!d.gst,
+    includes: Array.isArray(d.includes) ? d.includes : ["Glass", "Hardware", "Fitting"],
+    terms: typeof d.terms === "string" ? d.terms : DEFAULT_TERMS,
+  };
+}
+export const saveDefaults = (d: QuoteDefaults) => write(DKEY, d);
+
+/** Q-2611-07: year-month and a running number on this phone. */
+function nextNo(): string {
+  const n = (read<number>(NKEY) ?? 0) + 1;
+  write(NKEY, n);
+  const d = new Date();
+  return `Q-${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, "0")}-${String(n).padStart(2, "0")}`;
+}
+
+export function loadJob(key: string): QuoteJob {
+  const j = read<Partial<QuoteJob>>(JKEY + key);
+  return {
+    no: j?.no || nextNo(),
+    customer: j?.customer ?? "",
+    phone: j?.phone ?? "",
+    site: j?.site ?? "",
+    extras: Array.isArray(j?.extras) ? j!.extras! : [],
+    discount: j?.discount ?? { kind: "₹", value: 0 },
+  };
+}
+export const saveJob = (key: string, j: QuoteJob) => write(JKEY + key, j);
+
+/** The rate name of a window: its series, without track or shutter details. */
+export function rateKind(it: JobItem, seriesName?: string): string {
+  if (it.type === "door") return it.system === "z_section" ? "Z-Section Door" : "Door";
+  if (it.type === "partition") return it.system === "z_section" ? "Z-Section Partition" : "Partition";
+  if (it.system === "z_section") return `Z-Section Window ${it.meta.zSize === "heavy" ? "40×55" : "40×40"}`;
+  if (it.system === "studio") return seriesName ?? "Window";
+  if (it.system === "domal") return "Domal";
+  return it.meta.shutterSection === "60" ? 'Normal Sliding 2½"' : "Normal Sliding";
+}

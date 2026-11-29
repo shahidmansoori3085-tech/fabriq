@@ -13,6 +13,8 @@ export type Step =
   | "sent/aluminium-order"
   | "sent/glass-order"
   | "sent/cutting-sheet"
+  | "quotation"
+  | "sent/quotation"
   | `shared-app/${"banner" | "card" | "home"}`;
 
 /**
