@@ -34,7 +34,8 @@ import { BUILT_IN_PROFILES } from "@/lib/studio/templates";
 import { evaluate } from "@/lib/studio/evaluate";
 import { markInstalls, markMade, markSource, markStep, markVisitor } from "@/lib/track";
 import { takeCarriedJob } from "@/lib/inapp";
-import { InAppNotice, OpenInChromeSheet, useInApp } from "@/components/open-in-browser";
+import { InAppNotice } from "@/components/open-in-browser";
+import { SendOrder } from "@/components/send-order";
 import { getSection, setJobBarLengths, jobBarLengths, jobMeta, usualBarFt } from "@/lib/engine/sections";
 import { PIPE_MAX_FT, pipeMark, pipeText } from "@/lib/engine/pipe";
 import { PipeLength } from "@/components/pipe-length";
@@ -49,7 +50,7 @@ import { DotsMenu, SystemSheet, SectionSheet } from "@/components/details";
 import { loadLibrary as loadStudioLibrary, findProfile as findStudioProfile } from "@/lib/studio/store";
 import { EngineeringSheet } from "@/components/eng-sheet";
 import { SupplierOrderDoc } from "@/components/supplier-doc";
-import { sharePdfToWhatsApp, elementToPdfBlob, whatsAppLink, type ShareResult } from "@/lib/pdf";
+import { elementToPdfBlob } from "@/lib/pdf";
 import {
   loadProjects, saveProject, patchProject, removeProject, newProjectId, autoTitle, totalSqft,
   type ProjectRec,
@@ -58,8 +59,8 @@ import { loadShop, saveShop, type ShopProfile } from "@/lib/shop";
 import { InstallButton } from "@/components/install";
 import { ShareAppBanner, ShareAppCard, ShareHomeBanner } from "@/components/share-app";
 import { FeedbackCard } from "@/components/feedback";
-import { QuoteDoc } from "@/components/quote-doc";
-import { INCLUDE_CHOICES, inr, loadDefaults, loadJob, quoteTotals, rateKind, saveDefaults, saveJob, sqftOf, type QuoteDefaults, type QuoteJob } from "@/lib/quote";
+import { QuoteForm } from "@/components/quote-form";
+import { loadDefaults, loadJob, rateKind, saveDefaults, saveJob, sqftOf, type QuoteDefaults, type QuoteJob } from "@/lib/quote";
 import { SeriesCheck, leaveList } from "@/components/series-check";
 
 /* ————————————————— item options ————————————————— */
@@ -654,7 +655,6 @@ export default function FabriQ() {
 
   /** Close the open job — it stays saved under Recent jobs — and show the first screen. */
   const goHome = () => {
-    jobGoal.value = "material";
     setItems([]);
     setJobName("");
     forgetJob();
@@ -686,8 +686,7 @@ export default function FabriQ() {
     lastSaved.current = JSON.stringify([p.items, p.customer ?? ""]);
     setItems(p.items);
     setJobName(p.customer ?? "");
-    // picked under "Make a quotation": an old job opens on its Quotation
-    showResult(p.items, jobGoal.value === "quote" ? "quote" : undefined);
+    showResult(p.items);
   };
 
   return (
@@ -748,9 +747,6 @@ export default function FabriQ() {
  *  unmounts this screen, and "add same again" must remember Domal / 3 Track /
  *  fixed top without asking again. */
 const lastForm: { type: OpeningType; opts: Opts } = { type: "window", opts: DEFAULT_OPTS };
-/** What this job was started for (founder 2026-11-29): a material list, or a quotation for the
- *  customer — then the list's main button opens the Quotation. Kept while the job screen comes and goes. */
-const jobGoal: { value: "material" | "quote" } = { value: "material" };
 
 /** One plain sentence for a layout that doesn't fit, naming the part. */
 function layoutError(e: unknown): string {
@@ -970,8 +966,6 @@ function JobScreen({
   const [type, setType] = useState<OpeningType>(() => lastForm.type);
   const [o, setO] = useState<Opts>(() => lastForm.opts);
   useEffect(() => { lastForm.type = type; lastForm.opts = o; }, [type, o]);
-  const [goal, setGoal] = useState<"material" | "quote">(() => jobGoal.value);
-  useEffect(() => { jobGoal.value = goal; }, [goal]);
   /** The add/edit flow, when open: which screen, and which item is being edited. */
   /** `start` is the screen the flow opened on — Back from it leaves the flow,
    *  never steps into a question that was answered before it opened. */
@@ -1857,50 +1851,37 @@ function JobScreen({
       {items.length === 0 ? (
         /* first screen: what are you making — tap one to start */
         <>
-          <div className="card flex flex-col gap-4 p-4" style={goal === "quote" ? { borderColor: "var(--accent)" } : undefined}>
-            {goal === "quote" ? (
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="text-xs font-bold uppercase tracking-wide" style={{ color: "var(--accent)" }}>Quotation</div>
-                  <h1 className="text-xl font-bold">Quotation me kya banana hai?</h1>
-                </div>
-                <button type="button" onClick={() => setGoal("material")} className="btn-ghost shrink-0 px-3 py-1.5 text-sm">Cancel</button>
-              </div>
-            ) : (
-              <h1 className="text-xl font-bold">Kya banana hai?</h1>
-            )}
+          <div className="card flex flex-col gap-4 p-4">
+            <h1 className="text-xl font-bold">Kya banana hai?</h1>
             <TypeCards onPick={startType} big />
           </div>
-          {/* the customer's quotation: the same sizes, priced (founder 2026-11-29) */}
-          {goal === "material" && (
-            <button type="button" onClick={() => { setGoal("quote"); window.scrollTo({ top: 0, behavior: "smooth" }); }}
-              className="card flex items-center gap-3 px-4 py-3 text-left">
-              <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5" /><path d="M9 12h7M9 16h4" /><path d="M14.5 16.5h2.5" />
-                </svg>
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-bold">Make a quotation</span>
-                <span className="block text-xs" style={{ color: "var(--ink-3)" }}>For your customer · rate per sq ft, GST, PDF on WhatsApp</span>
-              </span>
-              <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
-            </button>
-          )}
+          {/* the customer's quotation — its own short flow, apart from the material list (founder 2026-11-29) */}
+          <a href="/quote" className="card flex items-center gap-3 px-4 py-3 text-left">
+            <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5" /><path d="M9 12h7M9 16h4" />
+              </svg>
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-bold">Make a quotation</span>
+              <span className="block text-xs" style={{ color: "var(--ink-3)" }}>Size and rate · PDF for your customer on WhatsApp</span>
+            </span>
+            <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
+          </a>
         </>
       ) : (
         <>
           {/* the way out of a job: it is saved, and waits under Recent jobs */}
           <div className="-mb-1 flex items-center justify-between">
-            <button onClick={() => { setGoal("material"); onHome(); }} className="btn-ghost flex items-center gap-1 px-3 py-1.5 text-sm">
+            <button onClick={onHome} className="btn-ghost flex items-center gap-1 px-3 py-1.5 text-sm">
               <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
               Home
             </button>
             <span className="text-xs" style={{ color: "var(--ink-3)" }}>Saved · in Recent jobs</span>
           </div>
           {/* the next step, first on the page — never scrolled away by a long list */}
-          {/* a job started as a quotation opens the Quotation; the other way stays one tap away */}
-          {(goal === "quote" ? ["quote", "material"] as const : ["material", "quote"] as const).map((g, i) => i === 0 ? (
+          {/* the material list first; this job's quotation one tap away */}
+          {(["material", "quote"] as const).map((g, i) => i === 0 ? (
             <button key={g} onClick={() => onDone(g === "quote" ? "quote" : undefined)}
               className="btn-primary flex w-full items-center gap-3 px-4 py-2.5 text-left">
               <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
@@ -2829,110 +2810,6 @@ function MaterialPanel({ list, shop, items, jobName, onItems }: {
 }
 
 /** WhatsApp's speech-bubble mark, white on the green button. */
-function WhatsAppMark({ size = 20 }: { size?: number }) {
-  return (
-    <svg aria-hidden width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className="shrink-0">
-      <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.5l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z" />
-    </svg>
-  );
-}
-
-/**
- * Builds the PDF and hands that same file to WhatsApp. Every outcome is told
- * truthfully: sent, cancelled (nothing said), "tap again" when the phone
- * wants a fresh tap, saved-with-a-chat-link on desktop, or failed.
- */
-function SendOrder({ label, sub, filename, text, build, compact }: {
-  label: string; sub: string; filename: string; text: string; build: () => Blob | Promise<Blob>;
-  /** a small green button beside a list's title */
-  compact?: boolean;
-}) {
-  const [state, setState] = useState<ShareResult | "idle" | "working" | "error">("idle");
-  /** Instagram's browser cannot hand a PDF on: that tap goes to Chrome first. */
-  const inApp = useInApp();
-  const [toChrome, setToChrome] = useState(false);
-  /** Kept after a "needs-tap" so the second tap shares at once, inside the tap. */
-  const built = useRef<Blob | null>(null);
-
-  /** an order that left the phone (shared, or saved to attach) is counted once per tap */
-  const counted = (r: ShareResult) => {
-    if (r !== "shared" && r !== "downloaded") return;
-    const kind = /cutting-sheet/.test(filename) ? "sent/cutting-sheet" : /quotation/.test(filename) ? "sent/quotation" : /glass-order/.test(filename) ? "sent/glass-order" : "sent/aluminium-order";
-    markStep(kind);
-  };
-  const go = async () => {
-    if (inApp) { setToChrome(true); return; }
-    if (state === "needs-tap" && built.current) {
-      const r = await sharePdfToWhatsApp(built.current, filename, text);
-      counted(r);
-      setState(r === "cancelled" ? "idle" : r);
-      return;
-    }
-    setState("working");
-    try {
-      built.current = await build();
-      const r = await sharePdfToWhatsApp(built.current, filename, text);
-      counted(r);
-      setState(r === "cancelled" ? "idle" : r);
-    } catch {
-      setState("error");
-    }
-  };
-
-  const said = (
-    <>
-      {state === "downloaded" && (
-        <p className="mt-1.5 text-center text-xs" style={{ color: "var(--ink-3)" }}>
-          PDF saved.{" "}
-          <a href={whatsAppLink(text)} target="_blank" rel="noopener noreferrer" className="font-semibold underline"
-            style={{ color: "var(--wa)" }}>Open WhatsApp</a>{" "}
-          and attach the file.
-        </p>
-      )}
-      {state === "shared" && (
-        <p className="mt-1.5 text-center text-xs" style={{ color: "var(--good)" }}>✓ PDF shared</p>
-      )}
-      {state === "error" && (
-        <p className="mt-1.5 text-center text-xs" style={{ color: "var(--bad)" }}>Could not create the PDF. Please try again.</p>
-      )}
-    </>
-  );
-
-  if (compact) return (
-    <>
-      <button onClick={go} disabled={state === "working"} aria-label={`Send ${label} on WhatsApp · ${sub} · PDF`}
-        className="no-print flex h-9 shrink-0 items-center gap-1.5 rounded-full pl-2.5 pr-3.5 text-sm font-bold text-white disabled:opacity-60"
-        style={{ background: "var(--wa)" }}>
-        <WhatsAppMark size={16} />
-        {state === "working" ? "Preparing…" : state === "needs-tap" ? "Tap to send" : "Send"}
-      </button>
-      {toChrome && inApp && <OpenInChromeSheet app={inApp} what="Sending a PDF" onClose={() => setToChrome(false)} />}
-      {(state === "downloaded" || state === "shared" || state === "error") && (
-        <div className="no-print basis-full [&>p]:mt-0 [&>p]:text-right">{said}</div>
-      )}
-    </>
-  );
-
-  return (
-    <div className="no-print">
-      <button onClick={go} disabled={state === "working"}
-        className="flex w-full items-center gap-3 rounded-[var(--radius)] px-4 py-2.5 text-left text-white disabled:opacity-60"
-        style={{ background: "var(--wa)" }}>
-        <WhatsAppMark />
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-bold leading-tight">
-            {state === "working" ? "Preparing PDF…" : state === "needs-tap" ? "PDF ready — tap to send" : label}
-          </span>
-          <span className="block text-xs opacity-90">{sub} · PDF</span>
-        </span>
-        <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="M9 6l6 6-6 6" /></svg>
-      </button>
-      {toChrome && inApp && <OpenInChromeSheet app={inApp} what="Sending a PDF" onClose={() => setToChrome(false)} />}
-      {said}
-    </div>
-  );
-}
-
 /** Glass, mesh and sheet panels, each kind merged by size — what the glass shop cuts. */
 function panelRows(list: MaterialList) {
   const rows: { title: string; sub: string; panels: { width: Um; height: Um; count: number }[] }[] = [];
@@ -3202,27 +3079,10 @@ function CuttingPanel({ list, shop, items, jobName, onItems }: {
   );
 }
 
-/** A money or number box that lets "12." be typed on the way to "12.5". */
-function NumBox({ value, onChange, placeholder, label, wide }: {
-  value: number; onChange: (n: number) => void; placeholder?: string; label: string; wide?: boolean;
-}) {
-  // the box is the only thing that changes this number, so its own text is the truth
-  const [text, setText] = useState(value ? String(value) : "");
-  return (
-    <input aria-label={label} inputMode="decimal" value={text} placeholder={placeholder}
-      onChange={(e) => {
-        const t = e.target.value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1");
-        setText(t);
-        onChange(parseFloat(t) || 0);
-      }}
-      className={`dim-input ${wide ? "w-full" : "w-28"} px-3 py-2 text-right text-base tabnum`} />
-  );
-}
-
 /**
- * The customer's quotation (founder 2026-11-29): each window's sq ft × the shop's rate for that
- * kind, extra charges, discount and GST — then one tap sends the PDF on WhatsApp. Rates, GST,
- * "rate includes" and terms are kept for the next job; the customer and extras stay with this job.
+ * The job's Quotation tab (founder 2026-11-29): each window's sq ft × the shop's rate for that kind,
+ * extra charges, discount and GST — one tap sends the PDF on WhatsApp. Rates, GST, "rate includes"
+ * and terms are kept for the next job; the customer and extras stay with this job.
  */
 function QuotePanel({ shop, items, jobName }: { shop: ShopProfile; items: JobItem[]; jobName: string }) {
   const key = jobName.trim() || `job-${[...JSON.stringify(items.map((it) => [it.width, it.height, it.qty]))].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)}`;
@@ -3230,8 +3090,6 @@ function QuotePanel({ shop, items, jobName }: { shop: ShopProfile; items: JobIte
   const [j, setJ] = useState<QuoteJob>(() => loadJob(key));
   useEffect(() => { saveDefaults(d); }, [d]);
   useEffect(() => { saveJob(key, j); }, [key, j]);
-  const docRef = useRef<HTMLDivElement>(null);
-
   const rows = items.map((it) => {
     const [name, ...rest] = itemLabel(it).split(" · ");
     return {
@@ -3241,160 +3099,7 @@ function QuotePanel({ shop, items, jobName }: { shop: ShopProfile; items: JobIte
       qty: it.qty, sqft: sqftOf(it),
     };
   });
-  const kinds = [...new Set(rows.map((r) => r.kind))];
-  const totals = quoteTotals({ lines: rows, rates: d.rates, extras: j.extras, discount: j.discount, gst: d.gst });
-  const date = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-  const setRate = (k: string, n: number) => setD((p) => ({ ...p, rates: { ...p.rates, [k]: n } }));
-  const setExtra = (i: number, patch: Partial<{ name: string; amount: number }>) =>
-    setJ((p) => ({ ...p, extras: p.extras.map((e, k) => (k === i ? { ...e, ...patch } : e)) }));
-  const field = (k: "customer" | "phone" | "site", label: string, ph: string, mode?: "tel") => (
-    <label className="flex flex-col gap-1 text-xs font-semibold" style={{ color: "var(--ink-2)" }}>
-      {label}
-      <input value={j[k]} onChange={(e) => setJ((p) => ({ ...p, [k]: e.target.value }))} placeholder={ph} inputMode={mode}
-        className="dim-input w-full px-3 py-2.5 text-base font-normal" />
-    </label>
-  );
-  const head = (t: string, sub?: string) => (
-    <div className="mb-2">
-      <div className="text-sm font-bold">{t}</div>
-      {sub && <div className="text-xs" style={{ color: "var(--ink-3)" }}>{sub}</div>}
-    </div>
-  );
-  const waText = withBrand([
-    `*Quotation ${j.no}*${shop.name ? ` — ${shop.name}` : ""}`,
-    ...(j.customer ? [`For: ${j.customer}`] : []),
-    `${plural(items.reduce((a, it) => a + it.qty, 0), "pc")} · ${totals.totalSqft.toLocaleString("en-IN", { maximumFractionDigits: 2 })} sq ft`,
-    `*Grand total: ${inr(totals.grand)}*`,
-  ]).join("\n");
-
-  return (
-    <div className="flex flex-col gap-3">
-      {!shop.name && (
-        <p className="card p-3 text-sm" style={{ borderColor: "var(--accent)" }}>
-          Add your shop name and mobile in <b>Settings</b> (⚙ on the first screen). They print on top of the quotation.
-        </p>
-      )}
-      <div className="card p-4">
-        {head("Customer")}
-        <div className="flex flex-col gap-3">
-          {field("customer", "Name", "e.g. Sharma ji")}
-          {field("phone", "Mobile", "Optional", "tel")}
-          {field("site", "Site address", "Optional")}
-        </div>
-      </div>
-
-      <div className="card p-4">
-        {head("Rate per sq ft", "Saved for your next jobs.")}
-        <div className="flex flex-col gap-2">
-          {kinds.map((k) => (
-            <div key={k} className="flex items-center gap-3">
-              <span className="min-w-0 flex-1 text-sm font-semibold">{k}</span>
-              <span className="text-sm" style={{ color: "var(--ink-3)" }}>₹</span>
-              <NumBox label={`Rate per sq ft for ${k}`} value={d.rates[k] ?? 0} onChange={(n) => setRate(k, n)} placeholder="0" />
-            </div>
-          ))}
-        </div>
-        <div className="mt-3 flex flex-col">
-          {rows.map((r, i) => {
-            const l = totals.lines[i];
-            return (
-              <div key={r.id} className="flex items-center gap-3 py-2 text-sm" style={{ borderTop: "1px solid var(--line)" }}>
-                <span className="shrink-0">{r.drawing}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block font-semibold leading-tight">{r.name}</span>
-                  <span className="block text-xs tabnum" style={{ color: "var(--ink-3)" }}>
-                    {r.size} · {l.qty} pc · {(l.sqft * l.qty).toLocaleString("en-IN", { maximumFractionDigits: 2 })} sq ft
-                  </span>
-                </span>
-                <span className="shrink-0 font-bold tabnum">{l.rate ? inr(l.amount) : "—"}</span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="card p-4">
-        {head("Extra charges", "Fitting, transport, hardware — anything not in the rate.")}
-        <div className="flex flex-col gap-2">
-          {j.extras.map((e, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <input aria-label="Charge name" value={e.name} onChange={(ev) => setExtra(i, { name: ev.target.value })} placeholder="Name"
-                className="dim-input min-w-0 flex-1 px-3 py-2 text-base" />
-              <span className="text-sm" style={{ color: "var(--ink-3)" }}>₹</span>
-              <NumBox label={`Amount for ${e.name || "charge"}`} value={e.amount} onChange={(n) => setExtra(i, { amount: n })} placeholder="0" />
-              <button type="button" aria-label={`Remove ${e.name || "charge"}`} className="px-1 text-xl leading-none" style={{ color: "var(--ink-3)" }}
-                onClick={() => setJ((p) => ({ ...p, extras: p.extras.filter((_, k) => k !== i) }))}>×</button>
-            </div>
-          ))}
-        </div>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {["Fitting", "Transport", "Hardware", "Other"].filter((n) => n === "Other" || !j.extras.some((e) => e.name === n)).map((n) => (
-            <button key={n} type="button" className="chip px-3 py-1.5 text-sm font-semibold"
-              onClick={() => setJ((p) => ({ ...p, extras: [...p.extras, { name: n === "Other" ? "" : n, amount: 0 }] }))}>+ {n}</button>
-          ))}
-        </div>
-      </div>
-
-      <div className="card p-4">
-        {head("Discount and GST")}
-        <div className="flex items-center gap-2">
-          <span className="min-w-0 flex-1 text-sm font-semibold">Discount</span>
-          <div className="flex rounded-full p-0.5" style={{ background: "var(--surface-3)" }}>
-            {(["₹", "%"] as const).map((k) => (
-              <button key={k} type="button" aria-pressed={j.discount.kind === k}
-                className="rounded-full px-3 py-1 text-sm font-bold"
-                style={j.discount.kind === k ? { background: "var(--surface)" } : { color: "var(--ink-3)" }}
-                onClick={() => setJ((p) => ({ ...p, discount: { ...p.discount, kind: k } }))}>{k}</button>
-            ))}
-          </div>
-          <NumBox label="Discount" value={j.discount.value} onChange={(n) => setJ((p) => ({ ...p, discount: { ...p.discount, value: n } }))} placeholder="0" />
-        </div>
-        <label className="mt-3 flex items-center gap-3 text-sm font-semibold">
-          <input type="checkbox" checked={d.gst} onChange={(e) => setD((p) => ({ ...p, gst: e.target.checked }))} className="h-5 w-5 accent-[var(--accent)]" />
-          <span className="flex-1">Add GST 18%</span>
-          {d.gst && <span className="tabnum">{inr(totals.gst)}</span>}
-        </label>
-        <div className="mt-3 flex items-baseline justify-between pt-3" style={{ borderTop: "1px solid var(--line)" }}>
-          <span className="text-sm font-bold">Grand total</span>
-          <span className="text-xl font-extrabold tabnum">{inr(totals.grand)}</span>
-        </div>
-      </div>
-
-      <div className="card p-4">
-        {head("Rate includes", "Printed so the customer knows what the rate covers.")}
-        <div className="flex flex-wrap gap-2">
-          {INCLUDE_CHOICES.map((n) => {
-            const on = d.includes.includes(n);
-            return (
-              <button key={n} type="button" aria-pressed={on} className={`chip px-3 py-1.5 text-sm font-semibold ${on ? "selected" : ""}`}
-                onClick={() => setD((p) => ({ ...p, includes: on ? p.includes.filter((x) => x !== n) : INCLUDE_CHOICES.filter((x) => x === n || p.includes.includes(x)) }))}>
-                {on ? "✓ " : ""}{n}
-              </button>
-            );
-          })}
-        </div>
-        <label className="mt-4 flex flex-col gap-1 text-xs font-semibold" style={{ color: "var(--ink-2)" }}>
-          Terms · one per line
-          <textarea value={d.terms} rows={4} onChange={(e) => setD((p) => ({ ...p, terms: e.target.value }))}
-            className="dim-input w-full px-3 py-2 text-sm font-normal leading-snug" />
-        </label>
-      </div>
-
-      {totals.missing.length > 0
-        ? <p className="card p-3 text-center text-sm font-semibold" style={{ color: "var(--bad)" }}>Add the rate for {totals.missing.join(", ")} to send the quotation.</p>
-        : <SendOrder label="Send quotation" sub={`${j.no} · ${inr(totals.grand)}`}
-            filename={pdfName(j.customer || jobName, "quotation")} text={waText}
-            build={() => elementToPdfBlob(docRef.current!, { width: 760 })} />}
-
-      <div className="mt-1 text-xs font-semibold" style={{ color: "var(--ink-3)" }}>The customer gets this</div>
-      <div ref={docRef}>
-        <QuoteDoc shop={shop} no={j.no} date={date} customer={j.customer} phone={j.phone} site={j.site}
-          rows={rows} totals={totals} extras={j.extras}
-          discountLabel={j.discount.kind === "%" && j.discount.value ? ` ${j.discount.value}%` : ""}
-          includes={d.includes} terms={d.terms} />
-      </div>
-    </div>
-  );
+  return <QuoteForm shop={shop} rows={rows} d={d} setD={setD} j={j} setJ={setJ} nameFallback={jobName} />;
 }
 
 function MiniStat({ label, value }: { label: string; value: string }) {

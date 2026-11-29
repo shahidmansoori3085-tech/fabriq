@@ -178,3 +178,58 @@ export function rateKind(it: JobItem, seriesName?: string): string {
   if (it.system === "domal") return "Domal";
   return it.meta.shutterSection === "60" ? 'Normal Sliding 2½"' : "Normal Sliding";
 }
+
+/* ————————————————— the stand-alone quotation (no material list) ————————————————— */
+
+/** One line of a quick quotation: what it is, its series, its size — nothing about cuts. */
+export interface QuickItem {
+  id: string;
+  type: "window" | "door" | "partition" | "other";
+  /** the name of an "other" item, or a series the shop typed */
+  name?: string;
+  series: string;
+  tracks?: number;
+  mesh?: boolean;
+  /** size in µm */
+  w: number;
+  h: number;
+  qty: number;
+}
+
+export interface SavedQuote { id: string; updated: number; job: QuoteJob; items: QuickItem[] }
+
+const TYPE_NAME = { window: "Window", door: "Door", partition: "Partition", other: "Item" } as const;
+
+/** The rate name: "Domal Window", "Z Section Door", or the item's own name. */
+export function quickKind(it: QuickItem): string {
+  if (it.type === "other") return (it.name || "Other").trim();
+  return `${it.series ? `${it.series} ` : ""}${TYPE_NAME[it.type]}`;
+}
+
+/** "3 track · 2 glass + 1 mesh" */
+export function quickDetail(it: QuickItem): string {
+  if (it.type !== "window" || !it.tracks) return "";
+  const glass = it.tracks - (it.mesh ? 1 : 0);
+  return `${it.tracks} track · ${glass} glass${it.mesh ? " + 1 mesh" : ""}`;
+}
+
+const QKEY = "fabriq.quotes.v1";
+
+export function loadQuotes(): SavedQuote[] {
+  const q = read<SavedQuote[]>(QKEY);
+  return Array.isArray(q) ? q.filter((x) => x && x.id && x.job && Array.isArray(x.items)).sort((a, b) => b.updated - a.updated) : [];
+}
+export function putQuote(q: SavedQuote): SavedQuote[] {
+  const all = [q, ...loadQuotes().filter((x) => x.id !== q.id)].slice(0, 100);
+  write(QKEY, all);
+  return all;
+}
+export function dropQuote(id: string): SavedQuote[] {
+  const all = loadQuotes().filter((x) => x.id !== id);
+  write(QKEY, all);
+  return all;
+}
+/** A fresh quotation with the next number on this phone. */
+export function newQuote(): SavedQuote {
+  return { id: `q${Date.now().toString(36)}`, updated: Date.now(), items: [], job: { ...loadJob(`__new-${Date.now()}`) } };
+}
