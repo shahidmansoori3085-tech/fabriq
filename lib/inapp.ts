@@ -70,7 +70,16 @@ export function chromeLink(job: CarriedJob | null, opts?: { install?: boolean })
   url.searchParams.delete(PARAM);
   url.searchParams.delete(INSTALL_PARAM);
   if (opts?.install) url.searchParams.set(INSTALL_PARAM, "1");
-  // counted as /from/<source>/open-in-chrome: how many made the jump
+  // counted as /from/<source>/open-in-chrome: how many made the jump. The
+  // link's own tags were taken out of the address on arrival, so the source
+  // this phone first came from (Instagram, a friend's share…) is carried
+  // over: Chrome, its install and every later opening from the home screen
+  // then count under that source too, not as a phone from nowhere.
+  if (!url.searchParams.get("utm_source")) {
+    let first: string | null = null;
+    try { first = localStorage.getItem("fabriq.via"); } catch { /* storage blocked */ }
+    if (first) url.searchParams.set("utm_source", first);
+  }
   if (url.searchParams.get("utm_source")) url.searchParams.set("utm_campaign", "open-in-chrome");
   else url.searchParams.set("utm_source", "open-in-chrome");
   if (job) url.searchParams.set(PARAM, encode(job));
