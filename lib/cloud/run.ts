@@ -15,7 +15,7 @@ export async function signOut(): Promise<void> {
   clearCloudLocal();
 }
 
-/** Who is logged in: a mobile number (phone login) or an email (Google). */
+/** Who is logged in: the mobile number they logged in with. */
 export async function currentUser(): Promise<{ id: string; email: string; name: string } | null> {
   const u = await fbUser();
   if (!u) return null;

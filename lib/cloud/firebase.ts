@@ -1,13 +1,13 @@
 /**
  * Login for cloud save — Firebase (founder 2026-11-29: "login with phone number").
- * A mobile number gets a 6-digit SMS code; Google stays as a second way in.
+ * A mobile number gets a 6-digit SMS code (phone only, founder 2026-11-29).
  * Firebase only says who the person is: the shop's data lives in Supabase, which
  * trusts this project's Firebase tokens (Third-Party Auth). Off until the public
  * Firebase web settings are in the app's environment.
  */
 import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
 import {
-  getAuth, RecaptchaVerifier, signInWithPhoneNumber, GoogleAuthProvider, signInWithPopup,
+  getAuth, RecaptchaVerifier, signInWithPhoneNumber,
   signOut as fbSignOut, type Auth, type ConfirmationResult, type User,
 } from "firebase/auth";
 
@@ -68,14 +68,6 @@ export async function confirmCode(c: ConfirmationResult, code: string): Promise<
   }
 }
 
-export async function googleLogin(): Promise<User> {
-  const a = fbAuth(); if (!a) throw new Error("Login is not set up yet.");
-  try {
-    return (await signInWithPopup(a, new GoogleAuthProvider())).user;
-  } catch (e) {
-    throw new Error(plain(e));
-  }
-}
 
 export async function fbLogout(): Promise<void> {
   const a = fbAuth(); if (a) await fbSignOut(a);
@@ -89,8 +81,6 @@ function plain(e: unknown): string {
   if (code.includes("too-many-requests")) return "Too many tries. Please wait a little and try again.";
   if (code.includes("invalid-phone-number")) return "Type a 10-digit mobile number.";
   if (code.includes("quota-exceeded")) return "SMS limit reached for today. Please try again tomorrow.";
-  if (code.includes("popup-closed") || code.includes("cancelled-popup")) return "Google login was closed.";
-  if (code.includes("popup-blocked")) return "Your browser blocked the Google window. Use your mobile number instead.";
   if (code.includes("network")) return "No internet. Check the connection and try again.";
   if (code.includes("operation-not-allowed")) return "Phone login is not switched on yet.";
   return "Could not log in. Please try again.";
