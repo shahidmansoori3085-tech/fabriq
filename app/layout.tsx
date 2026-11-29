@@ -12,6 +12,9 @@ export const metadata: Metadata = {
   title: "FabriQ — Aluminium material list & cutting sheet",
   description: DESCRIPTION,
   applicationName: "FabriQ",
+  // what fabricators type into Google (founder 2026-11-29)
+  keywords: ["aluminium window material calculator", "aluminium window cutting sheet", "domal window", "sliding window material list",
+    "aluminium fabrication app", "window cutting size calculator", "aluminium section cutting", "FabriQ"],
   openGraph: {
     type: "website",
     siteName: "FabriQ by Indian Steels",
