@@ -8,13 +8,13 @@
 -- token signed for OUR Firebase project, and every rule goes through it.
 
 create or replace function public.me() returns text
-language sql stable set search_path = public as $
+language sql stable set search_path = public as $$
   select case
     when auth.jwt()->>'iss' = 'https://securetoken.google.com/fabriq-3d3ce'
      and auth.jwt()->>'aud' = 'fabriq-3d3ce'
     then nullif(auth.jwt()->>'sub', '')
   end;
-$;
+$$;
 
 create table if not exists public.shops (
   id          uuid primary key default gen_random_uuid(),
@@ -107,3 +107,15 @@ begin
   return n;
 end $$;
 grant execute on function public.push_records(uuid, jsonb) to anon, authenticated;
+
+-- The project is made with "grant API access to new tables" off: give the app's
+-- roles exactly what the rules above need (the rules still decide which rows).
+grant usage on schema public to anon, authenticated;
+grant select, update on public.shops to anon, authenticated;
+grant select on public.shop_members to anon, authenticated;
+grant select, insert, update on public.records to anon, authenticated;
+grant execute on function public.me() to anon, authenticated;
+grant execute on function public.is_member(uuid) to anon, authenticated;
+
+-- Supabase's own helper from the "enable RLS automatically" option: not for the app
+revoke execute on function public.rls_auto_enable() from public, anon, authenticated;
