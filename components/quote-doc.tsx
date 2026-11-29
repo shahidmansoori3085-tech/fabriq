@@ -1,11 +1,13 @@
 /**
- * The quotation as the customer sees it — on screen and, as the same pixels,
- * in the PDF sent on WhatsApp. Premium and plain (founder 2026-11-29: "premium,
- * simple, clean, easy to understand"): the shop on top, each window as one
- * card — its drawing, size, sq ft × rate and amount — then one clear total.
+ * The quotation the customer gets — on screen and, as the same pixels, in the
+ * PDF sent on WhatsApp. Laid out like a proper business quotation (founder
+ * 2026-11-29: "professional, everything clear — item, size, rate — nothing
+ * cluttered, nothing unnecessary"): shop on top, who it is for, one clean table
+ * (Item · Size · Qty · Area · Rate · Amount), the totals, then terms.
+ * Always drawn 760 px wide (the PDF width); the phone preview scales it down.
  * Fixed light colours so it prints the same in any phone theme.
  */
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { ShopProfile } from "@/lib/shop";
 import { amountInWords, GST_PCT, inr, type Extra, type QuoteTotals } from "@/lib/quote";
 
@@ -17,15 +19,17 @@ export interface QuoteRow {
   drawing?: ReactNode;
 }
 
-const INK = "#0f172a";   // near-black navy
-const BODY = "#334155";
-const MUT = "#64748b";
-const LINE = "#e2e8f0";
-const SOFT = "#f8fafc";
-const GOLD = "#b7893a";  // one quiet accent
-const num: React.CSSProperties = { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" };
+export const QUOTE_DOC_WIDTH = 760;
+
+const INK = "#111827";
+const BODY = "#374151";
+const MUT = "#6b7280";
+const LINE = "#e5e7eb";
+const HEAD = "#f3f4f6";
+const ACCENT = "#c2410c";
+const num: CSSProperties = { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", textAlign: "right" };
 const sq = (n: number) => (Math.round(n * 100) / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 });
-const label: React.CSSProperties = { fontSize: 10.5, fontWeight: 700, letterSpacing: "0.12em", color: MUT, textTransform: "uppercase" };
+const cap: CSSProperties = { fontSize: 10.5, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: MUT };
 
 export function QuoteDoc({ shop, no, date, customer, phone, site, rows, totals, extras, discountLabel, includes, terms }: {
   shop: ShopProfile;
@@ -42,115 +46,163 @@ export function QuoteDoc({ shop, no, date, customer, phone, site, rows, totals, 
   terms: string;
 }) {
   const shownExtras = extras.filter((e) => e.amount > 0);
-  const line = (l: string, v: string, tone?: string) => (
-    <div style={{ display: "flex", justifyContent: "space-between", gap: 16, padding: "5px 0", fontSize: 13.5, color: tone ?? BODY }}>
-      <span>{l}</span><span style={{ ...num, fontWeight: 600 }}>{v}</span>
-    </div>
+  const th: CSSProperties = { ...cap, padding: "9px 10px", background: HEAD, borderBottom: `1px solid ${LINE}`, textAlign: "left" };
+  const td: CSSProperties = { padding: "11px 10px", borderBottom: `1px solid ${LINE}`, fontSize: 13.5, color: BODY, verticalAlign: "middle" };
+  const sumLine = (label: string, value: string, tone?: string) => (
+    <tr>
+      <td style={{ padding: "5px 0", fontSize: 13.5, color: MUT }}>{label}</td>
+      <td style={{ padding: "5px 0", fontSize: 13.5, color: tone ?? INK, ...num }}>{value}</td>
+    </tr>
   );
+  const termList = terms.split("\n").map((t) => t.trim()).filter(Boolean);
 
   return (
-    <div style={{ background: "#fff", color: INK, border: `1px solid ${LINE}`, borderRadius: 14, overflow: "hidden",
-      fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif", lineHeight: 1.45 }}>
-      <div style={{ height: 5, background: `linear-gradient(90deg, ${INK}, ${GOLD})` }} />
+    <div style={{ width: QUOTE_DOC_WIDTH, background: "#fff", color: INK, padding: "34px 38px 30px", boxSizing: "border-box",
+      fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif", lineHeight: 1.45 }}>
 
-      <div style={{ padding: "22px 22px 8px" }}>
-        {/* shop */}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap" }}>
-          <div style={{ minWidth: 0 }}>
-            {shop.name && <div style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-0.01em", lineHeight: 1.15 }}>{shop.name}</div>}
-            <div style={{ fontSize: 12.5, color: MUT, marginTop: 4 }}>
-              {[shop.address, shop.phone && `Mob. ${shop.phone}`].filter(Boolean).join("  ·  ")}
-              {shop.gstin && <div>GSTIN {shop.gstin}</div>}
-            </div>
-          </div>
-          <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: "0.22em", color: GOLD, paddingTop: 6 }}>QUOTATION</div>
-        </div>
-
-        {/* who it is for, which quotation */}
-        <div style={{ display: "flex", gap: 12, marginTop: 18, padding: "12px 14px", background: SOFT, borderRadius: 10, flexWrap: "wrap" }}>
-          <div style={{ flex: "1 1 180px", minWidth: 0 }}>
-            <div style={label}>For</div>
-            <div style={{ fontSize: 15.5, fontWeight: 700, marginTop: 2 }}>{customer || "—"}</div>
-            {(phone || site) && <div style={{ fontSize: 12.5, color: MUT }}>{[phone, site].filter(Boolean).join("  ·  ")}</div>}
-          </div>
-          <div style={{ textAlign: "right", fontSize: 12.5, color: MUT, ...num }}>
-            <div style={label}>No. {no}</div>
-            <div style={{ marginTop: 4 }}>{date}</div>
+      {/* shop and quotation number */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 24 }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 24, fontWeight: 800, lineHeight: 1.2 }}>{shop.name || "Quotation"}</div>
+          <div style={{ fontSize: 12.5, color: MUT, marginTop: 4 }}>
+            {shop.address && <div>{shop.address}</div>}
+            {(shop.phone || shop.gstin) && <div>{[shop.phone && `Mobile: ${shop.phone}`, shop.gstin && `GSTIN: ${shop.gstin}`].filter(Boolean).join("   ·   ")}</div>}
           </div>
         </div>
+        <div style={{ textAlign: "right", flexShrink: 0 }}>
+          <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: "0.12em", color: ACCENT }}>QUOTATION</div>
+          <table style={{ marginTop: 6, marginLeft: "auto", borderCollapse: "collapse", fontSize: 12.5 }}>
+            <tbody>
+              <tr><td style={{ color: MUT, paddingRight: 10 }}>Quotation no.</td><td style={{ fontWeight: 700, ...num }}>{no}</td></tr>
+              <tr><td style={{ color: MUT, paddingRight: 10 }}>Date</td><td style={{ fontWeight: 700, ...num }}>{date}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
 
-        {/* one card per window */}
-        <div style={{ marginTop: 18 }}>
+      <div style={{ height: 2, background: INK, margin: "18px 0 16px" }} />
+
+      {/* who it is for */}
+      <div style={{ display: "flex", gap: 24 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={cap}>Quotation for</div>
+          <div style={{ fontSize: 16, fontWeight: 700, marginTop: 3 }}>{customer || "—"}</div>
+          {phone && <div style={{ fontSize: 13, color: BODY }}>Mobile: {phone}</div>}
+        </div>
+        {site && (
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={cap}>Site</div>
+            <div style={{ fontSize: 13.5, color: BODY, marginTop: 3 }}>{site}</div>
+          </div>
+        )}
+      </div>
+
+      {/* the items */}
+      <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 20, border: `1px solid ${LINE}` }}>
+        <thead>
+          <tr>
+            <th style={{ ...th, width: 28 }}>#</th>
+            <th style={th}>Item</th>
+            <th style={{ ...th, width: 108 }}>Size (W × H)</th>
+            <th style={{ ...th, width: 40, textAlign: "right" }}>Qty</th>
+            <th style={{ ...th, width: 74, textAlign: "right" }}>Area (sq ft)</th>
+            <th style={{ ...th, width: 84, textAlign: "right" }}>Rate (₹/sq ft)</th>
+            <th style={{ ...th, width: 96, textAlign: "right" }}>Amount (₹)</th>
+          </tr>
+        </thead>
+        <tbody>
           {rows.map((r, i) => {
             const l = totals.lines[i];
             return (
-              <div key={r.id} style={{ display: "flex", gap: 14, alignItems: "center", padding: "12px 0", borderBottom: `1px solid ${LINE}` }}>
-                {r.drawing && <div style={{ flexShrink: 0, width: 60 }}>{r.drawing}</div>}
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 15, fontWeight: 700 }}>{r.name}</div>
-                  {r.detail && <div style={{ fontSize: 12.5, color: MUT }}>{r.detail}</div>}
-                  <div style={{ fontSize: 13, color: BODY, marginTop: 3, ...num, whiteSpace: "normal" }}>
-                    <b style={{ color: INK }}>{r.size}</b>
-                    {l.qty > 1 && <> &nbsp;×&nbsp; {l.qty} pcs</>}
-                    <span style={{ color: MUT }}> &nbsp;·&nbsp; {sq(l.sqft * l.qty)} sq ft{l.rate ? ` × ${inr(l.rate)}` : ""}</span>
+              <tr key={r.id}>
+                <td style={{ ...td, color: MUT }}>{i + 1}</td>
+                <td style={td}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    {r.drawing && <div style={{ width: 40, flexShrink: 0 }}>{r.drawing}</div>}
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, color: INK }}>{r.name}</div>
+                      {r.detail && <div style={{ fontSize: 12, color: MUT }}>{r.detail}</div>}
+                    </div>
                   </div>
-                </div>
-                <div style={{ fontSize: 16, fontWeight: 800, ...num }}>{l.rate ? inr(l.amount) : "—"}</div>
-              </div>
+                </td>
+                <td style={{ ...td, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{r.size}</td>
+                <td style={{ ...td, ...num }}>{l.qty}</td>
+                <td style={{ ...td, ...num }}>{sq(l.sqft * l.qty)}</td>
+                <td style={{ ...td, ...num }}>{l.rate ? l.rate.toLocaleString("en-IN") : "—"}</td>
+                <td style={{ ...td, ...num, fontWeight: 700, color: INK }}>{l.rate ? Math.round(l.amount).toLocaleString("en-IN") : "—"}</td>
+              </tr>
             );
           })}
           {shownExtras.map((e, i) => (
-            <div key={`x${i}`} style={{ display: "flex", justifyContent: "space-between", gap: 14, padding: "11px 0", borderBottom: `1px solid ${LINE}` }}>
-              <span style={{ fontSize: 14, fontWeight: 600 }}>{e.name || "Other"}</span>
-              <span style={{ fontSize: 15, fontWeight: 700, ...num }}>{inr(e.amount)}</span>
-            </div>
+            <tr key={`x${i}`}>
+              <td style={{ ...td, color: MUT }}>{rows.length + i + 1}</td>
+              <td style={{ ...td, fontWeight: 700, color: INK }} colSpan={5}>{e.name || "Other charge"}</td>
+              <td style={{ ...td, ...num, fontWeight: 700, color: INK }}>{Math.round(e.amount).toLocaleString("en-IN")}</td>
+            </tr>
           ))}
+        </tbody>
+      </table>
+
+      {/* totals */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 24, marginTop: 14 }}>
+        <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: MUT, paddingTop: 6 }}>
+          Total area: <b style={{ color: INK }}>{sq(totals.totalSqft)} sq ft</b>
         </div>
-
-        {/* totals */}
-        <div style={{ marginTop: 12, marginLeft: "auto", maxWidth: 340 }}>
-          {line(`Total area`, `${sq(totals.totalSqft)} sq ft`, MUT)}
-          {(totals.discount > 0 || totals.gst > 0) && line("Subtotal", inr(totals.subtotal))}
-          {totals.discount > 0 && line(`Discount${discountLabel}`, `− ${inr(totals.discount)}`, "#15803d")}
-          {totals.gst > 0 && line(`GST ${GST_PCT}% (CGST ${GST_PCT / 2}% + SGST ${GST_PCT / 2}%)`, inr(totals.gst))}
-        </div>
-        <div style={{ marginTop: 10, background: INK, color: "#fff", borderRadius: 12, padding: "14px 18px",
-          display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          <div>
-            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.14em", color: "#cbd5e1" }}>TOTAL AMOUNT</div>
-            <div style={{ fontSize: 11.5, color: "#94a3b8", marginTop: 2 }}>{amountInWords(totals.grand)}</div>
+        <div style={{ width: 290 }}>
+          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+            <tbody>
+              {sumLine("Subtotal", inr(totals.subtotal))}
+              {totals.discount > 0 && sumLine(`Discount${discountLabel}`, `− ${inr(totals.discount)}`, "#15803d")}
+              {totals.gst > 0 && sumLine(`CGST ${GST_PCT / 2}%`, inr(totals.gst / 2))}
+              {totals.gst > 0 && sumLine(`SGST ${GST_PCT / 2}%`, inr(totals.gst / 2))}
+            </tbody>
+          </table>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 6, padding: "10px 12px",
+            background: INK, color: "#fff", borderRadius: 6 }}>
+            <span style={{ fontSize: 13, fontWeight: 700 }}>Total</span>
+            <span style={{ fontSize: 20, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{inr(totals.grand)}</span>
           </div>
-          <div style={{ fontSize: 26, fontWeight: 800, color: "#fff", ...num }}>{inr(totals.grand)}</div>
-        </div>
-
-        {/* what the rate covers */}
-        {(includes.length > 0 || !totals.gst) && (
-          <div style={{ marginTop: 16, display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", fontSize: 12.5 }}>
-            {includes.length > 0 && <span style={{ color: MUT, marginRight: 2 }}>Rate includes</span>}
-            {includes.map((n) => (
-              <span key={n} style={{ border: `1px solid ${LINE}`, borderRadius: 999, padding: "2px 10px", color: BODY }}>✓ {n}</span>
-            ))}
-            {!totals.gst && <span style={{ color: MUT, marginLeft: includes.length ? 6 : 0 }}>GST extra, if applicable</span>}
-          </div>
-        )}
-
-        {/* terms */}
-        {terms.trim() && (
-          <div style={{ marginTop: 16, paddingTop: 12, borderTop: `1px solid ${LINE}` }}>
-            <div style={label}>Terms</div>
-            <ul style={{ margin: "6px 0 0", paddingLeft: 16, color: MUT, fontSize: 12 }}>
-              {terms.split("\n").map((t) => t.trim()).filter(Boolean).map((t, i) => <li key={i} style={{ marginTop: 2 }}>{t}</li>)}
-            </ul>
-          </div>
-        )}
-
-        <div style={{ margin: "26px 0 14px", display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 16 }}>
-          <div style={{ fontSize: 13, color: BODY }}>Thank you for your enquiry.</div>
-          <div style={{ textAlign: "center", fontSize: 12, color: MUT }}>
-            <div style={{ width: 160, borderTop: `1px solid ${BODY}`, paddingTop: 4 }}>{shop.name ? `For ${shop.name}` : "Signature"}</div>
-          </div>
+          {!totals.gst && <div style={{ fontSize: 11.5, color: MUT, textAlign: "right", marginTop: 4 }}>GST extra, if applicable</div>}
         </div>
       </div>
+      <div style={{ fontSize: 12.5, color: BODY, marginTop: 10 }}>
+        <span style={{ color: MUT }}>Amount in words: </span><b>{amountInWords(totals.grand)}</b>
+      </div>
+
+      {/* what the rate covers, and the terms */}
+      {(includes.length > 0 || termList.length > 0) && (
+        <div style={{ marginTop: 22, paddingTop: 14, borderTop: `1px solid ${LINE}`, fontSize: 12.5, color: BODY }}>
+          {includes.length > 0 && (
+            <div><span style={{ fontWeight: 700, color: INK }}>Rate includes: </span>{includes.join(", ")}</div>
+          )}
+          {termList.length > 0 && (
+            <div style={{ marginTop: includes.length ? 10 : 0 }}>
+              <div style={{ fontWeight: 700, color: INK }}>Terms &amp; conditions</div>
+              <ol style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+                {termList.map((t, i) => <li key={i} style={{ marginTop: 2 }}>{t}</li>)}
+              </ol>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* sign-off */}
+      <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 40 }}>
+        <div style={{ width: 200, textAlign: "center", fontSize: 12.5, color: BODY }}>
+          <div style={{ borderTop: `1px solid ${BODY}`, paddingTop: 5 }}>{shop.name ? `For ${shop.name}` : "Authorised signature"}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The quotation as it will print, shrunk to fit a phone-width box (CSS zoom, so the
+ *  layout shrinks too). The PDF is made with the zoom taken off for a moment. */
+export function QuoteDocFit({ width, children }: { width: number; children: ReactNode }) {
+  const k = width > 0 ? Math.min(1, width / QUOTE_DOC_WIDTH) : 1;
+  return (
+    <div data-quote-zoom style={{ zoom: k, width: QUOTE_DOC_WIDTH, border: `1px solid ${LINE}`, borderRadius: 8, overflow: "hidden", background: "#fff" }}>
+      {children}
     </div>
   );
 }

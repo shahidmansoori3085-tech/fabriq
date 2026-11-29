@@ -305,7 +305,7 @@ export default function QuotePage() {
 
   const rows: QuoteFormRow[] = cur.items.map((it) => ({
     id: it.id, name: quickKind(it), detail: quickDetail(it), size: sizeText(it),
-    drawing: <QuickSketch it={it} size={56} />,
+    drawing: <QuickSketch it={it} size={40} />,
     kind: quickKind(it), qty: it.qty, sqft: sqftOf({ width: it.w, height: it.h }),
   }));
   const totals = quoteTotals({ lines: rows, rates: d.rates, extras: cur.job.extras, discount: cur.job.discount, gst: d.gst });

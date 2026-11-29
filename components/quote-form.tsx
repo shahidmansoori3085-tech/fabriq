@@ -6,10 +6,10 @@
  * PDF the customer gets and sends it on WhatsApp from there.
  * Used by the job's Quotation tab and by the stand-alone quotation maker.
  */
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ShopProfile } from "@/lib/shop";
 import { INCLUDE_CHOICES, inr, quoteTotals, type QuoteDefaults, type QuoteJob } from "@/lib/quote";
-import { QuoteDoc, type QuoteRow } from "@/components/quote-doc";
+import { QuoteDoc, QuoteDocFit, QUOTE_DOC_WIDTH, type QuoteRow } from "@/components/quote-doc";
 import { SendOrder } from "@/components/send-order";
 import { Sheet } from "@/components/studio-ui";
 import { elementToPdfBlob } from "@/lib/pdf";
@@ -39,6 +39,19 @@ function pdfFile(name: string): string {
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
   const date = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short" }).replace(/\s+/g, "").toLowerCase();
   return `${slug ? `${slug}-` : ""}quotation-${date}.pdf`;
+}
+
+/** Hands its children the width it has, so the quotation can be fitted to the phone. */
+function FitBox({ children }: { children: (width: number) => ReactNode }) {
+  const [w, setW] = useState(0);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const ro = new ResizeObserver(() => setW(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return <div ref={ref} className="w-full">{w > 0 && children(w)}</div>;
 }
 
 /** A numbered step heading: what to do here, in order. */
@@ -248,16 +261,29 @@ export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, n
 
       {preview && (
         <Sheet title="Your quotation" sub={`${j.no} · ${inr(totals.grand)}`} onClose={() => setPreview(false)}>
-          <div ref={docRef}>
-            <QuoteDoc shop={shop} no={j.no} date={date} customer={j.customer} phone={j.phone} site={j.site}
-              rows={rows} totals={totals} extras={j.extras}
-              discountLabel={j.discount.kind === "%" && j.discount.value ? ` ${j.discount.value}%` : ""}
-              includes={d.includes} terms={d.terms} />
-          </div>
+          <FitBox>
+            {(w) => (
+              <QuoteDocFit width={w}>
+                <div ref={docRef}>
+                  <QuoteDoc shop={shop} no={j.no} date={date} customer={j.customer} phone={j.phone} site={j.site}
+                    rows={rows} totals={totals} extras={j.extras}
+                    discountLabel={j.discount.kind === "%" && j.discount.value ? ` ${j.discount.value}%` : ""}
+                    includes={d.includes} terms={d.terms} />
+                </div>
+              </QuoteDocFit>
+            )}
+          </FitBox>
           <div className="sticky bottom-0 -mx-5 mt-3 px-5 pb-1 pt-2" style={{ background: "var(--surface)" }}>
             <SendOrder label="Send on WhatsApp" sub={`${j.no} · ${inr(totals.grand)}`}
               filename={pdfFile(j.customer || nameFallback)} text={waText}
-              build={() => elementToPdfBlob(docRef.current!, { width: 760 })} />
+              build={async () => {
+                // the PDF is the page at its full width: take the phone-fit zoom off while it is drawn
+                const zoomed = docRef.current!.closest<HTMLElement>("[data-quote-zoom]");
+                const was = zoomed?.style.zoom ?? "";
+                if (zoomed) zoomed.style.zoom = "1";
+                try { return await elementToPdfBlob(docRef.current!, { width: QUOTE_DOC_WIDTH }); }
+                finally { if (zoomed) zoomed.style.zoom = was; }
+              }} />
           </div>
         </Sheet>
       )}
