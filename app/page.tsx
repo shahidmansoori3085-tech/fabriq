@@ -559,13 +559,15 @@ export default function FabriQ() {
     if (window.history.state?.fabriq === "settings") window.history.back();
     else setShowSettings(false);
   };
-  const showResult = (job: JobItem[] = items) => {
-    markStep("material-list");
+  const showResult = (job: JobItem[] = items, tab?: "quote") => {
+    markStep(tab === "quote" ? "quotation" : "material-list");
     markMade(job.map((it) => ({
       type: it.type, system: it.system, label: typeLabel(it),
       wFt: it.width / 304800, hFt: it.height / 304800, qty: it.qty,
     })), readUnit());
     window.history.pushState({ fabriq: "result" }, "");
+    // straight to the Quotation: one page past the Material List, as if its tab was tapped
+    if (tab === "quote") window.history.pushState({ fabriq: "result", tab: "quote" }, "");
     setView("result");
     window.scrollTo({ top: 0 });
   };
@@ -652,6 +654,7 @@ export default function FabriQ() {
 
   /** Close the open job — it stays saved under Recent jobs — and show the first screen. */
   const goHome = () => {
+    jobGoal.value = "material";
     setItems([]);
     setJobName("");
     forgetJob();
@@ -683,7 +686,8 @@ export default function FabriQ() {
     lastSaved.current = JSON.stringify([p.items, p.customer ?? ""]);
     setItems(p.items);
     setJobName(p.customer ?? "");
-    showResult(p.items);
+    // picked under "Make a quotation": an old job opens on its Quotation
+    showResult(p.items, jobGoal.value === "quote" ? "quote" : undefined);
   };
 
   return (
@@ -697,7 +701,7 @@ export default function FabriQ() {
           onAdd={addItem}
           onReplace={replaceItem}
           onRemove={removeItem}
-          onDone={() => showResult()}
+          onDone={(tab) => showResult(items, tab)}
           onSettings={openSettings}
           onDemo={openDemo}
           recent={recent}
@@ -744,6 +748,9 @@ export default function FabriQ() {
  *  unmounts this screen, and "add same again" must remember Domal / 3 Track /
  *  fixed top without asking again. */
 const lastForm: { type: OpeningType; opts: Opts } = { type: "window", opts: DEFAULT_OPTS };
+/** What this job was started for (founder 2026-11-29): a material list, or a quotation for the
+ *  customer — then the list's main button opens the Quotation. Kept while the job screen comes and goes. */
+const jobGoal: { value: "material" | "quote" } = { value: "material" };
 
 /** One plain sentence for a layout that doesn't fit, naming the part. */
 function layoutError(e: unknown): string {
@@ -951,7 +958,7 @@ function JobScreen({
   onAdd: (type: OpeningType, w: Um, h: Um, qty: number, meta: Record<string, string>) => void;
   onReplace: (id: string, type: OpeningType, w: Um, h: Um, qty: number, meta: Record<string, string>) => void;
   onRemove: (id: string) => void;
-  onDone: () => void;
+  onDone: (tab?: "quote") => void;
   onSettings: () => void;
   onDemo: () => void;
   recent: ProjectRec[];
@@ -963,6 +970,8 @@ function JobScreen({
   const [type, setType] = useState<OpeningType>(() => lastForm.type);
   const [o, setO] = useState<Opts>(() => lastForm.opts);
   useEffect(() => { lastForm.type = type; lastForm.opts = o; }, [type, o]);
+  const [goal, setGoal] = useState<"material" | "quote">(() => jobGoal.value);
+  useEffect(() => { jobGoal.value = goal; }, [goal]);
   /** The add/edit flow, when open: which screen, and which item is being edited. */
   /** `start` is the screen the flow opened on — Back from it leaves the flow,
    *  never steps into a question that was answered before it opened. */
@@ -1847,34 +1856,72 @@ function JobScreen({
 
       {items.length === 0 ? (
         /* first screen: what are you making — tap one to start */
-        <div className="card flex flex-col gap-4 p-4">
-          <h1 className="text-xl font-bold">Kya banana hai?</h1>
-          <TypeCards onPick={startType} big />
-        </div>
+        <>
+          <div className="card flex flex-col gap-4 p-4" style={goal === "quote" ? { borderColor: "var(--accent)" } : undefined}>
+            {goal === "quote" ? (
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="text-xs font-bold uppercase tracking-wide" style={{ color: "var(--accent)" }}>Quotation</div>
+                  <h1 className="text-xl font-bold">Quotation me kya banana hai?</h1>
+                </div>
+                <button type="button" onClick={() => setGoal("material")} className="btn-ghost shrink-0 px-3 py-1.5 text-sm">Cancel</button>
+              </div>
+            ) : (
+              <h1 className="text-xl font-bold">Kya banana hai?</h1>
+            )}
+            <TypeCards onPick={startType} big />
+          </div>
+          {/* the customer's quotation: the same sizes, priced (founder 2026-11-29) */}
+          {goal === "material" && (
+            <button type="button" onClick={() => { setGoal("quote"); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+              className="card flex items-center gap-3 px-4 py-3 text-left">
+              <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5" /><path d="M9 12h7M9 16h4" /><path d="M14.5 16.5h2.5" />
+                </svg>
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-bold">Make a quotation</span>
+                <span className="block text-xs" style={{ color: "var(--ink-3)" }}>For your customer · rate per sq ft, GST, PDF on WhatsApp</span>
+              </span>
+              <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
+            </button>
+          )}
+        </>
       ) : (
         <>
           {/* the way out of a job: it is saved, and waits under Recent jobs */}
           <div className="-mb-1 flex items-center justify-between">
-            <button onClick={onHome} className="btn-ghost flex items-center gap-1 px-3 py-1.5 text-sm">
+            <button onClick={() => { setGoal("material"); onHome(); }} className="btn-ghost flex items-center gap-1 px-3 py-1.5 text-sm">
               <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
               Home
             </button>
             <span className="text-xs" style={{ color: "var(--ink-3)" }}>Saved · in Recent jobs</span>
           </div>
           {/* the next step, first on the page — never scrolled away by a long list */}
-          <button onClick={onDone}
-            className="btn-primary flex w-full items-center gap-3 px-4 py-2.5 text-left">
-            <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
-              <rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 8h6M9 12h6M9 16h4" />
-            </svg>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-bold leading-tight">Get Material List</span>
-              <span className="block text-xs font-medium opacity-90">{plural(openings, "pc")} · pipes, cutting sheet, order</span>
-            </span>
-            <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
-              <path d="M5 12h14M13 6l6 6-6 6" />
-            </svg>
-          </button>
+          {/* a job started as a quotation opens the Quotation; the other way stays one tap away */}
+          {(goal === "quote" ? ["quote", "material"] as const : ["material", "quote"] as const).map((g, i) => i === 0 ? (
+            <button key={g} onClick={() => onDone(g === "quote" ? "quote" : undefined)}
+              className="btn-primary flex w-full items-center gap-3 px-4 py-2.5 text-left">
+              <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+                {g === "quote"
+                  ? <><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5" /><path d="M9 12h7M9 16h4" /></>
+                  : <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 8h6M9 12h6M9 16h4" /></>}
+              </svg>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-bold leading-tight">{g === "quote" ? "Get Quotation" : "Get Material List"}</span>
+                <span className="block text-xs font-medium opacity-90">{plural(openings, "pc")} · {g === "quote" ? "rate, GST, PDF for the customer" : "pipes, cutting sheet, order"}</span>
+              </span>
+              <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+                <path d="M5 12h14M13 6l6 6-6 6" />
+              </svg>
+            </button>
+          ) : (
+            <button key={g} onClick={() => onDone(g === "quote" ? "quote" : undefined)}
+              className="btn-ghost -mt-1 w-full py-2 text-sm font-semibold" style={{ color: "var(--accent)" }}>
+              {g === "quote" ? "Make a quotation for this job →" : "Material list for this job →"}
+            </button>
+          ))}
 
           <div className="card overflow-hidden">
             <div className="px-4 pb-3 pt-3" style={{ background: "var(--surface-2)" }}>
