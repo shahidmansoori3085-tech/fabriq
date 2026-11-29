@@ -83,7 +83,9 @@ function plain(e: unknown): string {
   if (code.includes("quota-exceeded")) return "SMS limit reached for today. Please try again tomorrow.";
   if (code.includes("network")) return "No internet. Check the connection and try again.";
   if (code.includes("operation-not-allowed")) return "Phone login is not switched on yet.";
-  return "Could not log in. Please try again.";
+  if (code.includes("billing-not-enabled")) return "SMS login is not switched on yet. Please try again later.";
+  console.warn("login error", code, e);
+  return `Could not log in${code ? ` (${code.replace("auth/", "")})` : ""}. Please try again.`;
 }
 
 /** Remove the login itself (after the shop's data is deleted). If Firebase wants a
