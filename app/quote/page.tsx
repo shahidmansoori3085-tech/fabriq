@@ -50,7 +50,90 @@ function writeJSON(k: string, v: unknown) {
 
 /* ————————————————— a clean line drawing of each item ————————————————— */
 
-function QuickSketch({ it, size = 56 }: { it: Pick<QuickItem, "type" | "tracks" | "w" | "h">; size?: number }) {
+/** A small line drawing of each common "other" item, so the quotation shows what it is
+ *  (founder 2026-11-30: "the railing drawing is wrong" — it was a plain glass box). */
+function OtherSketch({ name }: { name: string }): ReactElement | null {
+  const F = "#334155", G = "#dbeafe", M = "#94a3b8", S = "#cbd5e1";
+  const glare = (x: number, y: number, k = 1) => <path d={`M${x} ${y} l${6 * k} -${5 * k}`} stroke="#fff" strokeWidth={2} strokeLinecap="round" />;
+  const n = name.trim().toLowerCase();
+  if (n === "railing") return (
+    <>
+      {/* glass panels standing in a floor channel, a handrail on top */}
+      {[10, 38, 66].map((x) => <g key={x}><rect x={x} y={34} width={26} height={38} fill={G} stroke={F} strokeWidth={1.6} />{glare(x + 6, 52)}</g>)}
+      <rect x={6} y={72} width={92} height={8} fill={S} stroke={F} strokeWidth={1.6} />
+      <rect x={4} y={26} width={96} height={7} rx={3.5} fill={M} stroke={F} strokeWidth={1.6} />
+      <line x1={2} y1={84} x2={102} y2={84} stroke={F} strokeWidth={1.2} strokeDasharray="3 3" />
+    </>
+  );
+  if (n === "ventilator") return (
+    <>
+      {/* a small frame with slanted glass louvre blades */}
+      <rect x={22} y={26} width={60} height={52} fill="#f8fafc" stroke={F} strokeWidth={2.6} />
+      {[34, 44, 54, 64].map((y) => <path key={y} d={`M27 ${y} L77 ${y - 6} L77 ${y - 1} L27 ${y + 5} Z`} fill={G} stroke={F} strokeWidth={1.2} />)}
+    </>
+  );
+  if (n === "louvers") return (
+    <>
+      <rect x={14} y={16} width={76} height={72} fill="#f8fafc" stroke={F} strokeWidth={2.6} />
+      {[26, 36, 46, 56, 66, 76].map((y) => <path key={y} d={`M18 ${y} L86 ${y - 5} L86 ${y} L18 ${y + 5} Z`} fill={S} stroke={F} strokeWidth={1.1} />)}
+    </>
+  );
+  if (n === "fix glass") return (
+    <>
+      <rect x={14} y={18} width={76} height={68} fill={G} stroke={F} strokeWidth={2.6} />
+      {glare(28, 44, 2)}
+    </>
+  );
+  if (n === "acp cladding") return (
+    <>
+      {/* panels with open grooves between them */}
+      {[0, 1, 2].map((c) => [0, 1].map((r) => <rect key={`${c}${r}`} x={10 + c * 29} y={16 + r * 37} width={26} height={34} fill={S} stroke={F} strokeWidth={1.4} />))}
+    </>
+  );
+  if (n === "glass door") return (
+    <>
+      <rect x={30} y={8} width={44} height={88} fill="#f8fafc" stroke={F} strokeWidth={2.6} />
+      <rect x={34} y={12} width={36} height={80} fill={G} stroke={F} strokeWidth={1.4} />
+      <rect x={62} y={40} width={3} height={22} rx={1.5} fill={F} />
+      {glare(42, 34, 1.4)}
+    </>
+  );
+  if (n === "canopy") return (
+    <>
+      {/* a sloped glass roof off a wall, held by tie rods */}
+      <rect x={6} y={10} width={8} height={84} fill={S} stroke={F} strokeWidth={1.4} />
+      <path d="M14 40 L96 54 L96 60 L14 46 Z" fill={G} stroke={F} strokeWidth={1.6} />
+      <line x1={14} y1={18} x2={90} y2={54} stroke={F} strokeWidth={1.6} />
+      <line x1={14} y1={24} x2={58} y2={48} stroke={F} strokeWidth={1.4} />
+    </>
+  );
+  if (n === "shower cubicle") return (
+    <>
+      {/* a fixed glass panel, a hinged glass door and the tray */}
+      <rect x={14} y={14} width={36} height={72} fill={G} stroke={F} strokeWidth={1.8} />
+      <rect x={52} y={14} width={38} height={72} fill={G} stroke={F} strokeWidth={1.8} />
+      <rect x={56} y={44} width={3} height={14} rx={1.5} fill={F} />
+      <rect x={10} y={86} width={84} height={6} fill={S} stroke={F} strokeWidth={1.4} />
+      {glare(22, 38, 1.4)}
+    </>
+  );
+  if (n === "hardware") return (
+    <>
+      {/* a D-handle and a lock */}
+      <path d="M30 20 h10 v64 h-10" fill="none" stroke={F} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
+      <rect x={58} y={36} width={26} height={34} rx={3} fill={S} stroke={F} strokeWidth={1.6} />
+      <circle cx={71} cy={50} r={4} fill={F} />
+      <rect x={69.5} y={52} width={3} height={8} fill={F} />
+    </>
+  );
+  return null;
+}
+
+function QuickSketch({ it, size = 56 }: { it: Pick<QuickItem, "type" | "tracks" | "w" | "h"> & { name?: string }; size?: number }) {
+  if (it.type === "other" && it.name) {
+    const own = OtherSketch({ name: it.name });
+    if (own) return <svg viewBox="0 0 104 104" width={size} height={size} aria-hidden style={{ display: "block" }}>{own}</svg>;
+  }
   const ratio = it.w && it.h ? Math.max(0.45, Math.min(2.2, it.w / it.h)) : it.type === "door" ? 0.5 : 1.2;
   const W = ratio >= 1 ? 100 : 100 * ratio, H = ratio >= 1 ? 100 / ratio : 100;
   const x0 = (100 - W) / 2 + 2, y0 = (100 - H) / 2 + 2, w = W - 4, h = H - 4;
@@ -173,7 +256,9 @@ function ItemSheet({ start, d, onSave, onClose, onDelete }: {
           <div className="flex flex-wrap gap-2">
             {OTHER_ITEMS.map(([n, u]) => (
               <button key={n} type="button" className={chip(!ownOther && it.name === n)}
-                onClick={() => { setOwnOther(false); setIt((p) => ({ ...p, name: n, unit: u })); }}>{n}</button>
+                onClick={() => { setOwnOther(false); setIt((p) => ({ ...p, name: n, unit: u })); }}>
+                <span className="flex items-center gap-1.5"><QuickSketch it={{ type: "other", name: n, w: 0, h: 0 }} size={22} />{n}</span>
+              </button>
             ))}
             <button type="button" className={chip(ownOther)} onClick={() => { setOwnOther(true); setIt((p) => ({ ...p, name: "", unit: undefined })); }}>Something else</button>
           </div>
