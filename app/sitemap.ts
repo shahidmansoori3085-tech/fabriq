@@ -1,6 +1,12 @@
 import type { MetadataRoute } from "next";
 
-// The one page people should find on Google.
+// The pages people should find on Google: the app, the quotation maker (founder
+// 2026-11-30) and the privacy page. /admin is kept out (robots.ts).
 export default function sitemap(): MetadataRoute.Sitemap {
-  return [{ url: "https://app-six-lilac-20.vercel.app/", changeFrequency: "weekly", priority: 1 }];
+  const base = "https://app-six-lilac-20.vercel.app";
+  return [
+    { url: `${base}/`, changeFrequency: "weekly", priority: 1 },
+    { url: `${base}/quote`, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${base}/privacy`, changeFrequency: "yearly", priority: 0.3 },
+  ];
 }
