@@ -272,3 +272,11 @@ export function markSystem(kind: SystemEdit, sysId: string, basedOn?: string): v
   const u = uid();
   if (u) view(`/u/${u}/system-${kind}`);
 }
+
+/**
+ * The "new: quotation" popup for returning fabricators: shown, tried, later.
+ * Counted as views of "/news/<feature>/<what>", nothing about the person.
+ */
+export function markNews(feature: string, what: "shown" | "try" | "later"): void {
+  view(`/news/${feature}/${what}`);
+}

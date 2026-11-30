@@ -60,6 +60,7 @@ import { InstallButton } from "@/components/install";
 import { ShareAppBanner, ShareAppCard, ShareHomeBanner } from "@/components/share-app";
 import { FeedbackCard } from "@/components/feedback";
 import { QuoteForm } from "@/components/quote-form";
+import { WhatsNewQuote } from "@/components/whats-new";
 import { loadDefaults, loadJob, rateKind, saveDefaults, saveJob, sqftOf, type QuoteDefaults, type QuoteJob } from "@/lib/quote";
 import { SeriesCheck, leaveList } from "@/components/series-check";
 
@@ -722,6 +723,8 @@ export default function FabriQ() {
         />
       )}
       {demo && <DemoModal onClose={closeDemo} />}
+      {/* the quotation, announced once to fabricators who already use the app */}
+      <WhatsNewQuote allowed={view === "job" && items.length === 0 && !demo && !showSettings} />
       {showSettings && (
         <SettingsModal
           shop={shop}
