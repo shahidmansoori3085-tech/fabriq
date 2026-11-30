@@ -15,7 +15,7 @@ import {
   dropQuote, inr, loadDefaults, loadQuotes, newQuote, putQuote, quickDetail, quickKind, quickMeasure, quickPricing, quoteTotals, saveDefaults, sqftOf, unitShort, UNITS,
   type QuickItem, type QuoteDefaults, type QuoteJob, type SavedQuote, type Unit,
 } from "@/lib/quote";
-import { NumBox, QuoteForm, QuoteStep, type QuoteFormRow } from "@/components/quote-form";
+import { NumBox, QuoteForm, QuoteStep, QuoteView, type QuoteFormRow } from "@/components/quote-form";
 import { groupRows } from "@/components/quote-doc";
 import { Sheet } from "@/components/studio-ui";
 import { formatFtIn, parseSizeIn, formatSizeIn, type SizeUnit } from "@/lib/engine/units";
@@ -443,6 +443,8 @@ export default function QuotePage() {
   const [d, setD] = useState<QuoteDefaults>({ rates: {}, gst: false, includes: [], terms: "" });
   const [all, setAll] = useState<SavedQuote[]>([]);
   const [cur, setCur] = useState<SavedQuote | null>(null);
+  /** a saved quotation opens to be seen (and sent); Edit turns it into the form */
+  const [viewing, setViewing] = useState(false);
   const [edit, setEdit] = useState<{ item: Draft; isNew: boolean } | null>(null);
 
   // what this phone saved — read once the page is in the browser
@@ -486,7 +488,7 @@ export default function QuotePage() {
           <span className="text-base font-bold">Quotations</span>
           <span className="w-[72px]" />
         </div>
-        <button type="button" onClick={() => setCur(newQuote())} className="btn-primary mt-3 flex w-full items-center justify-center gap-2 py-3.5 text-base">
+        <button type="button" onClick={() => { setViewing(false); setCur(newQuote()); }} className="btn-primary mt-3 flex w-full items-center justify-center gap-2 py-3.5 text-base">
           + New quotation
         </button>
         <div className="mb-1.5 mt-5 px-1 text-xs font-semibold" style={{ color: "var(--ink-3)" }}>Saved</div>
@@ -495,7 +497,7 @@ export default function QuotePage() {
             const t = quoteTotals({ ...quickPricing(q.items, d.rates), extras: q.job.extras, discount: q.job.discount, gst: d.gst });
             return (
               <div key={q.id} className="flex items-center gap-2 pr-2" style={i ? { borderTop: "1px solid var(--line)" } : undefined}>
-                <button type="button" onClick={() => setCur(q)} className="min-w-0 flex-1 px-4 py-3 text-left">
+                <button type="button" onClick={() => { setViewing(true); setCur(q); }} className="min-w-0 flex-1 px-4 py-3 text-left">
                   <div className="truncate text-sm font-semibold">{q.job.customer || "No name"}</div>
                   <div className="truncate text-xs tabnum" style={{ color: "var(--ink-3)" }}>
                     {q.job.no} · {new Date(q.updated).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })} · {q.items.length} item{q.items.length === 1 ? "" : "s"}
@@ -574,11 +576,30 @@ export default function QuotePage() {
     </div>
   );
 
+  const back = () => { setAll(loadQuotes()); setCur(null); setViewing(false); };
+
+  /* a saved quotation, as the customer gets it */
+  if (viewing) return (
+    <main className="mx-auto w-full max-w-xl flex-1 px-4 pb-16 pt-3">
+      <div className="flex items-center justify-between gap-2 py-1">
+        <button type="button" onClick={back} className="btn-ghost px-3 py-2 text-sm">← Quotations</button>
+        <div className="min-w-0 text-center">
+          <div className="truncate text-base font-bold">{cur.job.customer || "Quotation"}</div>
+          <div className="text-xs tabnum" style={{ color: "var(--ink-3)" }}>{cur.job.no}</div>
+        </div>
+        <span className="w-[72px]" />
+      </div>
+      <div className="mt-2">
+        <QuoteView shop={shop} rows={rows} d={d} j={cur.job} itemRates={itemRates} onEdit={() => { setViewing(false); window.scrollTo({ top: 0 }); }} />
+      </div>
+    </main>
+  );
+
   return (
     <main className="mx-auto w-full max-w-xl flex-1 px-4 pb-24 pt-3">
       <div className="flex items-center justify-between gap-2 py-1">
         {all.length ? (
-          <button type="button" onClick={() => { setAll(loadQuotes()); setCur(null); }} className="btn-ghost px-3 py-2 text-sm">← Quotations</button>
+          <button type="button" onClick={back} className="btn-ghost px-3 py-2 text-sm">← Quotations</button>
         ) : (
           <Link href="/" className="btn-ghost px-3 py-2 text-sm">← Home</Link>
         )}

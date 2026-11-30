@@ -8,7 +8,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ShopProfile } from "@/lib/shop";
-import { INCLUDE_CHOICES, inr, quoteTotals, unitShort, type QuoteDefaults, type QuoteJob } from "@/lib/quote";
+import { INCLUDE_CHOICES, inr, quoteTotals, unitShort, type QuoteDefaults, type QuoteJob, type QuoteTotals } from "@/lib/quote";
 import { QuoteDoc, QuoteDocFit, QUOTE_DOC_WIDTH, groupRows, type QuoteRow } from "@/components/quote-doc";
 import { SendOrder } from "@/components/send-order";
 import { Sheet } from "@/components/studio-ui";
@@ -79,14 +79,12 @@ export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, n
   /** each row's own rate by its kind (the quotation maker prices every item separately) */
   itemRates?: Record<string, number>;
 }) {
-  const docRef = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState(false);
   const [more, setMore] = useState(false);
   const kinds = [...new Set(rows.map((r) => r.kind))];
   const totals = quoteTotals({ lines: rows, rates: itemRates ?? d.rates, extras: j.extras, discount: j.discount, gst: d.gst });
   /** the items still without a rate, by name */
   const missingNames = [...new Set(rows.filter((r) => totals.missing.includes(r.kind)).map((r) => r.name))];
-  const date = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
   const setExtra = (i: number, patch: Partial<{ name: string; amount: number }>) =>
     setJ((p) => ({ ...p, extras: p.extras.map((e, k) => (k === i ? { ...e, ...patch } : e)) }));
   const input = (k: "customer" | "phone" | "site", label: string, ph: string, mode?: "tel") => (
@@ -96,14 +94,6 @@ export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, n
         className="dim-input w-full px-3 py-2.5 text-base font-normal" style={{ color: "var(--ink)" }} />
     </label>
   );
-  const url = typeof window !== "undefined" ? window.location.origin : "";
-  const waText = [
-    `*Quotation ${j.no}*${shop.name ? ` — ${shop.name}` : ""}`,
-    ...(j.customer ? [`For: ${j.customer}`] : []),
-    `${rows.reduce((a, r) => a + r.qty, 0)} pcs${totals.totalSqft ? ` · ${sqText(totals.totalSqft)} sq ft` : ""}`,
-    `*Total: ${inr(totals.grand)}*`,
-    ...(url ? ["", `_Made with FabriQ — ${url}_`] : []),
-  ].join("\n");
   const ready = rows.length > 0 && totals.missing.length === 0;
 
   return (
@@ -257,16 +247,23 @@ export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, n
 
       {/* always in reach: the total and the one next step */}
       {rows.length > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-30" style={{ background: "var(--surface)", borderTop: "1px solid var(--line)", paddingBottom: "env(safe-area-inset-bottom)" }}>
-          <div className="mx-auto flex max-w-xl items-center gap-3 px-4 py-2.5">
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 pt-2" style={{ paddingBottom: "calc(10px + env(safe-area-inset-bottom))" }}>
+          <div className="pointer-events-auto mx-auto flex max-w-xl items-center gap-3 rounded-2xl p-2 pl-4"
+            style={{ background: "var(--surface)", border: "1px solid var(--line)", boxShadow: "0 8px 24px rgba(15, 23, 42, 0.14)" }}>
             <span className="min-w-0 flex-1">
-              <span className="block text-[11px] font-semibold" style={{ color: "var(--ink-3)" }}>Total</span>
-              <span className="block text-xl font-extrabold leading-tight tabnum">{inr(totals.grand)}</span>
+              <span className="block text-[10.5px] font-bold uppercase tracking-wider" style={{ color: "var(--ink-3)" }}>Total{d.gst ? " · incl. GST" : ""}</span>
+              <span className="block text-[22px] font-extrabold leading-tight tabnum">{inr(totals.grand)}</span>
             </span>
             {ready ? (
-              <button type="button" onClick={() => setPreview(true)} className="btn-primary px-5 py-3 text-[15px] font-bold">See and send →</button>
+              <button type="button" onClick={() => setPreview(true)}
+                className="flex items-center gap-2 rounded-xl px-4 py-3 text-[15px] font-bold text-white" style={{ background: "var(--ink)" }}>
+                <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5" /><path d="M9 13h6M9 17h4" />
+                </svg>
+                View quotation
+              </button>
             ) : (
-              <span className="text-right text-xs font-semibold" style={{ color: "var(--bad)" }}>Add the rate for<br />{missingNames.join(", ")}</span>
+              <span className="max-w-[55%] text-right text-xs font-semibold leading-snug" style={{ color: "var(--bad)" }}>Add the rate for {missingNames.join(", ")}</span>
             )}
           </div>
         </div>
@@ -274,32 +271,83 @@ export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, n
 
       {preview && (
         <Sheet title="Your quotation" sub={`${j.no} · ${inr(totals.grand)}`} onClose={() => setPreview(false)}>
-          <FitBox>
-            {(w) => (
-              <QuoteDocFit width={w}>
-                <div ref={docRef}>
-                  <QuoteDoc shop={shop} no={j.no} date={date} customer={j.customer} phone={j.phone} site={j.site}
-                    rows={rows} totals={totals} extras={j.extras}
-                    discountLabel={j.discount.kind === "%" && j.discount.value ? ` ${j.discount.value}%` : ""}
-                    includes={d.includes} terms={d.terms} />
-                </div>
-              </QuoteDocFit>
-            )}
-          </FitBox>
-          <div className="sticky bottom-0 -mx-5 mt-3 px-5 pb-1 pt-2" style={{ background: "var(--surface)" }}>
-            <SendOrder label="Send on WhatsApp" sub={`${j.no} · ${inr(totals.grand)}`}
-              filename={pdfFile(j.customer || nameFallback)} text={waText}
-              build={async () => {
-                // the PDF is the page at its full width: take the phone-fit zoom off while it is drawn
-                const zoomed = docRef.current!.closest<HTMLElement>("[data-quote-zoom]");
-                const was = zoomed?.style.zoom ?? "";
-                if (zoomed) zoomed.style.zoom = "1";
-                try { return await elementToPdfBlob(docRef.current!, { width: QUOTE_DOC_WIDTH }); }
-                finally { if (zoomed) zoomed.style.zoom = was; }
-              }} />
-          </div>
+          <QuotePaper shop={shop} rows={rows} totals={totals} j={j} d={d} nameFallback={nameFallback} />
         </Sheet>
       )}
     </div>
   );
 }
+
+/** The quotation page itself, fitted to the phone, with the WhatsApp button under it. */
+function QuotePaper({ shop, rows, totals, j, d, nameFallback, below }: {
+  shop: ShopProfile; rows: QuoteFormRow[]; totals: QuoteTotals; j: QuoteJob; d: QuoteDefaults; nameFallback: string;
+  /** more buttons under Send (a saved quotation's Edit) */
+  below?: ReactNode;
+}) {
+  const docRef = useRef<HTMLDivElement>(null);
+  const date = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  const url = typeof window !== "undefined" ? window.location.origin : "";
+  const waText = [
+    `*Quotation ${j.no}*${shop.name ? ` — ${shop.name}` : ""}`,
+    ...(j.customer ? [`For: ${j.customer}`] : []),
+    `${rows.reduce((a, r) => a + r.qty, 0)} pcs${totals.totalSqft ? ` · ${sqText(totals.totalSqft)} sq ft` : ""}`,
+    `*Total: ${inr(totals.grand)}*`,
+    ...(url ? ["", `_Made with FabriQ — ${url}_`] : []),
+  ].join("\n");
+  return (
+    <>
+      <FitBox>
+        {(w) => (
+          <QuoteDocFit width={w}>
+            <div ref={docRef}>
+              <QuoteDoc shop={shop} no={j.no} date={date} customer={j.customer} phone={j.phone} site={j.site}
+                rows={rows} totals={totals} extras={j.extras}
+                discountLabel={j.discount.kind === "%" && j.discount.value ? ` ${j.discount.value}%` : ""}
+                includes={d.includes} terms={d.terms} />
+            </div>
+          </QuoteDocFit>
+        )}
+      </FitBox>
+      <div className="sticky bottom-0 -mx-5 mt-3 flex flex-col gap-2 px-5 pb-1 pt-2" style={{ background: "var(--surface)" }}>
+        {totals.missing.length > 0 ? (
+          <p className="text-center text-xs font-semibold" style={{ color: "var(--bad)" }}>Some items have no rate yet. Add it before sending.</p>
+        ) : (
+          <SendOrder label="Send on WhatsApp" sub={`${j.no} · ${inr(totals.grand)}`}
+            filename={pdfFile(j.customer || nameFallback)} text={waText}
+            build={async () => {
+              // the PDF is the page at its full width: take the phone-fit zoom off while it is drawn
+              const zoomed = docRef.current!.closest<HTMLElement>("[data-quote-zoom]");
+              const was = zoomed?.style.zoom ?? "";
+              if (zoomed) zoomed.style.zoom = "1";
+              try { return await elementToPdfBlob(docRef.current!, { width: QUOTE_DOC_WIDTH }); }
+              finally { if (zoomed) zoomed.style.zoom = was; }
+            }} />
+        )}
+        {below}
+      </div>
+    </>
+  );
+}
+
+/**
+ * A saved quotation opened from the list (founder 2026-11-30: tap a saved quotation to
+ * see it, edit it and send it): the page as the customer gets it, Send on WhatsApp, Edit.
+ */
+export function QuoteView({ shop, rows, d, j, itemRates, nameFallback = "", onEdit }: {
+  shop: ShopProfile; rows: QuoteFormRow[]; d: QuoteDefaults; j: QuoteJob;
+  itemRates?: Record<string, number>; nameFallback?: string; onEdit: () => void;
+}) {
+  const totals = quoteTotals({ lines: rows, rates: itemRates ?? d.rates, extras: j.extras, discount: j.discount, gst: d.gst });
+  return (
+    <div className="card p-5">
+      <QuotePaper shop={shop} rows={rows} totals={totals} j={j} d={d} nameFallback={nameFallback}
+        below={
+          <button type="button" onClick={onEdit} className="btn-ghost flex w-full items-center justify-center gap-2 py-3 text-[15px] font-bold">
+            <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M14 6l4 4" /></svg>
+            Edit quotation
+          </button>
+        } />
+    </div>
+  );
+}
+
