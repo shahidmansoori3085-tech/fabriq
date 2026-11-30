@@ -7,7 +7,7 @@
  * Used by the job's Quotation tab and by the stand-alone quotation maker.
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { ShopProfile } from "@/lib/shop";
+import { saveShop, type ShopProfile } from "@/lib/shop";
 import { INCLUDE_CHOICES, inr, quoteTotals, unitShort, type QuoteDefaults, type QuoteJob, type QuoteTotals } from "@/lib/quote";
 import { QuoteDoc, QuoteDocFit, QUOTE_DOC_WIDTH, groupRows, type QuoteRow } from "@/components/quote-doc";
 import { SendOrder } from "@/components/send-order";
@@ -64,8 +64,12 @@ export function QuoteStep({ title, right }: { title: string; right?: ReactNode }
   );
 }
 
-export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, nameFallback = "", itemRates }: {
+export function QuoteForm({ shop: shopIn, rows, d, setD, j, setJ, items, rates = true, nameFallback = "", itemRates, onSent, onShop }: {
   shop: ShopProfile;
+  /** the PDF went out on WhatsApp */
+  onSent?: () => void;
+  /** the shop changed its own details here */
+  onShop?: (s: ShopProfile) => void;
   rows: QuoteFormRow[];
   d: QuoteDefaults;
   setD: (f: (p: QuoteDefaults) => QuoteDefaults) => void;
@@ -81,6 +85,9 @@ export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, n
 }) {
   const [preview, setPreview] = useState(false);
   const [more, setMore] = useState(false);
+  // the shop's letterhead is filled in right here, on top (founder 2026-11-30)
+  const [shop, setShop] = useState<ShopProfile>(shopIn);
+  const changeShop = (next: ShopProfile) => { setShop(next); saveShop(next); onShop?.(next); };
   const kinds = [...new Set(rows.map((r) => r.kind))];
   const totals = quoteTotals({ lines: rows, rates: itemRates ?? d.rates, extras: j.extras, discount: j.discount, gst: d.gst });
   /** the items still without a rate, by name */
@@ -98,6 +105,9 @@ export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, n
 
   return (
     <div className="flex flex-col gap-3 pb-24">
+      {/* who it is from: the letterhead */}
+      <ShopCard shop={shop} onChange={changeShop} />
+
       {/* who it is for */}
       <div className="card p-4">
         <QuoteStep title="Customer" />
@@ -197,9 +207,9 @@ export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, n
             <span className="font-semibold tabnum" style={{ color: "var(--ink)" }}>{d.gst ? inr(totals.gst) : "—"}</span>
           </label>
 
-          <div className="mt-2 flex items-center justify-between rounded-xl px-4 py-3" style={{ background: "var(--accent-soft)", border: "1px solid var(--accent)" }}>
-            <span className="text-sm font-bold">Total</span>
-            <span className="text-2xl font-extrabold tabnum" style={{ color: "var(--accent)" }}>{inr(totals.grand)}</span>
+          <div className="mt-1 flex items-baseline justify-between pt-2.5" style={{ borderTop: "2px solid var(--ink)" }}>
+            <span className="text-sm font-bold">Total{d.gst ? " incl. GST" : ""}</span>
+            <span className="text-lg font-extrabold tabnum">{inr(totals.grand)}</span>
           </div>
         </div>
       )}
@@ -239,11 +249,6 @@ export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, n
         </div>
       )}
 
-      {!shop.name && rows.length > 0 && (
-        <p className="px-1 text-xs" style={{ color: "var(--ink-3)" }}>
-          Tip: add your shop name and mobile in <b>Settings</b> (⚙ on the first screen). They print on top of the quotation.
-        </p>
-      )}
 
       {/* always in reach: the total and the one next step */}
       {rows.length > 0 && (
@@ -271,7 +276,7 @@ export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, n
 
       {preview && (
         <Sheet title="Your quotation" sub={`${j.no} · ${inr(totals.grand)}`} onClose={() => setPreview(false)}>
-          <QuotePaper shop={shop} rows={rows} totals={totals} j={j} d={d} nameFallback={nameFallback} />
+          <QuotePaper shop={shop} rows={rows} totals={totals} j={j} d={d} nameFallback={nameFallback} onSent={onSent} />
         </Sheet>
       )}
     </div>
@@ -279,10 +284,11 @@ export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, n
 }
 
 /** The quotation page itself, fitted to the phone, with the WhatsApp button under it. */
-function QuotePaper({ shop, rows, totals, j, d, nameFallback, below }: {
+function QuotePaper({ shop, rows, totals, j, d, nameFallback, below, onSent }: {
   shop: ShopProfile; rows: QuoteFormRow[]; totals: QuoteTotals; j: QuoteJob; d: QuoteDefaults; nameFallback: string;
   /** more buttons under Send (a saved quotation's Edit) */
   below?: ReactNode;
+  onSent?: () => void;
 }) {
   const docRef = useRef<HTMLDivElement>(null);
   const date = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
@@ -313,7 +319,7 @@ function QuotePaper({ shop, rows, totals, j, d, nameFallback, below }: {
           <p className="text-center text-xs font-semibold" style={{ color: "var(--bad)" }}>Some items have no rate yet. Add it before sending.</p>
         ) : (
           <SendOrder label="Send on WhatsApp" sub={`${j.no} · ${inr(totals.grand)}`}
-            filename={pdfFile(j.customer || nameFallback)} text={waText}
+            filename={pdfFile(j.customer || nameFallback)} text={waText} onSent={onSent}
             build={async () => {
               // the PDF is the page at its full width: take the phone-fit zoom off while it is drawn
               const zoomed = docRef.current!.closest<HTMLElement>("[data-quote-zoom]");
@@ -333,14 +339,14 @@ function QuotePaper({ shop, rows, totals, j, d, nameFallback, below }: {
  * A saved quotation opened from the list (founder 2026-11-30: tap a saved quotation to
  * see it, edit it and send it): the page as the customer gets it, Send on WhatsApp, Edit.
  */
-export function QuoteView({ shop, rows, d, j, itemRates, nameFallback = "", onEdit }: {
+export function QuoteView({ shop, rows, d, j, itemRates, nameFallback = "", onEdit, onSent }: {
   shop: ShopProfile; rows: QuoteFormRow[]; d: QuoteDefaults; j: QuoteJob;
-  itemRates?: Record<string, number>; nameFallback?: string; onEdit: () => void;
+  itemRates?: Record<string, number>; nameFallback?: string; onEdit: () => void; onSent?: () => void;
 }) {
   const totals = quoteTotals({ lines: rows, rates: itemRates ?? d.rates, extras: j.extras, discount: j.discount, gst: d.gst });
   return (
     <div className="card p-5">
-      <QuotePaper shop={shop} rows={rows} totals={totals} j={j} d={d} nameFallback={nameFallback}
+      <QuotePaper shop={shop} rows={rows} totals={totals} j={j} d={d} nameFallback={nameFallback} onSent={onSent}
         below={
           <button type="button" onClick={onEdit} className="btn-ghost flex w-full items-center justify-center gap-2 py-3 text-[15px] font-bold">
             <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M14 6l4 4" /></svg>
@@ -351,3 +357,51 @@ export function QuoteView({ shop, rows, d, j, itemRates, nameFallback = "", onEd
   );
 }
 
+/**
+ * The shop's own details, at the top of the quotation page (founder 2026-11-30: "fill the
+ * shop name and details on the page itself, professionally — the shop on top, the customer
+ * under it"). Empty: a short form. Filled: one line, the way it prints, with Change.
+ * Saved on this phone at once and used on every quotation, order and sheet.
+ */
+function ShopCard({ shop, onChange }: { shop: ShopProfile; onChange: (s: ShopProfile) => void }) {
+  const [open, setOpen] = useState(!shop.name.trim());
+  const set = (k: "name" | "phone" | "gstin" | "address", v: string) => onChange({ ...shop, [k]: v });
+  const field = (k: "name" | "phone" | "gstin" | "address", label: string, ph: string, mode?: "tel" | "text") => (
+    <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-semibold" style={{ color: "var(--ink-3)" }}>
+      {label}
+      <input value={shop[k] ?? ""} onChange={(e) => set(k, k === "gstin" ? e.target.value.toUpperCase().slice(0, 15) : e.target.value)}
+        placeholder={ph} inputMode={mode} autoCapitalize={k === "gstin" ? "characters" : "words"}
+        className="dim-input w-full px-3 py-2.5 text-base font-normal" style={{ color: "var(--ink)" }} />
+    </label>
+  );
+  if (!open) return (
+    <div className="card flex items-center gap-3 p-4">
+      <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-base font-extrabold"
+        style={{ background: "var(--ink)", color: "#fff" }}>{shop.name.trim().charAt(0).toUpperCase()}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[10.5px] font-bold uppercase tracking-wider" style={{ color: "var(--ink-3)" }}>From</span>
+        <span className="block truncate text-[15px] font-bold leading-tight">{shop.name}</span>
+        <span className="block truncate text-xs tabnum" style={{ color: "var(--ink-3)" }}>
+          {[shop.phone, shop.gstin && `GSTIN ${shop.gstin}`, shop.address].filter(Boolean).join(" · ") || "Add mobile and address"}
+        </span>
+      </span>
+      <button type="button" onClick={() => setOpen(true)} className="shrink-0 text-sm font-semibold" style={{ color: "var(--accent)" }}>Change</button>
+    </div>
+  );
+  return (
+    <div className="card p-4">
+      <QuoteStep title="Your shop" right={<span className="text-xs" style={{ color: "var(--ink-3)" }}>prints on top</span>} />
+      <div className="flex flex-col gap-3">
+        {field("name", "Shop name", "e.g. Sharma Aluminium")}
+        <div className="flex gap-2">
+          {field("phone", "Mobile", "98xxxxxxxx", "tel")}
+          {field("gstin", "GSTIN", "Optional")}
+        </div>
+        {field("address", "Address", "Shop address, city")}
+      </div>
+      {shop.name.trim() && (
+        <button type="button" onClick={() => setOpen(false)} className="btn-ghost mt-3 w-full py-2.5 text-sm font-bold">Done</button>
+      )}
+    </div>
+  );
+}

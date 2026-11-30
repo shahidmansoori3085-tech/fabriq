@@ -171,12 +171,21 @@ export default function Window3D({
   pick,
   onPick,
   tracks,
+  initialMode = "corner",
+  assemble = false,
 }: {
   g: WindowGeo;
   pick: Pick;
   onPick: (p: Pick) => void;
   tracks: number;
+  /** the view it opens on: the material list shows the whole window first */
+  initialMode?: "corner" | "sliding" | "cutface" | "meeting" | "full";
+  /** open with the window putting itself together: the frame flies in, then each shutter
+   *  (founder 2026-11-30: "the parts should come and join when 3D is tapped") */
+  assemble?: boolean;
 }) {
+  /** bumped to play the assembly (again); 0 = not played yet */
+  const [build, setBuild] = useState(0);
   const [mode, setMode] = useState<"corner" | "sliding" | "cutface" | "meeting" | "full">("corner");
   const [spin, setSpin] = useState(false);
   /** bumped on every view button, so the same view can be asked for again */
@@ -310,6 +319,21 @@ export default function Window3D({
     });
     return out;
   }, [g, H, frameDepth, tracks]);
+
+  /** each frame piece's starting point for the assembly: out from the middle, and forward */
+  const flyFrom = useMemo(() => {
+    const far = Math.max(W, H);
+    const out: Record<string, [number, number, number]> = {};
+    for (const { key, geo } of fullItems) {
+      geo.computeBoundingBox();
+      const c = geo.boundingBox ? geo.boundingBox.getCenter(new THREE.Vector3()) : new THREE.Vector3(W / 2, H / 2, 0);
+      const d = new THREE.Vector3(c.x - W / 2, c.y - H / 2, 0);
+      if (d.lengthSq() < 1) d.set(0, 1, 0);
+      d.normalize().multiplyScalar(far * 0.4);
+      out[key] = [d.x, d.y, far * 0.2];
+    }
+    return out;
+  }, [fullItems, W, H]);
 
   // the chosen window laid out from its drawings (series, track, clip, each shutter's section)
   const cut = useMemo(() => (g.casement ? null : buildCutaway(g.section)), [g]);
@@ -536,6 +560,15 @@ export default function Window3D({
     setMode(nextMode);
     setViewAsk((k) => k + 1);
   };
+  // another view to open on: asked for once the model is up, as its button would
+  useEffect(() => {
+    if (initialMode === "corner") return;
+    const t = setTimeout(() => {
+      setMode(initialMode); setViewAsk((k) => k + 1);
+      if (assemble) setBuild((b) => b + 1);
+    }, 400);
+    return () => clearTimeout(t);
+  }, [initialMode, assemble]);
   /** Puts the camera where the view wants it; run by <ApplyView> inside the canvas, after the
    *  view's own controls exist. The full window is framed whole, whatever its size. */
   const placeView = (nextMode: typeof mode, aspect: number) => {
@@ -813,15 +846,23 @@ export default function Window3D({
 
         {mode === "full" && (
           <group>
-            {fullItems.filter(({ m }) => m.shutter == null || !g.sash.includes(m)).map(({ key, geo, m }) => (
-              <mesh
-                key={key}
-                geometry={geo}
-                material={pick?.type === "part" && pick.id === m.partId ? pickedMat : powderCoatMat}
-                onClick={click({ type: "part", id: m.partId })}
-              />
+            {fullItems.filter(({ m }) => m.shutter == null || !g.sash.includes(m)).map(({ key, geo, m }, i) => (
+              <Assemble key={key} armed={assemble} run={build} delay={STEP.frame0 + i * STEP.frame} from={flyFrom[key] ?? [0, 0, 0]}>
+                <mesh
+                  geometry={geo}
+                  material={pick?.type === "part" && pick.id === m.partId ? pickedMat : powderCoatMat}
+                  onClick={click({ type: "part", id: m.partId })}
+                />
+              </Assemble>
             ))}
-            {g.shutters.map((s) => {
+            {g.shutters.map((s, si) => {
+              const frameCount = fullItems.filter(({ m }) => m.shutter == null || !g.sash.includes(m)).length;
+              // every shutter's pipes come one after another once the frame stands; the glass last
+              const before = g.shutters.slice(0, si).reduce((a, x) => a + fullItems.filter(({ m }) => m.shutter === x.index && g.sash.includes(m)).length, 0);
+              const sashStart = STEP.frame0 + frameCount * STEP.frame + 0.5;
+              const allSash = fullItems.filter(({ m }) => m.shutter != null && g.sash.includes(m)).length;
+              const glassAt = sashStart + allSash * STEP.sash + 0.45 + si * STEP.glass;
+              const far = Math.max(W, H);
               const center = g.casement
                 ? 6
                 : (-frameDepth * (s.track + 0.5)) / Math.max(1, tracks);
@@ -837,15 +878,27 @@ export default function Window3D({
                 <MovableShutter key={`sh${s.index}-${W}-${H}`} onHold={(h) => { if (controlsRef.current) controlsRef.current.enabled = !h; }} planeZ={center}
                   slide={g.casement ? undefined : { full: slide, lo, hi }}
                   swing={g.casement ? { x: s.hinge === "right" ? s.x + s.w : s.x, z: center + 30, dir: s.hinge === "right" ? 1 : -1, width: s.w } : undefined}>
-                  {fullItems.filter(({ m }) => m.shutter === s.index && g.sash.includes(m)).map(({ key, geo }) => (
-                    <mesh key={key} geometry={geo} material={powderCoatMat} />
-                  ))}
-                  <mesh
-                    position={[p.x + p.w / 2, H - (p.y + p.h / 2), center]}
-                    material={s.kind === "J" ? meshMat : glassMat}
-                  >
-                    <boxGeometry args={[p.w + 10, p.h + 10, s.kind === "J" ? 1 : 5]} />
-                  </mesh>
+                  {fullItems.filter(({ m }) => m.shutter === s.index && g.sash.includes(m)).map(({ key, geo }, j) => {
+                    // each pipe of the shutter flies in from outside the shutter, towards its own side
+                    const c = geo.boundingBox?.getCenter(new THREE.Vector3());
+                    const d = new THREE.Vector3((c?.x ?? 0) - (s.x + s.w / 2), (c?.y ?? 0) - H / 2, 0);
+                    if (d.lengthSq() < 1) d.set(0, 1, 0);
+                    d.normalize().multiplyScalar(far * 0.32);
+                    return (
+                      <Assemble key={key} armed={assemble} run={build} delay={sashStart + (before + j) * STEP.sash} from={[d.x, d.y, far * 0.25]}>
+                        <mesh geometry={geo} material={powderCoatMat} />
+                      </Assemble>
+                    );
+                  })}
+                  {/* the glass (or jali) goes in last, straight from the front */}
+                  <Assemble armed={assemble} run={build} delay={glassAt} from={[0, far * 0.05, far * 0.55]} ms={1.0}>
+                    <mesh
+                      position={[p.x + p.w / 2, H - (p.y + p.h / 2), center]}
+                      material={s.kind === "J" ? meshMat : glassMat}
+                    >
+                      <boxGeometry args={[p.w + 10, p.h + 10, s.kind === "J" ? 1 : 5]} />
+                    </mesh>
+                  </Assemble>
                 </MovableShutter>
               );
             })}
@@ -892,6 +945,10 @@ export default function Window3D({
           </div>
         ) : (
           <div className="pointer-events-auto flex items-center gap-1.5 rounded-lg bg-white/80 px-2.5 py-1 text-[11px] text-stone-600 shadow-xs backdrop-blur-xs border border-stone-200/60">
+            {assemble && mode === "full" && (
+              <button type="button" onClick={() => setBuild((b) => b + 1)}
+                className="-ml-1 mr-1 rounded-md bg-orange-600 px-2 py-0.5 text-[11px] font-bold text-white">▶ Assemble</button>
+            )}
             <span className="text-stone-400">ℹ️</span>
             <span>
               {mode === "corner"
@@ -926,7 +983,7 @@ function MovableShutter({ onHold, planeZ, slide, swing, children }: {
   planeZ: number;
   slide?: { full: number; lo: number; hi: number };
   swing?: { x: number; z: number; dir: 1 | -1; width: number };
-  children: React.ReactNode;
+  children: import("react").ReactNode;
 }) {
   const outer = useRef<THREE.Group>(null);
   /** where the shutter is going: a slide in mm, or a swing angle */
@@ -988,15 +1045,24 @@ function MovableShutter({ onHold, planeZ, slide, swing, children }: {
 
 /** Sets the view's camera when the view is opened (and when it is asked for again). */
 function ApplyView({ ask, place }: { ask: number; place: (aspect: number) => void }) {
-  const size = useThree((st) => st.size);
   const run = useRef(place);
   useEffect(() => { run.current = place; });
+  /** a view waiting to be placed, and how many frames it has waited */
+  const due = useRef<{ frames: number; wait: number } | null>(null);
+  const opened = useRef(false);
   useEffect(() => {
-    if (ask === 0) return;
-    run.current(size.width / Math.max(1, size.height));
-    // only when a view is asked for, not on every resize
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // on opening the model and its controls take a moment: the first view waits longer
+    if (ask) due.current = { frames: 0, wait: opened.current ? 2 : 20 };
+    opened.current = true;
   }, [ask]);
+  useFrame((st) => {
+    const d = due.current;
+    if (!d || ++d.frames < d.wait) return;
+    const { width, height } = st.size;
+    if (!width || !height) return;
+    run.current(width / height);
+    due.current = null;
+  });
   return null;
 }
 
@@ -1009,4 +1075,38 @@ function Spin({ on, controls }: { on: boolean; controls: RefObject<OrbitImpl | n
     cam.position.copy(c.target).add(off); cam.lookAt(c.target);
   });
   return null;
+}
+
+/**
+ * One piece of the window flying into its place (the assembly scene): held at `from` while
+ * armed and not yet played, then, `delay` seconds after each new `run`, it travels home
+ * with a small overshoot — a snap, like a section going into its joint.
+ */
+/** seconds between pieces: the frame's, each shutter pipe's, each glass */
+const STEP = { frame0: 0.2, frame: 0.38, sash: 0.22, glass: 0.4 };
+
+function Assemble({ armed, run, delay, from, children, ms = 0.75 }: {
+  armed: boolean; run: number; delay: number; from: [number, number, number]; children: import("react").ReactNode;
+  /** how long the flight takes, in seconds */
+  ms?: number;
+}) {
+  const ref = useRef<THREE.Group>(null);
+  const started = useRef<{ run: number; at: number } | null>(null);
+  useFrame((st) => {
+    const grp = ref.current;
+    if (!grp) return;
+    if (!armed) { grp.position.set(0, 0, 0); grp.visible = true; return; }
+    if (run === 0) { grp.position.set(...from); grp.visible = false; return; }
+    if (!started.current || started.current.run !== run) started.current = { run, at: st.clock.elapsedTime };
+    const t = (st.clock.elapsedTime - started.current.at - delay) / ms;
+    // not its turn yet: out of sight, so the window builds up piece by piece
+    grp.visible = t > 0;
+    const p = Math.min(1, Math.max(0, t));
+    // ease out with a little overshoot past the joint, then settle
+    const c1 = 1.9, c3 = c1 + 1;
+    const e = p <= 0 ? 0 : 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2);
+    const k = 1 - e;
+    grp.position.set(from[0] * k, from[1] * k, from[2] * k);
+  });
+  return <group ref={ref} position={armed ? from : [0, 0, 0]} visible={!armed}>{children}</group>;
 }

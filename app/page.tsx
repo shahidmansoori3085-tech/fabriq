@@ -60,7 +60,9 @@ import { InstallButton } from "@/components/install";
 import { ShareAppBanner, ShareAppCard, ShareHomeBanner } from "@/components/share-app";
 import { FeedbackCard } from "@/components/feedback";
 import { QuoteForm } from "@/components/quote-form";
+import { readCarry, clearCarry, takeOpenJob, patchQuote, loadQuotes, quickPricing, quoteTotals, inr, stageOf, STAGE_NAME, type QuoteCarry, type CarryGroup } from "@/lib/quote";
 import { WhatsNewQuote } from "@/components/whats-new";
+import { Job3DCard } from "@/components/job-3d";
 import { loadDefaults, loadJob, rateKind, saveDefaults, saveJob, sqftOf, type QuoteDefaults, type QuoteJob } from "@/lib/quote";
 import { SeriesCheck, leaveList } from "@/components/series-check";
 
@@ -246,10 +248,14 @@ function kindOfSys(sys: WinSys): string {
 /** The choices a picked system sets: its first layout for a Studio system. */
 function sysPatch(sys: WinSys): Partial<Opts> {
   if (sys.startsWith("studio:")) {
-    const l = studioSystem(sys.slice(7))?.layouts[0];
+    const ls = studioSystem(sys.slice(7))?.layouts;
+    // a window from a quotation keeps its track count where this system is made in it
+    const l = (answered.tracks && ls?.find((x) => String(x.tracks) === answered.tracks)) || ls?.[0];
     return { sys, tracks: String(l?.tracks ?? 2), mix: l?.mixes[0] ?? "GG", studioSw: "{}", studioPer: "[]" };
   }
-  return sys === "z_section" ? { sys } : { sys, tracks: "2", mix: "GG" };
+  if (sys === "z_section") return { sys };
+  const t = answered.tracks && MIXES[answered.tracks] ? answered.tracks : "2";
+  return { sys, tracks: t, mix: MIXES[t][0][0] };
 }
 
 /* —— a Studio system's own questions: the meeting side, then any other choice ——
@@ -430,6 +436,10 @@ export default function FabriQ() {
   /** set by "< Sizes": that Back goes to the job's sizes, not home */
   const toSizes = useRef(false);
   const exitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** a quotation being turned into a material list (founder 2026-11-30) */
+  const [carry, setCarry] = useState<QuoteCarry | null>(null);
+  const carryRef = useRef<QuoteCarry | null>(null);
+  useEffect(() => { carryRef.current = carry; }, [carry]);
   /** The 45-second demo: shown once to a first-time user, and on request after. */
   const [demo, setDemo] = useState(false);
   /** The saved job this screen is editing. A ref: it must be readable the
@@ -457,6 +467,25 @@ export default function FabriQ() {
     }
     const saved = loadProjects();
     setRecent(saved);
+    // from a quotation: its material list opens, or a new one starts from its sizes
+    const fromQuote = takeOpenJob();
+    const quoteJob = fromQuote ? saved.find((p) => p.id === fromQuote) : undefined;
+    const carried0 = !quoteJob ? readCarry() : null;
+    clearCarry(); // taken once: a later visit to home does not start it again
+    if (quoteJob) {
+      writeOpenJob(quoteJob.id);
+      projectId.current = quoteJob.id;
+      lastSaved.current = JSON.stringify([quoteJob.items, quoteJob.customer ?? ""]);
+      setItems(quoteJob.items);
+      setJobName(quoteJob.customer ?? "");
+      setView("result");
+      window.history.pushState({ fabriq: "result" }, "");
+    } else if (carried0) {
+      writeOpenJob(null);
+      setJobName(carried0.customer);
+      setCarry(carried0);
+    }
+    const fromQuotation = !!quoteJob || !!carried0;
     // Count where this visit came from (WhatsApp link, Diwali box QR…).
     markSource();
     // the same phone, day after day (a short random code, nothing personal)
@@ -487,7 +516,7 @@ export default function FabriQ() {
     // Recent jobs.
     let sameSession = false;
     try { sameSession = sessionStorage.getItem("fabriq.live") === "1"; sessionStorage.setItem("fabriq.live", "1"); } catch { /* no session storage: start fresh */ }
-    const open = sameSession ? saved.find((p) => p.id === readOpenJob()) : undefined;
+    const open = sameSession && !fromQuotation ? saved.find((p) => p.id === readOpenJob()) : undefined;
     if (open) {
       projectId.current = open.id;
       lastSaved.current = JSON.stringify([open.items, open.customer ?? ""]);
@@ -589,6 +618,8 @@ export default function FabriQ() {
     if (key === lastSaved.current) return;
     lastSaved.current = key;
     const id = (projectId.current ??= newProjectId());
+    // the quotation this job was made from opens it again from its own page
+    if (carryRef.current) patchQuote(carryRef.current.quoteId, { jobId: id });
     const prev = loadProjects().find((p) => p.id === id);
     saveProject({
       id,
@@ -656,6 +687,7 @@ export default function FabriQ() {
 
   /** Close the open job — it stays saved under Recent jobs — and show the first screen. */
   const goHome = () => {
+    setCarry(null);
     setItems([]);
     setJobName("");
     forgetJob();
@@ -707,6 +739,9 @@ export default function FabriQ() {
           recent={recent}
           onOpenRecent={openProject}
           onHome={goHome}
+          carry={carry}
+          onCarryDone={(key) => setCarry((c) => (c ? { ...c, done: [...c.done, key] } : c))}
+          onCarryClose={() => setCarry(null)}
           onRemoveRecent={(p) => {
             if (window.confirm(`Delete "${p.customer || p.title}"? This cannot be undone.`)) setRecent(removeProject(p.id));
           }}
@@ -720,6 +755,7 @@ export default function FabriQ() {
           onNew={newJob}
           onScrap={(pct) => { if (projectId.current) patchProject(projectId.current, { scrapPct: pct }); }}
           onItems={setItems}
+          jobId={() => projectId.current}
         />
       )}
       {demo && <DemoModal onClose={closeDemo} />}
@@ -780,7 +816,24 @@ type StepId =
   | "partSys" | "partDoor" | "partDoorSize" | "size" | "partBays" | "partRows";
 
 /** One question per screen — only the ones this choice actually needs. */
+/**
+ * What a quotation already said about the item being added from it (founder 2026-11-30:
+ * "what was given to make the quotation is not asked again"): those screens are left out.
+ * Empty for every other flow.
+ */
+const answered: { skip: Set<StepId>; tracks?: string } = { skip: new Set<StepId>() };
+function setAnswered(skip: Set<StepId>, tracks?: string) { answered.skip = skip; answered.tracks = tracks; }
 function stepsFor(type: OpeningType, o: Opts): StepId[] {
+  const all = allSteps(type, o);
+  if (!answered.skip.size) return all;
+  return all.filter((st) => {
+    if (!answered.skip.has(st)) return true;
+    // the quotation's track count stands only where this system is made in it
+    if (st === "tracks" && o.sys.startsWith("studio:")) return !studioSystem(o.sys.slice(7))?.layouts.some((l) => String(l.tracks) === o.tracks);
+    return false;
+  });
+}
+function allSteps(type: OpeningType, o: Opts): StepId[] {
   if (type === "door") {
     return ["type", "doorSys", ...(o.doorSys === "z" ? ["zDoorCenters"] as const : ["doorFrame", "doorCenters", "doorSection"] as const), "size"];
   }
@@ -948,8 +1001,12 @@ function fixedPart(type: OpeningType, o: Opts): string | null {
 
 function JobScreen({
   items, shopName, jobName, onJobName, onAdd, onReplace, onRemove, onDone, onSettings, onDemo,
-  recent, onOpenRecent, onRemoveRecent, onHome,
+  recent, onOpenRecent, onRemoveRecent, onHome, carry, onCarryDone, onCarryClose,
 }: {
+  /** a quotation being turned into this job, item by item */
+  carry?: QuoteCarry | null;
+  onCarryDone?: (key: string) => void;
+  onCarryClose?: () => void;
   items: JobItem[];
   shopName: string;
   jobName: string;
@@ -1177,6 +1234,7 @@ function JobScreen({
         ids.push(`${idPrefix(type)}${++n}`);
       });
       setJustAdded(ids);
+      if (carryKey.current) { onCarryDone?.(carryKey.current); carryKey.current = null; }
     }
     closeFlow();
   };
@@ -1228,6 +1286,7 @@ function JobScreen({
   };
 
   const startAdd = (step: StepId) => {
+    setAnswered(new Set());
     setRows([emptyRow()]); setEditDims(null); setUnitNote(null);
     openFlow(step);
   };
@@ -1237,6 +1296,51 @@ function JobScreen({
     setType(t);
     startAdd(stepsFor(t, o)[1]);
   };
+  /** One item of a quotation: its sizes are already typed; the flow asks only what a
+   *  material list needs and a quotation does not (the exact system, shutters…). */
+  const carryKey = useRef<string | null>(null);
+  const startCarry = (g: CarryGroup) => {
+    carryKey.current = g.key;
+    const series = g.series.trim().toLowerCase();
+    const isZ = /^z/.test(series);
+    let next: Opts = o;
+    const skip = new Set<StepId>();
+    if (g.type === "window") {
+      // the series names the family; one system in it is that system, more are shown alone
+      const kind = isZ ? "casement" : series.startsWith("domal") ? "domal" : series.startsWith("euro") ? "euro" : series.startsWith("gulf") ? "gulf" : series.startsWith("normal") ? "bombay" : "";
+      const choices = kind ? windowChoices(kind) : [];
+      if (choices.length === 1) { next = { ...next, kind, ...sysPatch(choices[0].sys) }; skip.add("system"); }
+      else if (kind && choices.length) setSysTab(kind);
+      if (g.tracks && MIXES[String(g.tracks)]) {
+        const t = String(g.tracks);
+        next = { ...next, tracks: t, mix: MIXES[t].some(([m]) => m === next.mix) ? next.mix : MIXES[t][0][0] };
+        skip.add("tracks");
+      }
+    } else if (g.type === "door" && (isZ || series.startsWith("normal"))) {
+      next = { ...next, doorSys: isZ ? "z" : "normal" }; skip.add("doorSys");
+    } else if (g.type === "partition" && (isZ || series.startsWith("normal"))) {
+      next = { ...next, partSys: isZ ? "z" : "spdp" }; skip.add("partSys");
+    }
+    setAnswered(skip, g.type === "window" && g.tracks ? String(g.tracks) : undefined);
+    setO(next);
+    setType(g.type);
+    setRows([...g.sizes.map((x) => ({ w: formatSizeIn(x.w, unit), h: formatSizeIn(x.h, unit), fix: "", qty: x.qty })), emptyRow()]);
+    setEditDims(null); setUnitNote(null);
+    // opened without a tap on this screen: the entry under the flow keeps Back (and the
+    // flow's own close) on the app, as the home screen's first tap does
+    if (!window.history.state?.fabriq) window.history.pushState({ fabriq: "guard" }, "");
+    openFlow(stepsFor(g.type, next)[1]);
+  };
+  const carryNext = carry?.groups.find((g) => !carry.done.includes(g.key));
+  // arriving from a quotation, its first item opens straight away
+  const carryStarted = useRef(false);
+  useEffect(() => {
+    if (!carry || carryStarted.current || flow) return;
+    carryStarted.current = true;
+    const g = carry.groups.find((x) => !carry.done.includes(x.key));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- opens the flow once, on arrival
+    if (g) startCarry(g);
+  }, [carry]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Switching the unit rewrites what is already typed, so nothing is lost or misread. */
   const changeUnit = (u: SizeUnit) => {
     if (u === unit) return;
@@ -1278,6 +1382,7 @@ function JobScreen({
       : `Changed to feet — ${v} = ${v.replace(/^(\d+)(?:\.(\d+))?(?:\.(\d))?.*$/, (_, a, b, c) => `${a} ft${b && b !== "0" ? ` ${b} inch` : ""}${c && c !== "0" ? ` ${c} sut` : ""}`)}`);
   };
   const startEdit = (it: JobItem) => {
+    setAnswered(new Set());
     setType(it.type);
     setO(optsFromItem(it));
     const w = formatSizeIn(it.width, unit), h = formatSizeIn(it.height, unit);
@@ -1851,6 +1956,43 @@ function JobScreen({
 
       <InAppNotice />
 
+      {/* a quotation turning into this job: what is done, and the next item one tap away */}
+      {carry && (
+        <div className="card mb-3 p-4" style={{ borderColor: "var(--accent)" }}>
+          <div className="flex items-start gap-2">
+            <span className="min-w-0 flex-1">
+              <span className="block text-[10.5px] font-bold uppercase tracking-wider" style={{ color: "var(--accent)" }}>From quotation {carry.no}</span>
+              <span className="block text-[15px] font-bold leading-tight">{carryNext ? "Material list for your quotation" : "All items are in the list"}</span>
+            </span>
+            <button type="button" onClick={onCarryClose} aria-label="Close" className="-mr-1 -mt-1 grid h-8 w-8 place-items-center text-lg" style={{ color: "var(--ink-3)" }}>×</button>
+          </div>
+          <div className="mt-2 flex flex-col gap-1">
+            {carry.groups.map((g) => {
+              const done = carry.done.includes(g.key);
+              const pcs = g.sizes.reduce((a, x) => a + x.qty, 0);
+              return (
+                <div key={g.key} className="flex items-center gap-2 text-sm">
+                  <span aria-hidden className="grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold"
+                    style={done ? { background: "var(--good)", color: "#fff" } : { border: "1.5px solid var(--line)" }}>{done ? "✓" : ""}</span>
+                  <span className="min-w-0 flex-1 truncate" style={done ? { color: "var(--ink-3)" } : undefined}>{g.title}</span>
+                  <span className="shrink-0 text-xs tabnum" style={{ color: "var(--ink-3)" }}>{pcs} pc</span>
+                </div>
+              );
+            })}
+            {carry.skipped.length > 0 && (
+              <p className="mt-1 text-xs" style={{ color: "var(--ink-3)" }}>Not in the material list: {carry.skipped.join(", ")}</p>
+            )}
+          </div>
+          {carryNext ? (
+            <button type="button" onClick={() => startCarry(carryNext)} className="btn-primary mt-3 w-full py-3 text-[15px] font-bold">
+              {carry.done.length ? "Next" : "Start"}: {carryNext.title} →
+            </button>
+          ) : items.length > 0 && (
+            <button type="button" onClick={() => { onCarryClose?.(); onDone(); }} className="btn-primary mt-3 w-full py-3 text-[15px] font-bold">See material list →</button>
+          )}
+        </div>
+      )}
+
       {items.length === 0 ? (
         /* first screen: what are you making — tap one to start */
         <>
@@ -2320,8 +2462,10 @@ const historyTab = (): Tab => {
 /** The cuts that matter in a system (what moves a piece or a pane). */
 const cutsKey = (s: StudioSystem) => JSON.stringify([s.sizes, s.parts.map((p) => [p.id, p.profile, p.meshProfile, p.length, p.count, p.enabled, p.angle])]);
 
-function Result({ items, shop, jobName, onBack, onNew, onScrap, onItems }: {
+function Result({ items, shop, jobName, onBack, onNew, onScrap, onItems, jobId }: {
   items: JobItem[];
+  /** this job's saved id (read when needed) — a quotation made first may point at it */
+  jobId: () => string | null;
   /** the material list changes the job (a pipe length, another section) */
   onItems: (next: JobItem[]) => void;
   shop: ShopProfile;
@@ -2491,13 +2635,16 @@ function Result({ items, shop, jobName, onBack, onNew, onScrap, onItems }: {
         </div>
       )}
 
+      {/* the job's windows in 3D (founder 2026-11-30) */}
+      {tab === "material" && <Job3DCard items={items} />}
+
       {tab === "material" && <ShareAppBanner />}
 
       {tab === "material"
         ? <MaterialPanel list={list} shop={shop} items={items} jobName={jobName} onItems={onItems} />
         : tab === "cutting"
           ? <CuttingPanel list={list} shop={shop} items={items} jobName={jobName} onItems={onItems} />
-          : <QuotePanel shop={shop} items={items} jobName={jobName} />}
+          : <QuotePanel shop={shop} items={items} jobName={jobName} jobId={jobId} onEditItems={() => leaveList(onBack)} />}
 
       {/* did it match their own sums? — what a new fabricator is checking (not asked on the quotation) */}
       {tab !== "quote" && <FeedbackCard fix={fixLink}
@@ -3087,7 +3234,9 @@ function CuttingPanel({ list, shop, items, jobName, onItems }: {
  * extra charges, discount and GST — one tap sends the PDF on WhatsApp. Rates, GST, "rate includes"
  * and terms are kept for the next job; the customer and extras stay with this job.
  */
-function QuotePanel({ shop, items, jobName }: { shop: ShopProfile; items: JobItem[]; jobName: string }) {
+function QuotePanel({ shop, items, jobName, jobId, onEditItems }: { shop: ShopProfile; items: JobItem[]; jobName: string; jobId: () => string | null; onEditItems: () => void }) {
+  // a job made from a quotation: that quotation is this job's quotation (no second one)
+  const [linked] = useState(() => { const id = jobId(); return id ? loadQuotes().find((q) => q.jobId === id) : undefined; });
   const key = jobName.trim() || `job-${[...JSON.stringify(items.map((it) => [it.width, it.height, it.qty]))].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)}`;
   const [d, setD] = useState<QuoteDefaults>(loadDefaults);
   const [j, setJ] = useState<QuoteJob>(() => loadJob(key));
@@ -3103,7 +3252,39 @@ function QuotePanel({ shop, items, jobName }: { shop: ShopProfile; items: JobIte
       qty: it.qty, sqft: sqftOf(it),
     };
   });
-  return <QuoteForm shop={shop} rows={rows} d={d} setD={setD} j={j} setJ={setJ} nameFallback={jobName} />;
+  if (linked) {
+    const t = quoteTotals({ ...quickPricing(linked.items, d.rates), extras: linked.job.extras, discount: linked.job.discount, gst: d.gst });
+    return (
+      <a href={`/quote?open=${encodeURIComponent(linked.id)}`} className="card flex items-center gap-3 p-4">
+        <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-xl" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5" /><path d="M9 12h7M9 16h4" /></svg>
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[10.5px] font-bold uppercase tracking-wider" style={{ color: "var(--ink-3)" }}>This job&apos;s quotation · {STAGE_NAME[stageOf(linked)]}</span>
+          <span className="block truncate text-[15px] font-bold">{linked.job.no}{linked.job.customer ? ` · ${linked.job.customer}` : ""}</span>
+          <span className="block text-sm font-extrabold tabnum">{inr(t.grand)}</span>
+        </span>
+        <span className="shrink-0 text-sm font-bold" style={{ color: "var(--accent)" }}>Open →</span>
+      </a>
+    );
+  }
+  return (
+    <>
+      {/* the items are the job's own windows: changed on the sizes, and the quotation follows
+          (founder 2026-11-30: "the quotation cannot be edited from the material list") */}
+      <button type="button" onClick={onEditItems} className="card flex w-full items-center gap-3 px-4 py-3 text-left">
+        <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-xl" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M14 6l4 4" /></svg>
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-bold">Change items or sizes</span>
+          <span className="block text-xs" style={{ color: "var(--ink-3)" }}>Add, remove or change a window · the quotation updates</span>
+        </span>
+        <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
+      </button>
+      <QuoteForm shop={shop} rows={rows} d={d} setD={setD} j={j} setJ={setJ} nameFallback={jobName} />
+    </>
+  );
 }
 
 function MiniStat({ label, value }: { label: string; value: string }) {

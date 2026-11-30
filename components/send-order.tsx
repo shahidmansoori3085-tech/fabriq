@@ -21,10 +21,12 @@ export function WhatsAppMark({ size = 20 }: { size?: number }) {
  * truthfully: sent, cancelled (nothing said), "tap again" when the phone
  * wants a fresh tap, saved-with-a-chat-link on desktop, or failed.
  */
-export function SendOrder({ label, sub, filename, text, build, compact }: {
+export function SendOrder({ label, sub, filename, text, build, compact, onSent }: {
   label: string; sub: string; filename: string; text: string; build: () => Blob | Promise<Blob>;
   /** a small green button beside a list's title */
   compact?: boolean;
+  /** told once the PDF has left the phone (shared, or saved to attach) */
+  onSent?: () => void;
 }) {
   const [state, setState] = useState<ShareResult | "idle" | "working" | "error">("idle");
   /** Instagram's browser cannot hand a PDF on: that tap goes to Chrome first. */
@@ -36,6 +38,7 @@ export function SendOrder({ label, sub, filename, text, build, compact }: {
   /** an order that left the phone (shared, or saved to attach) is counted once per tap */
   const counted = (r: ShareResult) => {
     if (r !== "shared" && r !== "downloaded") return;
+    onSent?.();
     const kind = /cutting-sheet/.test(filename) ? "sent/cutting-sheet" : /quotation/.test(filename) ? "sent/quotation" : /glass-order/.test(filename) ? "sent/glass-order" : "sent/aluminium-order";
     markStep(kind);
   };

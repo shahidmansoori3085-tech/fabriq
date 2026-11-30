@@ -233,7 +233,81 @@ export function quickPricing(items: QuickItem[], shopRates: Record<string, numbe
   return { lines, rates };
 }
 
-export interface SavedQuote { id: string; updated: number; job: QuoteJob; items: QuickItem[] }
+/**
+ * Where a quotation stands (founder 2026-11-30: "show the stage — draft or PDF sent"):
+ * made → sent on WhatsApp → the customer said yes (won) or no (lost).
+ */
+export type Stage = "draft" | "sent" | "won" | "lost";
+export const STAGE_NAME: Record<Stage, string> = { draft: "Draft", sent: "Sent", won: "Won", lost: "Lost" };
+
+export interface SavedQuote {
+  id: string; updated: number; job: QuoteJob; items: QuickItem[];
+  /** none = draft (quotations saved before stages) */
+  stage?: Stage;
+  /** when it last went out on WhatsApp */
+  sentAt?: number;
+  /** the material list made from it (a saved job on this phone) */
+  jobId?: string;
+}
+export const stageOf = (q: SavedQuote): Stage => q.stage ?? "draft";
+
+/** Change one saved quotation in place (its place in the list stays by last change). */
+export function patchQuote(id: string, patch: Partial<SavedQuote>): SavedQuote[] {
+  const all = loadQuotes().map((x) => (x.id === id ? { ...x, ...patch } : x));
+  write(QKEY, all);
+  return all;
+}
+
+/* ————————————————— quotation → material list ————————————————— */
+
+/** One item of a quotation carried to the material list: what it is and all its sizes. */
+export interface CarryGroup {
+  key: string;
+  type: "window" | "door" | "partition";
+  /** "Domal Window · 3 track", as the quotation names it */
+  title: string;
+  series: string;
+  tracks?: number;
+  sizes: { w: number; h: number; qty: number }[];
+}
+/** What the material list still has to ask about, item by item (founder 2026-11-30:
+ *  "make the material list from there, and ask what it needs to ask"). */
+export interface QuoteCarry {
+  quoteId: string;
+  no: string;
+  customer: string;
+  groups: CarryGroup[];
+  /** keys of the items already added to the job */
+  done: string[];
+  /** items a material list cannot make (railing, hardware…), by name */
+  skipped: string[];
+}
+const CARRY_KEY = "fabriq.quote.carry.v1";
+const OPEN_JOB_KEY = "fabriq.quote.openJob.v1";
+
+export function carryOf(q: SavedQuote): QuoteCarry {
+  const groups = new Map<string, CarryGroup>();
+  const skipped: string[] = [];
+  for (const it of q.items) {
+    if (it.type === "other") { const n = quickKind(it); if (!skipped.includes(n)) skipped.push(n); continue; }
+    const key = `${quickKind(it)}|${quickDetail(it)}`;
+    const g = groups.get(key) ?? { key, type: it.type, title: [quickKind(it), it.type === "window" && it.tracks ? `${it.tracks} track` : ""].filter(Boolean).join(" · "), series: it.series, tracks: it.tracks, sizes: [] };
+    if (it.w && it.h) g.sizes.push({ w: it.w, h: it.h, qty: it.qty });
+    groups.set(key, g);
+  }
+  return { quoteId: q.id, no: q.job.no, customer: q.job.customer, groups: [...groups.values()].filter((g) => g.sizes.length), done: [], skipped };
+}
+/** Hand the quotation to the home screen, which starts its material list. */
+export const sendCarry = (c: QuoteCarry) => write(CARRY_KEY, c);
+export const readCarry = (): QuoteCarry | null => read<QuoteCarry>(CARRY_KEY);
+export function clearCarry() { try { localStorage.removeItem(CARRY_KEY); } catch { /* blocked */ } }
+/** Open a quotation's material list on the home screen. */
+export const sendOpenJob = (jobId: string) => write(OPEN_JOB_KEY, jobId);
+export function takeOpenJob(): string | null {
+  const id = read<string>(OPEN_JOB_KEY);
+  try { localStorage.removeItem(OPEN_JOB_KEY); } catch { /* blocked */ }
+  return id;
+}
 
 const TYPE_NAME = { window: "Window", door: "Door", partition: "Partition", other: "Item" } as const;
 

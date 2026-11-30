@@ -82,7 +82,9 @@ export function QuoteDoc({ shop, no, date, customer, phone, site, rows, totals, 
       {/* shop and quotation number */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 24 }}>
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 24, fontWeight: 800, lineHeight: 1.2 }}>{shop.name || "Quotation"}</div>
+          {/* the shop is the letterhead; with no name yet the page carries the word QUOTATION once, on the right */}
+          {shop.name && <div style={{ fontSize: 24, fontWeight: 800, lineHeight: 1.2 }}>{shop.name}</div>}
+          {shop.tagline && <div style={{ fontSize: 12.5, color: BODY, marginTop: 2 }}>{shop.tagline}</div>}
           <div style={{ fontSize: 12.5, color: MUT, marginTop: 4 }}>
             {shop.address && <div>{shop.address}</div>}
             {(shop.phone || shop.gstin) && <div>{[shop.phone && `Mobile: ${shop.phone}`, shop.gstin && `GSTIN: ${shop.gstin}`].filter(Boolean).join("   ·   ")}</div>}
@@ -101,11 +103,11 @@ export function QuoteDoc({ shop, no, date, customer, phone, site, rows, totals, 
 
       <div style={{ height: 2, background: INK, margin: "18px 0 16px" }} />
 
-      {/* who it is for */}
-      <div style={{ display: "flex", gap: 24 }}>
+      {/* who it is for — left out until there is a name, a mobile or a site */}
+      {(customer || phone || site) && <div style={{ display: "flex", gap: 24 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={cap}>Quotation for</div>
-          <div style={{ fontSize: 16, fontWeight: 700, marginTop: 3 }}>{customer || "—"}</div>
+          {customer && <div style={{ fontSize: 16, fontWeight: 700, marginTop: 3 }}>{customer}</div>}
           {phone && <div style={{ fontSize: 13, color: BODY }}>Mobile: {phone}</div>}
         </div>
         {site && (
@@ -114,7 +116,7 @@ export function QuoteDoc({ shop, no, date, customer, phone, site, rows, totals, 
             <div style={{ fontSize: 13.5, color: BODY, marginTop: 3 }}>{site}</div>
           </div>
         )}
-      </div>
+      </div>}
 
       {/* the items */}
       <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 20, border: `1px solid ${LINE}` }}>

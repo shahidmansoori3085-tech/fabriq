@@ -9,9 +9,11 @@
  * Everything is saved on this phone.
  */
 import Link from "next/link";
+import { loadProjects } from "@/lib/projects";
 import { useEffect, useState, type ReactElement } from "react";
 import { loadShop, type ShopProfile } from "@/lib/shop";
 import {
+  carryOf, sendCarry, sendOpenJob, stageOf, STAGE_NAME, type Stage,
   dropQuote, inr, loadDefaults, loadQuotes, newQuote, putQuote, quickDetail, quickKind, quickMeasure, quickPricing, quoteTotals, saveDefaults, sqftOf, unitShort, UNITS,
   type QuickItem, type QuoteDefaults, type QuoteJob, type SavedQuote, type Unit,
 } from "@/lib/quote";
@@ -435,6 +437,102 @@ function ItemName({ name, onSave }: { name: string; onSave: (name: string) => vo
   );
 }
 
+/* ————————————————— where a quotation stands ————————————————— */
+
+const STAGE_TONE: Record<Stage, { bg: string; fg: string }> = {
+  draft: { bg: "var(--surface-3)", fg: "var(--ink-2)" },
+  sent: { bg: "var(--glass-soft)", fg: "var(--glass)" },
+  won: { bg: "var(--good-soft)", fg: "var(--good)" },
+  lost: { bg: "var(--bad-soft)", fg: "var(--bad)" },
+};
+function StagePill({ stage }: { stage: Stage }) {
+  const t = STAGE_TONE[stage];
+  return <span className="inline-block shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: t.bg, color: t.fg }}>{STAGE_NAME[stage]}</span>;
+}
+const ago = (t: number) => {
+  const d = Math.floor((Date.now() - t) / 86400000);
+  return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`;
+};
+
+/**
+ * The quotation's stage and its next step, on top of the quotation (founder 2026-11-30:
+ * "show the stage — PDF sent or draft — and make the material list from there").
+ * Draft → Sent (by itself, when the PDF goes on WhatsApp) → Won / Lost (the shop says).
+ */
+function StageCard({ q, total, shopName, onStage, onList }: {
+  q: SavedQuote; total: number; shopName: string;
+  onStage: (s: Stage) => void;
+  /** null: nothing in it a material list can make */
+  onList: (() => void) | null;
+}) {
+  const stage = stageOf(q);
+  const steps: Stage[] = ["draft", "sent", stage === "lost" ? "lost" : "won"];
+  const at = steps.indexOf(stage);
+  const phone = q.job.phone.replace(/\D/g, "").slice(-10);
+  const msg = `Namaste${q.job.customer ? ` ${q.job.customer}` : ""}, quotation ${q.job.no} (${inr(total)}) aapko bheja tha. Koi sawaal ho to zaroor batayein.${shopName ? ` — ${shopName}` : ""}`;
+  const remind = phone.length === 10 ? `https://wa.me/91${phone}?text=${encodeURIComponent(msg)}` : null;
+  return (
+    <div className="card p-4">
+      {/* the three stages, the current one lit */}
+      <div className="flex items-center gap-1.5">
+        {steps.map((st, i) => {
+          const on = i <= at, t = STAGE_TONE[st];
+          return (
+            <div key={st} className={`flex min-w-0 items-center gap-1.5 ${i < steps.length - 1 ? "flex-1" : ""}`}>
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-extrabold"
+                style={on ? { background: i === at ? t.fg : "var(--ink-3)", color: "#fff" } : { border: "1.5px solid var(--line)", color: "var(--ink-3)" }}>
+                {on && i < at ? "✓" : i + 1}
+              </span>
+              <span className="shrink-0 text-xs font-bold" style={{ color: i === at ? t.fg : on ? "var(--ink-2)" : "var(--ink-3)" }}>{STAGE_NAME[st]}</span>
+              {i < steps.length - 1 && <span className="h-px min-w-3 flex-1" style={{ background: i < at ? "var(--ink-3)" : "var(--line)" }} />}
+            </div>
+          );
+        })}
+      </div>
+
+      {stage === "draft" && (
+        <p className="mt-3 text-sm" style={{ color: "var(--ink-3)" }}>Not sent to the customer yet. Once it goes on WhatsApp, it moves to Sent by itself.</p>
+      )}
+      {stage === "sent" && (
+        <>
+          <div className="mt-3 flex items-baseline justify-between gap-2">
+            <span className="text-[15px] font-bold">Order mila?</span>
+            <span className="text-xs" style={{ color: "var(--ink-3)" }}>Sent {q.sentAt ? ago(q.sentAt) : ""}</span>
+          </div>
+          <div className="mt-2 flex gap-2">
+            <button type="button" onClick={() => onStage("won")} className="flex-1 rounded-xl py-2.5 text-sm font-bold text-white" style={{ background: "var(--good)" }}>Yes, won</button>
+            <button type="button" onClick={() => onStage("lost")} className="btn-ghost flex-1 py-2.5 text-sm font-bold">No</button>
+          </div>
+          {remind && (
+            <a href={remind} target="_blank" rel="noopener noreferrer" className="mt-2 block py-1.5 text-center text-sm font-bold" style={{ color: "var(--wa)" }}>
+              Remind {q.job.customer || "the customer"} on WhatsApp
+            </a>
+          )}
+        </>
+      )}
+      {stage === "won" && (
+        <div className="mt-3 flex items-center justify-between gap-2">
+          <span className="text-[15px] font-bold" style={{ color: "var(--good)" }}>Order won · {inr(total)}</span>
+          <button type="button" onClick={() => onStage("sent")} className="text-xs font-semibold" style={{ color: "var(--ink-3)" }}>Undo</button>
+        </div>
+      )}
+      {stage === "lost" && (
+        <div className="mt-3 flex items-center justify-between gap-2">
+          <span className="text-sm font-semibold" style={{ color: "var(--ink-3)" }}>Marked as lost</span>
+          <button type="button" onClick={() => onStage("sent")} className="text-xs font-semibold" style={{ color: "var(--ink-3)" }}>Undo</button>
+        </div>
+      )}
+      {stage !== "lost" && onList && (
+        <button type="button" onClick={onList}
+          className={`${stage === "won" ? "btn-primary py-3 text-[15px]" : "btn-ghost py-2.5 text-sm"} mt-3 flex w-full items-center justify-center gap-2 font-bold`}>
+          <svg aria-hidden width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 6h12M8 12h12M8 18h12" /><circle cx="4" cy="6" r="1" /><circle cx="4" cy="12" r="1" /><circle cx="4" cy="18" r="1" /></svg>
+          {q.jobId ? "Open material list" : "Make material list"} →
+        </button>
+      )}
+    </div>
+  );
+}
+
 /* ————————————————— the page ————————————————— */
 
 export default function QuotePage() {
@@ -454,7 +552,11 @@ export default function QuotePage() {
     setShop(loadShop());
     setD(loadDefaults());
     setAll(qs);
-    if (!qs.length) setCur(newQuote());
+    // opened for one quotation (from its job's Quotation tab)
+    const want = new URLSearchParams(window.location.search).get("open");
+    const asked = want ? qs.find((q) => q.id === want) : undefined;
+    if (asked) { setCur(asked); setViewing(true); }
+    else if (!qs.length) setCur(newQuote());
     setReady(true);
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
@@ -491,6 +593,28 @@ export default function QuotePage() {
         <button type="button" onClick={() => { setViewing(false); setCur(newQuote()); }} className="btn-primary mt-3 flex w-full items-center justify-center gap-2 py-3.5 text-base">
           + New quotation
         </button>
+        {(() => {
+          // what the quotations brought in this month — the reason to send them
+          const now = new Date(), month = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+          const totalOf = (q: SavedQuote) => quoteTotals({ ...quickPricing(q.items, d.rates), extras: q.job.extras, discount: q.job.discount, gst: d.gst }).grand;
+          const won = all.filter((q) => stageOf(q) === "won" && q.updated >= month);
+          const waiting = all.filter((q) => stageOf(q) === "sent");
+          if (!won.length && !waiting.length) return null;
+          return (
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <div className="card px-4 py-3">
+                <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: "var(--good)" }}>Won this month</div>
+                <div className="text-xl font-extrabold tabnum">{inr(won.reduce((a, q) => a + totalOf(q), 0))}</div>
+                <div className="text-xs" style={{ color: "var(--ink-3)" }}>{won.length} order{won.length === 1 ? "" : "s"}</div>
+              </div>
+              <div className="card px-4 py-3">
+                <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: "var(--glass)" }}>Waiting for reply</div>
+                <div className="text-xl font-extrabold tabnum">{inr(waiting.reduce((a, q) => a + totalOf(q), 0))}</div>
+                <div className="text-xs" style={{ color: "var(--ink-3)" }}>{waiting.length} sent</div>
+              </div>
+            </div>
+          );
+        })()}
         <div className="mb-1.5 mt-5 px-1 text-xs font-semibold" style={{ color: "var(--ink-3)" }}>Saved</div>
         <div className="card overflow-hidden">
           {all.map((q, i) => {
@@ -498,7 +622,10 @@ export default function QuotePage() {
             return (
               <div key={q.id} className="flex items-center gap-2 pr-2" style={i ? { borderTop: "1px solid var(--line)" } : undefined}>
                 <button type="button" onClick={() => { setViewing(true); setCur(q); }} className="min-w-0 flex-1 px-4 py-3 text-left">
-                  <div className="truncate text-sm font-semibold">{q.job.customer || "No name"}</div>
+                  <div className="flex items-center gap-2">
+                    <span className="truncate text-sm font-semibold">{q.job.customer || "No name"}</span>
+                    <StagePill stage={stageOf(q)} />
+                  </div>
                   <div className="truncate text-xs tabnum" style={{ color: "var(--ink-3)" }}>
                     {q.job.no} · {new Date(q.updated).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })} · {q.items.length} item{q.items.length === 1 ? "" : "s"}
                   </div>
@@ -568,8 +695,8 @@ export default function QuotePage() {
       })}
       <div className="p-3" style={cur.items.length ? { borderTop: "1px solid var(--line)" } : undefined}>
         <button type="button" onClick={() => setEdit({ item: blank(), isNew: true })}
-          className={`${cur.items.length ? "btn-ghost py-2.5 text-sm" : "btn-primary py-3.5 text-base"} w-full font-bold`}
-          style={cur.items.length ? { color: "var(--accent)" } : undefined}>
+          className={`${cur.items.length ? "rounded-xl py-2.5 text-sm" : "btn-primary py-3.5 text-base"} w-full font-bold`}
+          style={cur.items.length ? { color: "var(--accent)", border: "1.5px dashed var(--accent)", background: "var(--surface)" } : undefined}>
           + Add {cur.items.length ? "another item" : "window, door or partition"}
         </button>
       </div>
@@ -577,6 +704,21 @@ export default function QuotePage() {
   );
 
   const back = () => { setAll(loadQuotes()); setCur(null); setViewing(false); };
+  /** the stage changes by itself when the PDF goes out; the shop marks won / lost */
+  const setStage = (stage: Stage) => setCur((c) => (c ? { ...c, stage, updated: Date.now() } : c));
+  const onSent = () => setCur((c) => (c ? { ...c, stage: stageOf(c) === "draft" ? "sent" : stageOf(c), sentAt: Date.now(), updated: Date.now() } : c));
+  /** its material list: open the one made, or start one from these sizes */
+  const canList = cur.items.some((it) => it.type !== "other" && it.w && it.h);
+  const toList = () => {
+    putQuote(cur);
+    if (cur.jobId && loadProjects().some((p) => p.id === cur.jobId)) sendOpenJob(cur.jobId);
+    else sendCarry(carryOf(cur));
+    // a full page load: the home screen starts the way it always does, its own history fresh
+    window.location.assign("/");
+  };
+  const stageCard = cur.items.length > 0 && (
+    <StageCard q={cur} total={totals.grand} shopName={shop.name} onStage={setStage} onList={canList ? toList : null} />
+  );
 
   /* a saved quotation, as the customer gets it */
   if (viewing) return (
@@ -589,8 +731,9 @@ export default function QuotePage() {
         </div>
         <span className="w-[72px]" />
       </div>
-      <div className="mt-2">
-        <QuoteView shop={shop} rows={rows} d={d} j={cur.job} itemRates={itemRates} onEdit={() => { setViewing(false); window.scrollTo({ top: 0 }); }} />
+      <div className="mt-2 flex flex-col gap-3">
+        {stageCard}
+        <QuoteView shop={shop} rows={rows} d={d} j={cur.job} itemRates={itemRates} onSent={onSent} onEdit={() => { setViewing(false); window.scrollTo({ top: 0 }); }} />
       </div>
     </main>
   );
@@ -610,8 +753,9 @@ export default function QuotePage() {
         <span className="w-[72px]" />
       </div>
 
-      <div className="mt-2">
-        <QuoteForm shop={shop} rows={rows} d={d} setD={setD} j={cur.job} setJ={setJ} rates={false} items={itemsCard} itemRates={itemRates} />
+      <div className="mt-2 flex flex-col gap-3">
+        {stageCard}
+        <QuoteForm shop={shop} rows={rows} d={d} setD={setD} j={cur.job} setJ={setJ} rates={false} items={itemsCard} itemRates={itemRates} onSent={onSent} onShop={setShop} />
       </div>
 
       {edit && (
