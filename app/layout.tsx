@@ -17,10 +17,21 @@ export const metadata: Metadata = {
     "aluminium fabrication app", "window cutting size calculator", "aluminium section cutting", "FabriQ"],
   openGraph: {
     type: "website",
-    siteName: "FabriQ by Indian Steels",
+    // one name everywhere, so Google shows "FabriQ" above the link instead of the host
+    // ("Vercel") — founder 2026-11-30
+    siteName: "FabriQ",
     title: "FabriQ — Size daalo, material list turant",
     description: DESCRIPTION,
   },
+};
+
+/** schema.org WebSite: what Google shows as the site's name in search */
+const SITE_NAME = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "FabriQ",
+  alternateName: ["FabriQ App", "FabriQ aluminium"],
+  url: "https://app-six-lilac-20.vercel.app/",
 };
 
 export const viewport: Viewport = {
@@ -37,6 +48,8 @@ export default function RootLayout({
   return (
     <html lang="en-IN" className="h-full antialiased">
       <body className="min-h-full flex flex-col">
+        {/* Google's site name: the name of this website, said the way Google reads it */}
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(SITE_NAME) }} />
         {children}
         {/* visitor counts in Vercel → Analytics (no cookies, nothing personal) */}
         <Analytics />
