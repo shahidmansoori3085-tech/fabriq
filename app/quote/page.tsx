@@ -58,8 +58,11 @@ function OtherSketch({ name }: { name: string }): ReactElement | null {
   const n = name.trim().toLowerCase();
   if (n === "railing") return (
     <>
-      {/* glass panels standing in a floor channel, a handrail on top */}
-      {[10, 38, 66].map((x) => <g key={x}><rect x={x} y={34} width={26} height={38} fill={G} stroke={F} strokeWidth={1.6} />{glare(x + 6, 52)}</g>)}
+      {/* frameless glass standing in a floor channel, a handrail on top — no standing pipes
+          (founder 2026-11-30); the panels only meet at thin joints */}
+      <rect x={8} y={33} width={88} height={39} fill={G} stroke={F} strokeWidth={1} />
+      {[37.3, 66.6].map((x) => <line key={x} x1={x} y1={33} x2={x} y2={72} stroke={F} strokeWidth={0.7} strokeOpacity={0.55} />)}
+      {[18, 47, 76].map((x) => <g key={x}>{glare(x, 54)}</g>)}
       <rect x={6} y={72} width={92} height={8} fill={S} stroke={F} strokeWidth={1.6} />
       <rect x={4} y={26} width={96} height={7} rx={3.5} fill={M} stroke={F} strokeWidth={1.6} />
       <line x1={2} y1={84} x2={102} y2={84} stroke={F} strokeWidth={1.2} strokeDasharray="3 3" />
