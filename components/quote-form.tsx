@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ShopProfile } from "@/lib/shop";
 import { INCLUDE_CHOICES, inr, quoteTotals, type QuoteDefaults, type QuoteJob } from "@/lib/quote";
-import { QuoteDoc, QuoteDocFit, QUOTE_DOC_WIDTH, type QuoteRow } from "@/components/quote-doc";
+import { QuoteDoc, QuoteDocFit, QUOTE_DOC_WIDTH, groupRows, type QuoteRow } from "@/components/quote-doc";
 import { SendOrder } from "@/components/send-order";
 import { Sheet } from "@/components/studio-ui";
 import { elementToPdfBlob } from "@/lib/pdf";
@@ -132,16 +132,25 @@ export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, n
             ))}
           </div>
           <div className="mt-3 flex flex-col">
-            {rows.map((r, i) => {
-              const l = totals.lines[i];
+            {/* one item, one drawing, its sizes under it — as on the quotation */}
+            {groupRows(rows).map((g) => {
+              const head = g.rows[0].row;
               return (
-                <div key={r.id} className="flex items-center gap-3 py-2 text-sm" style={{ borderTop: "1px solid var(--line)" }}>
-                  <span className="w-12 shrink-0">{r.drawing}</span>
+                <div key={g.key} className="flex gap-3 py-2 text-sm" style={{ borderTop: "1px solid var(--line)" }}>
+                  <span className="w-12 shrink-0">{head.drawing}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block font-semibold leading-tight">{r.name}</span>
-                    <span className="block text-xs tabnum" style={{ color: "var(--ink-3)" }}>{r.size} · {l.qty} pc · {sqText(l.sqft * l.qty)} sq ft</span>
+                    <span className="block font-semibold leading-tight">{head.name}</span>
+                    {head.detail && <span className="block text-xs" style={{ color: "var(--ink-3)" }}>{head.detail}</span>}
+                    {g.rows.map(({ row: r, index }) => {
+                      const l = totals.lines[index];
+                      return (
+                        <span key={r.id} className="mt-1 flex justify-between gap-2 text-xs tabnum">
+                          <span>{r.size}{l.qty > 1 ? ` × ${l.qty}` : ""} · {sqText(l.sqft * l.qty)} sq ft</span>
+                          <span className="font-bold">{l.rate ? inr(l.amount) : "—"}</span>
+                        </span>
+                      );
+                    })}
                   </span>
-                  <span className="shrink-0 font-bold tabnum">{l.rate ? inr(l.amount) : "—"}</span>
                 </div>
               );
             })}

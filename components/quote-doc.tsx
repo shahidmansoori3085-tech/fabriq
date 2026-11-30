@@ -19,6 +19,22 @@ export interface QuoteRow {
   drawing?: ReactNode;
 }
 
+/**
+ * Sizes of the same item together (founder 2026-11-30: "one window has many sizes —
+ * every size makes a new item and a new drawing"): rows with the same name and
+ * detail become one item with one drawing and its sizes under it, in the order
+ * the item first appears. `index` is each row's place in the input (and in the totals).
+ */
+export function groupRows<T extends QuoteRow>(rows: T[]): { key: string; rows: { row: T; index: number }[] }[] {
+  const groups = new Map<string, { row: T; index: number }[]>();
+  rows.forEach((row, index) => {
+    const key = `${row.name}|${row.detail}`;
+    const g = groups.get(key);
+    if (g) g.push({ row, index }); else groups.set(key, [{ row, index }]);
+  });
+  return [...groups.entries()].map(([key, rs]) => ({ key, rows: rs }));
+}
+
 export const QUOTE_DOC_WIDTH = 760;
 
 const INK = "#111827";
@@ -46,6 +62,7 @@ export function QuoteDoc({ shop, no, date, customer, phone, site, rows, totals, 
   terms: string;
 }) {
   const shownExtras = extras.filter((e) => e.amount > 0);
+  const groups = groupRows(rows);
   const th: CSSProperties = { ...cap, padding: "9px 10px", background: HEAD, borderBottom: `1px solid ${LINE}`, textAlign: "left" };
   const td: CSSProperties = { padding: "11px 10px", borderBottom: `1px solid ${LINE}`, fontSize: 13.5, color: BODY, verticalAlign: "middle" };
   const sumLine = (label: string, value: string, tone?: string) => (
@@ -111,31 +128,40 @@ export function QuoteDoc({ shop, no, date, customer, phone, site, rows, totals, 
           </tr>
         </thead>
         <tbody>
-          {rows.map((r, i) => {
-            const l = totals.lines[i];
+          {/* one item, one drawing; its sizes one under the other */}
+          {groups.map((g, gi) => g.rows.map(({ row: r, index }, si) => {
+            const l = totals.lines[index];
+            const last = si === g.rows.length - 1;
+            // inside an item the sizes are parted by a faint line; items by the full line
+            const cell: CSSProperties = { ...td, borderBottom: last ? `1px solid ${LINE}` : "1px dashed #eef0f3", paddingTop: si ? 7 : 11, paddingBottom: last ? 11 : 7 };
             return (
               <tr key={r.id}>
-                <td style={{ ...td, color: MUT }}>{i + 1}</td>
-                <td style={td}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    {r.drawing && <div style={{ width: 40, flexShrink: 0 }}>{r.drawing}</div>}
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 700, color: INK }}>{r.name}</div>
-                      {r.detail && <div style={{ fontSize: 12, color: MUT }}>{r.detail}</div>}
-                    </div>
-                  </div>
-                </td>
-                <td style={{ ...td, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{r.size}</td>
-                <td style={{ ...td, ...num }}>{l.qty}</td>
-                <td style={{ ...td, ...num }}>{sq(l.sqft * l.qty)}</td>
-                <td style={{ ...td, ...num }}>{l.rate ? l.rate.toLocaleString("en-IN") : "—"}</td>
-                <td style={{ ...td, ...num, fontWeight: 700, color: INK }}>{l.rate ? Math.round(l.amount).toLocaleString("en-IN") : "—"}</td>
+                {si === 0 && (
+                  <>
+                    <td rowSpan={g.rows.length} style={{ ...td, color: MUT, verticalAlign: "top" }}>{gi + 1}</td>
+                    <td rowSpan={g.rows.length} style={{ ...td, verticalAlign: "top" }}>
+                      <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+                        {r.drawing && <div style={{ width: 40, flexShrink: 0 }}>{r.drawing}</div>}
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 700, color: INK }}>{r.name}</div>
+                          {r.detail && <div style={{ fontSize: 12, color: MUT }}>{r.detail}</div>}
+                          {g.rows.length > 1 && <div style={{ fontSize: 11.5, color: MUT, marginTop: 2 }}>{g.rows.length} sizes</div>}
+                        </div>
+                      </div>
+                    </td>
+                  </>
+                )}
+                <td style={{ ...cell, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{r.size}</td>
+                <td style={{ ...cell, ...num }}>{l.qty}</td>
+                <td style={{ ...cell, ...num }}>{sq(l.sqft * l.qty)}</td>
+                <td style={{ ...cell, ...num }}>{l.rate ? l.rate.toLocaleString("en-IN") : "—"}</td>
+                <td style={{ ...cell, ...num, fontWeight: 700, color: INK }}>{l.rate ? Math.round(l.amount).toLocaleString("en-IN") : "—"}</td>
               </tr>
             );
-          })}
+          }))}
           {shownExtras.map((e, i) => (
             <tr key={`x${i}`}>
-              <td style={{ ...td, color: MUT }}>{rows.length + i + 1}</td>
+              <td style={{ ...td, color: MUT }}>{groups.length + i + 1}</td>
               <td style={{ ...td, fontWeight: 700, color: INK }} colSpan={5}>{e.name || "Other charge"}</td>
               <td style={{ ...td, ...num, fontWeight: 700, color: INK }}>{Math.round(e.amount).toLocaleString("en-IN")}</td>
             </tr>

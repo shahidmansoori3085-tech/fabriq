@@ -16,6 +16,7 @@ import {
   type QuickItem, type QuoteDefaults, type QuoteJob, type SavedQuote,
 } from "@/lib/quote";
 import { NumBox, QuoteForm, QuoteStep, type QuoteFormRow } from "@/components/quote-form";
+import { groupRows } from "@/components/quote-doc";
 import { Sheet } from "@/components/studio-ui";
 import { formatFtIn, parseSizeIn, formatSizeIn, type SizeUnit } from "@/lib/engine/units";
 
@@ -316,23 +317,38 @@ export default function QuotePage() {
         <QuoteStep n={2} title="Windows, doors, partitions"
           right={rows.length > 0 ? <span className="text-xs tabnum" style={{ color: "var(--ink-3)" }}>{sq(totals.totalSqft)} sq ft</span> : undefined} />
       </div>
-      {cur.items.map((it, i) => {
-        const l = totals.lines[i];
+      {/* one card per item — one drawing — with every size of it underneath (founder 2026-11-30) */}
+      {groupRows(rows).map((g) => {
+        const first = cur.items[g.rows[0].index];
+        const rate = totals.lines[g.rows[0].index].rate;
+        const sum = g.rows.reduce((a, { index }) => a + totals.lines[index].amount, 0);
         return (
-          <button key={it.id} type="button" onClick={() => setEdit({ item: it, isNew: false })}
-            className="flex w-full items-center gap-3 px-4 py-2.5 text-left" style={{ borderTop: "1px solid var(--line)" }}>
-            <QuickSketch it={it} size={48} />
-            <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-semibold leading-tight">{quickKind(it)}</span>
-              <span className="block text-xs tabnum" style={{ color: "var(--ink-3)" }}>
-                {[quickDetail(it), sizeText(it), it.qty > 1 ? `× ${it.qty}` : "", `${sq(l.sqft * l.qty)} sq ft`].filter(Boolean).join(" · ")}
+          <div key={g.key} style={{ borderTop: "1px solid var(--line)" }}>
+            <button type="button" onClick={() => setEdit({ item: first, isNew: false })} className="flex w-full items-center gap-3 px-4 pb-1.5 pt-3 text-left">
+              <QuickSketch it={first} size={44} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-bold leading-tight">{quickKind(first)}</span>
+                <span className="block text-xs" style={{ color: "var(--ink-3)" }}>
+                  {[quickDetail(first), rate ? `₹${rate}/sq ft` : ""].filter(Boolean).join(" · ") || " "}
+                </span>
               </span>
-            </span>
-            <span className="shrink-0 text-right">
-              <span className="block font-bold tabnum">{l.rate ? inr(l.amount) : <span style={{ color: "var(--bad)" }}>Add rate</span>}</span>
-              {l.rate > 0 && <span className="block text-[11px] tabnum" style={{ color: "var(--ink-3)" }}>₹{l.rate}/sq ft</span>}
-            </span>
-          </button>
+              <span className="shrink-0 font-bold tabnum">{rate ? inr(sum) : <span style={{ color: "var(--bad)" }}>Add rate</span>}</span>
+            </button>
+            <div className="ml-[72px] mr-4 flex flex-col">
+              {g.rows.map(({ index }) => {
+                const it = cur.items[index], l = totals.lines[index];
+                return (
+                  <button key={it.id} type="button" onClick={() => setEdit({ item: it, isNew: false })}
+                    className="flex items-baseline justify-between gap-2 py-1.5 text-left text-sm tabnum" style={{ borderTop: "1px dashed var(--line)" }}>
+                    <span className="font-semibold">{sizeText(it)}{it.qty > 1 && <span style={{ color: "var(--accent)" }}> × {it.qty}</span>}</span>
+                    <span className="text-xs" style={{ color: "var(--ink-3)" }}>{sq(l.sqft * l.qty)} sq ft{l.rate ? ` · ${inr(l.amount)}` : ""}</span>
+                  </button>
+                );
+              })}
+              <button type="button" onClick={() => setEdit({ item: { ...first, id: `i${Date.now().toString(36)}`, w: 0, h: 0, qty: 1 }, isNew: true })}
+                className="self-start py-2 text-xs font-bold" style={{ color: "var(--accent)" }}>+ Add size</button>
+            </div>
+          </div>
         );
       })}
       <div className="p-3" style={cur.items.length ? { borderTop: "1px solid var(--line)" } : undefined}>
