@@ -33,9 +33,12 @@ const UNIT_KEY = "fabriq.quote.unit.v1";
 /** What shops quote most besides windows, doors and partitions, with how each is usually
  *  priced (founder 2026-11-30: railing and ventilator by running feet; some by the piece). */
 const OTHER_ITEMS: [string, Unit][] = [
-  ["Glass railing", "rft"], ["Pipe railing", "rft"], ["Baluster railing", "rft"], ["Ventilator", "rft"], ["Fix glass", "sqft"], ["Louvers", "sqft"],
+  ["Railing", "rft"], ["Ventilator", "rft"], ["Fix glass", "sqft"], ["Louvers", "sqft"],
   ["ACP cladding", "sqft"], ["Glass door", "sqft"], ["Canopy", "sqft"], ["Shower cubicle", "nos"], ["Hardware", "nos"],
 ];
+/** "Railing" opens its kinds (founder 2026-11-30: "when Railing is tapped, show those options") */
+const RAILINGS = ["Glass railing", "Pipe railing", "Grill railing"];
+const isRailing = (name?: string) => !!name && (name === "Railing" || RAILINGS.includes(name));
 /** The size as the quotation shows it, by how the item is priced. */
 const itemSize = (it: { w: number; h: number; unit?: Unit }) =>
   it.unit === "rft" ? `${formatFtIn(it.w)} long` : it.unit === "nos" && !(it.w && it.h) ? "—" : `${formatFtIn(it.w)} × ${formatFtIn(it.h)}`;
@@ -56,7 +59,7 @@ function OtherSketch({ name }: { name: string }): ReactElement | null {
   const F = "#334155", G = "#dbeafe", M = "#94a3b8", S = "#cbd5e1";
   const glare = (x: number, y: number, k = 1) => <path d={`M${x} ${y} l${6 * k} -${5 * k}`} stroke="#fff" strokeWidth={2} strokeLinecap="round" />;
   const n = name.trim().toLowerCase();
-  if (n === "pipe railing") return (
+  if (n === "pipe railing" || n === "railing") return (
     <>
       {/* posts with horizontal pipes and a handrail — no glass */}
       {[10, 52, 94].map((x) => <rect key={x} x={x - 2.5} y={28} width={5} height={52} fill={M} stroke={F} strokeWidth={1.2} />)}
@@ -65,7 +68,7 @@ function OtherSketch({ name }: { name: string }): ReactElement | null {
       <line x1={2} y1={82} x2={102} y2={82} stroke={F} strokeWidth={1.2} strokeDasharray="3 3" />
     </>
   );
-  if (n === "baluster railing") return (
+  if (n === "grill railing" || n === "baluster railing") return (
     <>
       {/* posts, closely spaced upright bars between a bottom rail and a handrail */}
       {[14, 22, 30, 38, 46, 58, 66, 74, 82, 90].map((x) => <line key={x} x1={x} y1={33} x2={x} y2={72} stroke={F} strokeWidth={1.6} />)}
@@ -75,7 +78,7 @@ function OtherSketch({ name }: { name: string }): ReactElement | null {
       <line x1={2} y1={82} x2={102} y2={82} stroke={F} strokeWidth={1.2} strokeDasharray="3 3" />
     </>
   );
-  if (n === "glass railing" || n === "railing") return (
+  if (n === "glass railing") return (
     <>
       {/* frameless glass standing in a floor channel, a handrail on top — no standing pipes
           (founder 2026-11-30); the panels only meet at thin joints */}
@@ -208,7 +211,7 @@ function ItemSheet({ start, d, onSave, onClose, onDelete }: {
   const [sizes, setSizes] = useState<SizeRow[]>(() => [{ w: start.w ? formatSizeIn(start.w, unit) : "", h: start.h ? formatSizeIn(start.h, unit) : "", qty: start.qty || 1 }]);
   const [own, setOwn] = useState(!!start.series && !!start.type && start.type !== "other" && !SERIES[start.type].includes(start.series));
   /** an "Other" item typed by hand rather than picked from the list */
-  const [ownOther, setOwnOther] = useState(start.type === "other" && !!start.name && !OTHER_ITEMS.some(([n]) => n === start.name));
+  const [ownOther, setOwnOther] = useState(start.type === "other" && !!start.name && !isRailing(start.name) && !OTHER_ITEMS.some(([n]) => n === start.name));
   /** what the rate is per: chosen, never assumed (founder 2026-11-30) */
   const per = it.unit;
   const needH = per !== "rft";
@@ -228,6 +231,7 @@ function ItemSheet({ start, d, onSave, onClose, onDelete }: {
   const todo = [
     !it.type && "what it is",
     it.type === "other" && !it.name?.trim() && "its name",
+    it.type === "other" && it.name === "Railing" && "which railing",
     it.type && it.type !== "other" && !it.series.trim() && "the series",
     it.type === "window" && !it.tracks && "the tracks",
     !per && "what the rate is per",
@@ -277,13 +281,26 @@ function ItemSheet({ start, d, onSave, onClose, onDelete }: {
           {q("Kya hai?")}
           <div className="flex flex-wrap gap-2">
             {OTHER_ITEMS.map(([n, u]) => (
-              <button key={n} type="button" className={chip(!ownOther && it.name === n)}
-                onClick={() => { setOwnOther(false); setIt((p) => ({ ...p, name: n, unit: u })); }}>
+              <button key={n} type="button" className={chip(!ownOther && (n === "Railing" ? isRailing(it.name) : it.name === n))}
+                onClick={() => { setOwnOther(false); setIt((p) => ({ ...p, name: n === "Railing" ? (isRailing(p.name) ? p.name : "Railing") : n, unit: u })); }}>
                 <span className="flex items-center gap-1.5"><QuickSketch it={{ type: "other", name: n, w: 0, h: 0 }} size={22} />{n}</span>
               </button>
             ))}
             <button type="button" className={chip(ownOther)} onClick={() => { setOwnOther(true); setIt((p) => ({ ...p, name: "", unit: undefined })); }}>Something else</button>
           </div>
+          {/* Railing: which kind */}
+          {!ownOther && isRailing(it.name) && (
+            <>
+              <div className="mb-2 mt-4 text-[15px] font-bold">Kaunsi railing?</div>
+              <div className="flex flex-wrap gap-2">
+                {RAILINGS.map((n) => (
+                  <button key={n} type="button" className={chip(it.name === n)} onClick={() => setIt((p) => ({ ...p, name: n }))}>
+                    <span className="flex items-center gap-1.5"><QuickSketch it={{ type: "other", name: n, w: 0, h: 0 }} size={22} />{n.replace(" railing", "")}</span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
           {ownOther && (
             <input autoFocus value={it.name ?? ""} onChange={(e) => setIt((p) => ({ ...p, name: e.target.value }))} placeholder="What is it?"
               className="dim-input mt-2 w-full px-3 py-2.5 text-base" />
