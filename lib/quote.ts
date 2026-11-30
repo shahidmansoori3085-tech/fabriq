@@ -194,6 +194,19 @@ export interface QuickItem {
   w: number;
   h: number;
   qty: number;
+  /** ₹ per sq ft, typed for this item (founder 2026-11-30: "the rate is typed each time");
+   *  older items without one take the shop's saved rate for their kind */
+  rate?: number;
+}
+
+/** A quick quotation's lines and rates: each item priced at its own rate. */
+export function quickPricing(items: QuickItem[], shopRates: Record<string, number> = {}) {
+  const rates: Record<string, number> = {};
+  const lines = items.map((it) => {
+    rates[it.id] = it.rate ?? shopRates[quickKind(it)] ?? 0;
+    return { id: it.id, kind: it.id, qty: it.qty, sqft: sqftOf({ width: it.w, height: it.h }) };
+  });
+  return { lines, rates };
 }
 
 export interface SavedQuote { id: string; updated: number; job: QuoteJob; items: QuickItem[] }

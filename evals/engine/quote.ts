@@ -1,5 +1,5 @@
 /** Quotation sums (founder 2026-11-29): sq ft × rate, extras, discount, GST, words. */
-import { amountInWords, quoteTotals, sqftOf } from "../../lib/quote";
+import { amountInWords, quickPricing, quoteTotals, sqftOf, type QuickItem } from "../../lib/quote";
 
 let fails = 0;
 const check = (ok: boolean, msg: string) => { if (!ok) { fails++; console.error("FAIL", msg); } };
@@ -36,6 +36,17 @@ check(miss.missing.join() === "Normal Sliding", "a kind without a rate is report
 
 check(amountInWords(125700) === "One Lakh Twenty Five Thousand Seven Hundred Rupees Only", amountInWords(125700));
 check(amountInWords(10000000) === "One Crore Rupees Only", "one crore");
+
+// each quick item at its own typed rate; an old item without one takes the shop rate of its kind
+{
+  const a: QuickItem = { id: "a", type: "window", series: "Domal", tracks: 2, w: 4 * FT, h: 5 * FT, qty: 1, rate: 500 };
+  const b: QuickItem = { ...a, id: "b", rate: 450 };
+  const c: QuickItem = { ...a, id: "c", rate: undefined };
+  const t = quoteTotals({ ...quickPricing([a, b, c], { "Domal Window": 400 }), extras: [], discount: { kind: "₹", value: 0 }, gst: false });
+  check(t.windows === 20 * 500 + 20 * 450 + 20 * 400, `own rates ${t.windows}`);
+  const m = quoteTotals({ ...quickPricing([c], {}), extras: [], discount: { kind: "₹", value: 0 }, gst: false });
+  check(m.missing.join() === "c", "an item with no rate is reported");
+}
 
 if (fails) process.exit(1);
 console.log("quotation: sq ft × rate, extras, discount, GST and words ✓");

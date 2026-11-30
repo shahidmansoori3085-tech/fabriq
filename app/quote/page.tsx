@@ -12,7 +12,7 @@ import Link from "next/link";
 import { useEffect, useState, type ReactElement } from "react";
 import { loadShop, type ShopProfile } from "@/lib/shop";
 import {
-  dropQuote, inr, loadDefaults, loadQuotes, newQuote, putQuote, quickDetail, quickKind, quoteTotals, saveDefaults, sqftOf,
+  dropQuote, inr, loadDefaults, loadQuotes, newQuote, putQuote, quickDetail, quickKind, quickPricing, quoteTotals, saveDefaults, sqftOf,
   type QuickItem, type QuoteDefaults, type QuoteJob, type SavedQuote,
 } from "@/lib/quote";
 import { NumBox, QuoteForm, QuoteStep, type QuoteFormRow } from "@/components/quote-form";
@@ -30,7 +30,6 @@ const SERIES: Record<Kind, string[]> = {
   other: [],
 };
 const UNIT_KEY = "fabriq.quote.unit.v1";
-const LAST_KEY = "fabriq.quote.last.v1";
 const sq = (n: number) => n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
 const sizeText = (it: { w: number; h: number }) => `${formatFtIn(it.w)} × ${formatFtIn(it.h)}`;
 
@@ -76,37 +75,51 @@ function QuickSketch({ it, size = 56 }: { it: Pick<QuickItem, "type" | "tracks" 
 
 /* ————————————————— add / change one item ————————————————— */
 
-function ItemSheet({ start, d, setD, onSave, onClose, onDelete }: {
-  start: QuickItem;
+/** An item being filled in: nothing is chosen until the shop chooses it (founder 2026-11-30). */
+type Draft = Omit<QuickItem, "type"> & { type?: Kind };
+
+function ItemSheet({ start, d, onSave, onClose, onDelete }: {
+  start: Draft;
+  /** only for an older item saved before rates were typed per item */
   d: QuoteDefaults;
-  setD: (f: (p: QuoteDefaults) => QuoteDefaults) => void;
   /** the first is the item itself (changed in place when editing); the rest are added beside it */
   onSave: (items: QuickItem[]) => void;
   onClose: () => void;
   onDelete?: () => void;
 }) {
-  const [it, setIt] = useState<QuickItem>(start);
+  const [it, setIt] = useState<Draft>(start);
+  // the rate is typed for this item; an item being changed (or a size added to one) keeps its own
+  const [rate, setRate] = useState<number>(() => start.rate ?? (start.type && start.w ? d.rates[quickKind(start as QuickItem)] ?? 0 : 0));
   const [unit, setUnit] = useState<SizeUnit>(() => readJSON<SizeUnit>(UNIT_KEY, "ft"));
   // many sizes at once (founder 2026-11-29): a new empty line opens under the last filled one
   const [sizes, setSizes] = useState<SizeRow[]>(() => [{ w: start.w ? formatSizeIn(start.w, unit) : "", h: start.h ? formatSizeIn(start.h, unit) : "", qty: start.qty || 1 }]);
-  const [own, setOwn] = useState(!!start.series && start.type !== "other" && !SERIES[start.type].includes(start.series));
+  const [own, setOwn] = useState(!!start.series && !!start.type && start.type !== "other" && !SERIES[start.type].includes(start.series));
   const parsed = sizes.map((r) => ({ ...r, wu: parseSizeIn(r.w, unit), hu: parseSizeIn(r.h, unit) }));
   const filled = parsed.filter((r) => r.wu && r.hu);
   const shown = filled.length === parsed.length ? [...sizes, { w: "", h: "", qty: 1 }] : sizes;
-  const kind = quickKind(it);
-  const rate = d.rates[kind] ?? 0;
+  const kind = it.type ? quickKind(it as QuickItem) : "";
   const area = filled.reduce((a, r) => a + sqftOf({ width: r.wu!, height: r.hu! }) * r.qty, 0);
   const pcs = filled.reduce((a, r) => a + r.qty, 0);
   const half = parsed.some((r) => (r.w.trim() || r.h.trim()) && !(r.wu && r.hu));
-  const ok = filled.length > 0 && !half && (it.type !== "other" || !!it.name?.trim());
+  /** what is still to be chosen, in the order it is asked */
+  const todo = [
+    !it.type && "what it is",
+    it.type === "other" && !it.name?.trim() && "its name",
+    it.type && it.type !== "other" && !it.series.trim() && "the series",
+    it.type === "window" && !it.tracks && "the tracks",
+    !filled.length && "a size",
+    half && "the full size",
+    !(rate > 0) && "the rate",
+  ].filter(Boolean) as string[];
+  const ok = todo.length === 0;
   const setRow = (i: number, patch: Partial<SizeRow>) =>
     setSizes(() => { const next = [...shown]; next[i] = { ...next[i], ...patch }; return next; });
   const dropRow = (i: number) => setSizes(() => shown.filter((_, k) => k !== i));
 
   const pickType = (t: Kind) => {
-    const last = readJSON<Record<string, string>>(LAST_KEY, {});
+    if (t === it.type) return;
     setOwn(false);
-    setIt((p) => ({ ...p, type: t, series: t === "other" ? "" : last[t] ?? SERIES[t][0], tracks: t === "window" ? p.tracks ?? 2 : undefined, mesh: undefined }));
+    setIt((p) => ({ ...p, type: t, series: "", tracks: undefined, mesh: undefined }));
   };
   const switchUnit = (u: SizeUnit) => {
     setSizes(parsed.map((r) => ({ w: r.wu ? formatSizeIn(r.wu, u) : r.w, h: r.hu ? formatSizeIn(r.hu, u) : r.h, qty: r.qty })));
@@ -114,9 +127,9 @@ function ItemSheet({ start, d, setD, onSave, onClose, onDelete }: {
     writeJSON(UNIT_KEY, u);
   };
   const save = () => {
-    if (!ok) return;
-    if (it.type !== "other") writeJSON(LAST_KEY, { ...readJSON<Record<string, string>>(LAST_KEY, {}), [it.type]: it.series });
-    onSave(filled.map((r, i) => ({ ...it, id: i === 0 ? it.id : `${it.id}-${Math.random().toString(36).slice(2, 7)}`, w: r.wu!, h: r.hu!, qty: r.qty })));
+    if (!ok || !it.type) return;
+    const done: QuickItem = { ...it, type: it.type, series: it.series.trim(), rate };
+    onSave(filled.map((r, i) => ({ ...done, id: i === 0 ? it.id : `${it.id}-${Math.random().toString(36).slice(2, 7)}`, w: r.wu!, h: r.hu!, qty: r.qty })));
   };
   const q = (t: string) => <div className="mb-2 mt-5 text-[15px] font-bold first:mt-0">{t}</div>;
   const chip = (on: boolean) => `chip px-3.5 py-2 text-sm font-semibold ${on ? "selected" : ""}`;
@@ -134,7 +147,7 @@ function ItemSheet({ start, d, setD, onSave, onClose, onDelete }: {
         ))}
       </div>
 
-      {it.type === "other" ? (
+      {!it.type ? null : it.type === "other" ? (
         <>
           {q("Kya hai?")}
           <input value={it.name ?? ""} onChange={(e) => setIt((p) => ({ ...p, name: e.target.value }))} placeholder="e.g. Ventilator, Fix glass, Railing"
@@ -214,15 +227,15 @@ function ItemSheet({ start, d, setD, onSave, onClose, onDelete }: {
         </div>
       )}
 
-      <div className="mb-2 mt-4 text-[15px] font-bold">Rate kya hai? <span className="text-xs font-semibold" style={{ color: "var(--ink-3)" }}>per sq ft · {kind}</span></div>
+      <div className="mb-2 mt-4 text-[15px] font-bold">Rate kya hai? <span className="text-xs font-semibold" style={{ color: "var(--ink-3)" }}>₹ per sq ft{kind ? ` · ${kind}` : ""}</span></div>
       <div className="flex items-center gap-2">
         <span className="text-lg" style={{ color: "var(--ink-3)" }}>₹</span>
-        <NumBox key={kind} label={`Rate per sq ft for ${kind}`} value={rate} placeholder="0" className="w-32 text-xl font-semibold"
-          onChange={(n) => setD((p) => ({ ...p, rates: { ...p.rates, [kind]: n } }))} />
+        <NumBox label="Rate per sq ft" value={rate} placeholder="Type rate" className="w-36 text-xl font-semibold" onChange={setRate} />
         <span className="min-w-0 flex-1 text-right text-lg font-extrabold tabnum">{rate && area ? inr(rate * area) : ""}</span>
       </div>
 
-      <button type="button" disabled={!ok} onClick={save} className="btn-primary mt-6 w-full py-3.5 text-base disabled:opacity-50">
+      {!ok && <p className="mt-5 text-center text-xs font-semibold" style={{ color: "var(--ink-3)" }}>Choose {todo.join(", ")}</p>}
+      <button type="button" disabled={!ok} onClick={save} className={`btn-primary ${ok ? "mt-6" : "mt-2"} w-full py-3.5 text-base disabled:opacity-50`}>
         {start.w && filled.length <= 1 ? "Save" : filled.length > 1 ? `Add ${filled.length} sizes to quotation` : "Add to quotation"}
       </button>
       {onDelete && <button type="button" onClick={onDelete} className="btn-ghost mt-2 w-full py-2.5 text-sm" style={{ color: "var(--bad)" }}>Remove this item</button>}
@@ -238,7 +251,7 @@ export default function QuotePage() {
   const [d, setD] = useState<QuoteDefaults>({ rates: {}, gst: false, includes: [], terms: "" });
   const [all, setAll] = useState<SavedQuote[]>([]);
   const [cur, setCur] = useState<SavedQuote | null>(null);
-  const [edit, setEdit] = useState<{ item: QuickItem; isNew: boolean } | null>(null);
+  const [edit, setEdit] = useState<{ item: Draft; isNew: boolean } | null>(null);
 
   // what this phone saved — read once the page is in the browser
   useEffect(() => {
@@ -259,13 +272,8 @@ export default function QuotePage() {
 
   const setJ = (f: (p: QuoteJob) => QuoteJob) => setCur((c) => (c ? { ...c, updated: Date.now(), job: f(c.job) } : c));
   const setItems = (f: (p: QuickItem[]) => QuickItem[]) => setCur((c) => (c ? { ...c, updated: Date.now(), items: f(c.items) } : c));
-  const blank = (): QuickItem => {
-    const last = readJSON<Record<string, string>>(LAST_KEY, {});
-    const prev = cur?.items[cur.items.length - 1];
-    return prev
-      ? { ...prev, id: `i${Date.now().toString(36)}`, w: 0, h: 0, qty: 1 }
-      : { id: `i${Date.now().toString(36)}`, type: "window", series: last.window ?? "Domal", tracks: 2, w: 0, h: 0, qty: 1 };
-  };
+  // a new item starts empty: what it is, series, tracks and rate are all chosen by the shop
+  const blank = (): Draft => ({ id: `i${Date.now().toString(36)}`, series: "", w: 0, h: 0, qty: 1 });
 
   if (!ready) return <main className="mx-auto w-full max-w-xl flex-1 px-4 pt-3" />;
 
@@ -284,7 +292,7 @@ export default function QuotePage() {
         <div className="mb-1.5 mt-5 px-1 text-xs font-semibold" style={{ color: "var(--ink-3)" }}>Saved</div>
         <div className="card overflow-hidden">
           {all.map((q, i) => {
-            const t = quoteTotals({ lines: q.items.map((it) => ({ id: it.id, kind: quickKind(it), qty: it.qty, sqft: sqftOf({ width: it.w, height: it.h }) })), rates: d.rates, extras: q.job.extras, discount: q.job.discount, gst: d.gst });
+            const t = quoteTotals({ ...quickPricing(q.items, d.rates), extras: q.job.extras, discount: q.job.discount, gst: d.gst });
             return (
               <div key={q.id} className="flex items-center gap-2 pr-2" style={i ? { borderTop: "1px solid var(--line)" } : undefined}>
                 <button type="button" onClick={() => setCur(q)} className="min-w-0 flex-1 px-4 py-3 text-left">
@@ -307,9 +315,11 @@ export default function QuotePage() {
   const rows: QuoteFormRow[] = cur.items.map((it) => ({
     id: it.id, name: quickKind(it), detail: quickDetail(it), size: sizeText(it),
     drawing: <QuickSketch it={it} size={40} />,
-    kind: quickKind(it), qty: it.qty, sqft: sqftOf({ width: it.w, height: it.h }),
+    kind: it.id, qty: it.qty, sqft: sqftOf({ width: it.w, height: it.h }),
   }));
-  const totals = quoteTotals({ lines: rows, rates: d.rates, extras: cur.job.extras, discount: cur.job.discount, gst: d.gst });
+  // every item at its own typed rate
+  const itemRates = quickPricing(cur.items, d.rates).rates;
+  const totals = quoteTotals({ lines: rows, rates: itemRates, extras: cur.job.extras, discount: cur.job.discount, gst: d.gst });
 
   const itemsCard = (
     <div className="card overflow-hidden">
@@ -320,7 +330,10 @@ export default function QuotePage() {
       {/* one card per item — one drawing — with every size of it underneath (founder 2026-11-30) */}
       {groupRows(rows).map((g) => {
         const first = cur.items[g.rows[0].index];
-        const rate = totals.lines[g.rows[0].index].rate;
+        const gRates = g.rows.map(({ index }) => totals.lines[index].rate);
+        // one rate for the item when its sizes share it; each size shows its own otherwise
+        const rate = gRates.every((x) => x === gRates[0]) ? gRates[0] : 0;
+        const missing = gRates.some((x) => !x);
         const sum = g.rows.reduce((a, { index }) => a + totals.lines[index].amount, 0);
         return (
           <div key={g.key} style={{ borderTop: "1px solid var(--line)" }}>
@@ -332,7 +345,7 @@ export default function QuotePage() {
                   {[quickDetail(first), rate ? `₹${rate}/sq ft` : ""].filter(Boolean).join(" · ") || " "}
                 </span>
               </span>
-              <span className="shrink-0 font-bold tabnum">{rate ? inr(sum) : <span style={{ color: "var(--bad)" }}>Add rate</span>}</span>
+              <span className="shrink-0 font-bold tabnum">{missing ? <span style={{ color: "var(--bad)" }}>Add rate</span> : inr(sum)}</span>
             </button>
             <div className="ml-[72px] mr-4 flex flex-col">
               {g.rows.map(({ index }) => {
@@ -341,7 +354,7 @@ export default function QuotePage() {
                   <button key={it.id} type="button" onClick={() => setEdit({ item: it, isNew: false })}
                     className="flex items-baseline justify-between gap-2 py-1.5 text-left text-sm tabnum" style={{ borderTop: "1px dashed var(--line)" }}>
                     <span className="font-semibold">{sizeText(it)}{it.qty > 1 && <span style={{ color: "var(--accent)" }}> × {it.qty}</span>}</span>
-                    <span className="text-xs" style={{ color: "var(--ink-3)" }}>{sq(l.sqft * l.qty)} sq ft{l.rate ? ` · ${inr(l.amount)}` : ""}</span>
+                    <span className="text-xs" style={{ color: "var(--ink-3)" }}>{sq(l.sqft * l.qty)} sq ft{l.rate && !rate ? ` · ₹${l.rate}/sq ft` : ""}{l.rate ? ` · ${inr(l.amount)}` : ""}</span>
                   </button>
                 );
               })}
@@ -377,11 +390,11 @@ export default function QuotePage() {
       </div>
 
       <div className="mt-2">
-        <QuoteForm shop={shop} rows={rows} d={d} setD={setD} j={cur.job} setJ={setJ} rates={false} items={itemsCard} />
+        <QuoteForm shop={shop} rows={rows} d={d} setD={setD} j={cur.job} setJ={setJ} rates={false} items={itemsCard} itemRates={itemRates} />
       </div>
 
       {edit && (
-        <ItemSheet start={edit.item} d={d} setD={setD} onClose={() => setEdit(null)}
+        <ItemSheet start={edit.item} d={d} onClose={() => setEdit(null)}
           onDelete={edit.isNew ? undefined : () => { setItems((p) => p.filter((x) => x.id !== edit.item.id)); setEdit(null); }}
           onSave={(list) => {
             setItems((p) => {

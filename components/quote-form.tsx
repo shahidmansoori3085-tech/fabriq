@@ -64,7 +64,7 @@ export function QuoteStep({ title, right }: { title: string; right?: ReactNode }
   );
 }
 
-export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, nameFallback = "" }: {
+export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, nameFallback = "", itemRates }: {
   shop: ShopProfile;
   rows: QuoteFormRow[];
   d: QuoteDefaults;
@@ -76,12 +76,16 @@ export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, n
   /** step 2 as one rate per kind, for a job's own windows */
   rates?: boolean;
   nameFallback?: string;
+  /** each row's own rate by its kind (the quotation maker prices every item separately) */
+  itemRates?: Record<string, number>;
 }) {
   const docRef = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState(false);
   const [more, setMore] = useState(false);
   const kinds = [...new Set(rows.map((r) => r.kind))];
-  const totals = quoteTotals({ lines: rows, rates: d.rates, extras: j.extras, discount: j.discount, gst: d.gst });
+  const totals = quoteTotals({ lines: rows, rates: itemRates ?? d.rates, extras: j.extras, discount: j.discount, gst: d.gst });
+  /** the items still without a rate, by name */
+  const missingNames = [...new Set(rows.filter((r) => totals.missing.includes(r.kind)).map((r) => r.name))];
   const date = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
   const setExtra = (i: number, patch: Partial<{ name: string; amount: number }>) =>
     setJ((p) => ({ ...p, extras: p.extras.map((e, k) => (k === i ? { ...e, ...patch } : e)) }));
@@ -262,7 +266,7 @@ export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, n
             {ready ? (
               <button type="button" onClick={() => setPreview(true)} className="btn-primary px-5 py-3 text-[15px] font-bold">See and send →</button>
             ) : (
-              <span className="text-right text-xs font-semibold" style={{ color: "var(--bad)" }}>Add the rate for<br />{totals.missing.join(", ")}</span>
+              <span className="text-right text-xs font-semibold" style={{ color: "var(--bad)" }}>Add the rate for<br />{missingNames.join(", ")}</span>
             )}
           </div>
         </div>
