@@ -205,14 +205,13 @@ function ItemSheet({ start, d, onSave, onClose, onDelete }: {
 }) {
   const [it, setIt] = useState<Draft>(start);
   // the rate is typed for this item; an item being changed (or a size added to one) keeps its own
-  const [rate, setRate] = useState<number>(() => start.rate ?? (start.type && start.w ? d.rates[quickKind(start as QuickItem)] ?? 0 : 0));
+  const [rate, setRate] = useState<number>(() => start.rate ?? (start.type && start.w ? d.rates[quickKind({ ...(start as QuickItem), label: undefined })] ?? 0 : 0));
   const [unit, setUnit] = useState<SizeUnit>(() => readJSON<SizeUnit>(UNIT_KEY, "ft"));
   // many sizes at once (founder 2026-11-29): a new empty line opens under the last filled one
   const [sizes, setSizes] = useState<SizeRow[]>(() => [{ w: start.w ? formatSizeIn(start.w, unit) : "", h: start.h ? formatSizeIn(start.h, unit) : "", qty: start.qty || 1 }]);
   const [own, setOwn] = useState(!!start.series && !!start.type && start.type !== "other" && !SERIES[start.type].includes(start.series));
   /** an "Other" item typed by hand rather than picked from the list */
   const [ownOther, setOwnOther] = useState(start.type === "other" && !!start.name && !isRailing(start.name) && !OTHER_ITEMS.some(([n]) => n === start.name));
-  const [nameOpen, setNameOpen] = useState(!!start.label);
   /** what the rate is per: chosen, never assumed (founder 2026-11-30) */
   const per = it.unit;
   const needH = per !== "rft";
@@ -341,19 +340,6 @@ function ItemSheet({ start, d, onSave, onClose, onDelete }: {
             ))}
           </div>
 
-          {/* the item's own name is there when wanted, never asked (founder 2026-11-30) */}
-          {nameOpen ? (
-            <>
-              <div className="mb-2 mt-5 text-[15px] font-bold">Quotation par naam</div>
-              <input autoFocus={!start.label} value={it.label ?? ""} onChange={(e) => setIt((p) => ({ ...p, label: e.target.value }))}
-                placeholder={kind ? `${quickKind({ ...(it as QuickItem), label: undefined })} — or e.g. Bedroom window` : "e.g. Bedroom window"}
-                className="dim-input w-full px-3 py-2.5 text-base" />
-            </>
-          ) : (
-            <button type="button" onClick={() => setNameOpen(true)} className="mt-3 text-xs font-bold" style={{ color: "var(--accent)" }}>
-              ✎ Naam badlein{kind ? ` (abhi: ${kind})` : ""}
-            </button>
-          )}
         </>
       )}
 
@@ -422,6 +408,33 @@ function ItemSheet({ start, d, onSave, onClose, onDelete }: {
   );
 }
 
+/**
+ * An item's name with a pencil beside it: tap the pencil to change the name right
+ * there (founder 2026-11-30). The box opens holding the name as it is — nothing is
+ * wiped — and saves on Enter or when tapped away; Esc keeps the old name.
+ */
+function ItemName({ name, onSave }: { name: string; onSave: (name: string) => void }) {
+  const [text, setText] = useState<string | null>(null);
+  if (text === null) return (
+    <span className="flex items-center gap-1.5">
+      <span className="min-w-0 break-words text-[15px] font-bold leading-tight">{name}</span>
+      <button type="button" aria-label={`Change the name ${name}`} onClick={() => setText(name)}
+        className="grid h-7 w-7 shrink-0 place-items-center rounded-md" style={{ color: "var(--accent)" }}>
+        <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M14 6l4 4" />
+        </svg>
+      </button>
+    </span>
+  );
+  const done = () => { onSave(text.trim() || name); setText(null); };
+  return (
+    <input autoFocus value={text} aria-label="Item name" onChange={(e) => setText(e.target.value)} onBlur={done}
+      onFocus={(e) => { const el = e.currentTarget; el.setSelectionRange(el.value.length, el.value.length); }}
+      onKeyDown={(e) => { if (e.key === "Enter") done(); if (e.key === "Escape") setText(null); }}
+      className="dim-input w-full px-2 py-1 text-[15px] font-bold" />
+  );
+}
+
 /* ————————————————— the page ————————————————— */
 
 export default function QuotePage() {
@@ -450,6 +463,14 @@ export default function QuotePage() {
   }, [cur]);
 
   const setJ = (f: (p: QuoteJob) => QuoteJob) => setCur((c) => (c ? { ...c, updated: Date.now(), job: f(c.job) } : c));
+  /** a new name for an item (all its sizes); the usual name again clears it */
+  const renameGroup = (indexes: number[], name: string) =>
+    setItems((p) => p.map((x, i) => {
+      if (!indexes.includes(i)) return x;
+      const auto = quickKind({ ...x, label: undefined });
+      const n = name.trim();
+      return { ...x, label: n && n !== auto ? n : undefined };
+    }));
   const setItems = (f: (p: QuickItem[]) => QuickItem[]) => setCur((c) => (c ? { ...c, updated: Date.now(), items: f(c.items) } : c));
   // a new item starts empty: what it is, series, tracks and rate are all chosen by the shop
   const blank = (): Draft => ({ id: `i${Date.now().toString(36)}`, series: "", w: 0, h: 0, qty: 1 });
@@ -516,16 +537,16 @@ export default function QuotePage() {
         const sum = g.rows.reduce((a, { index }) => a + totals.lines[index].amount, 0);
         return (
           <div key={g.key} style={{ borderTop: "1px solid var(--line)" }}>
-            <button type="button" onClick={() => setEdit({ item: first, isNew: false })} className="flex w-full items-center gap-3 px-4 pb-1.5 pt-3 text-left">
-              <QuickSketch it={first} size={44} />
+            <div className="flex w-full items-center gap-3 px-4 pb-1.5 pt-3 text-left">
+              <button type="button" onClick={() => setEdit({ item: first, isNew: false })} aria-label={`Change ${quickKind(first)}`}><QuickSketch it={first} size={44} /></button>
               <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-bold leading-tight">{quickKind(first)}</span>
+                <ItemName name={quickKind(first)} onSave={(name) => renameGroup(g.rows.map((x) => x.index), name)} />
                 <span className="block text-xs" style={{ color: "var(--ink-3)" }}>
                   {[quickDetail(first), rate ? `₹${rate}/${unitShort(first.unit)}` : ""].filter(Boolean).join(" · ") || " "}
                 </span>
               </span>
-              <span className="shrink-0 font-bold tabnum">{missing ? <span style={{ color: "var(--bad)" }}>Add rate</span> : inr(sum)}</span>
-            </button>
+              <button type="button" onClick={() => setEdit({ item: first, isNew: false })} className="shrink-0 font-bold tabnum">{missing ? <span style={{ color: "var(--bad)" }}>Add rate</span> : inr(sum)}</button>
+            </div>
             <div className="ml-[72px] mr-4 flex flex-col">
               {g.rows.map(({ index }) => {
                 const it = cur.items[index], l = totals.lines[index];

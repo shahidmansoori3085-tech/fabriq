@@ -226,7 +226,8 @@ export function quickMeasure(it: QuickItem): number {
 export function quickPricing(items: QuickItem[], shopRates: Record<string, number> = {}) {
   const rates: Record<string, number> = {};
   const lines = items.map((it) => {
-    rates[it.id] = it.rate ?? shopRates[quickKind(it)] ?? 0;
+    // an older item's shop rate is found by its usual name, whatever it is called now
+    rates[it.id] = it.rate ?? shopRates[quickKind({ ...it, label: undefined })] ?? 0;
     return { id: it.id, kind: it.id, qty: it.qty, sqft: quickMeasure(it), unit: it.unit ?? "sqft" };
   });
   return { lines, rates };
