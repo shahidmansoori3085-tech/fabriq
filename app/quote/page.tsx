@@ -212,6 +212,7 @@ function ItemSheet({ start, d, onSave, onClose, onDelete }: {
   const [own, setOwn] = useState(!!start.series && !!start.type && start.type !== "other" && !SERIES[start.type].includes(start.series));
   /** an "Other" item typed by hand rather than picked from the list */
   const [ownOther, setOwnOther] = useState(start.type === "other" && !!start.name && !isRailing(start.name) && !OTHER_ITEMS.some(([n]) => n === start.name));
+  const [nameOpen, setNameOpen] = useState(!!start.label);
   /** what the rate is per: chosen, never assumed (founder 2026-11-30) */
   const per = it.unit;
   const needH = per !== "rft";
@@ -340,10 +341,19 @@ function ItemSheet({ start, d, onSave, onClose, onDelete }: {
             ))}
           </div>
 
-          <div className="mb-2 mt-5 text-[15px] font-bold">Quotation par naam <span className="text-xs font-semibold" style={{ color: "var(--ink-3)" }}>optional</span></div>
-          <input value={it.label ?? ""} onChange={(e) => setIt((p) => ({ ...p, label: e.target.value }))}
-            placeholder={kind ? `${quickKind({ ...(it as QuickItem), label: undefined })} — or e.g. Bedroom window` : "e.g. Bedroom window"}
-            className="dim-input w-full px-3 py-2.5 text-base" />
+          {/* the item's own name is there when wanted, never asked (founder 2026-11-30) */}
+          {nameOpen ? (
+            <>
+              <div className="mb-2 mt-5 text-[15px] font-bold">Quotation par naam</div>
+              <input autoFocus={!start.label} value={it.label ?? ""} onChange={(e) => setIt((p) => ({ ...p, label: e.target.value }))}
+                placeholder={kind ? `${quickKind({ ...(it as QuickItem), label: undefined })} — or e.g. Bedroom window` : "e.g. Bedroom window"}
+                className="dim-input w-full px-3 py-2.5 text-base" />
+            </>
+          ) : (
+            <button type="button" onClick={() => setNameOpen(true)} className="mt-3 text-xs font-bold" style={{ color: "var(--accent)" }}>
+              ✎ Naam badlein{kind ? ` (abhi: ${kind})` : ""}
+            </button>
+          )}
         </>
       )}
 
