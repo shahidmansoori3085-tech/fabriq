@@ -21,16 +21,27 @@ export interface QuoteLine {
   /** the rate this line is priced at is saved under this name */
   kind: string;
   qty: number;
-  /** one piece */
+  /** one piece: sq ft, or running ft, or 1 for a piece (see unit) */
   sqft: number;
   rate: number;
   amount: number;
+  unit?: Unit;
 }
+
+/** How a line is priced (founder 2026-11-30: railing and ventilator by running feet,
+ *  some things by the piece — "nag"). Windows default to sq ft. */
+export type Unit = "sqft" | "rft" | "nos";
+export const UNITS: [Unit, string, string][] = [
+  ["sqft", "Sq ft", "sq ft"],
+  ["rft", "Running ft", "r.ft"],
+  ["nos", "Nos (nag)", "nos"],
+];
+export const unitShort = (u: Unit | undefined) => UNITS.find(([k]) => k === (u ?? "sqft"))![2];
 
 export interface Extra { name: string; amount: number }
 
 export interface QuoteInput {
-  lines: { id: string; kind: string; qty: number; sqft: number }[];
+  lines: { id: string; kind: string; qty: number; sqft: number; unit?: Unit }[];
   rates: Record<string, number>;
   extras: Extra[];
   discount: { kind: "%" | "₹"; value: number };
@@ -70,7 +81,8 @@ export function quoteTotals(q: QuoteInput): QuoteTotals {
   return {
     lines, windows, extras, subtotal, discount, taxable, gst,
     grand: Math.round(taxable + gst),
-    totalSqft: money(lines.reduce((a, l) => a + l.sqft * l.qty, 0)),
+    // the area total counts only what is priced by area
+    totalSqft: money(lines.reduce((a, l) => a + ((l.unit ?? "sqft") === "sqft" ? l.sqft * l.qty : 0), 0)),
     missing: [...new Set(lines.filter((l) => !l.rate).map((l) => l.kind))],
   };
 }
@@ -197,6 +209,17 @@ export interface QuickItem {
   /** ₹ per sq ft, typed for this item (founder 2026-11-30: "the rate is typed each time");
    *  older items without one take the shop's saved rate for their kind */
   rate?: number;
+  /** what the rate is per; none = sq ft. Running ft uses the width as the length. */
+  unit?: Unit;
+  /** the item's own name on the quotation, when the shop writes one */
+  label?: string;
+}
+
+/** One piece's measure in its unit: sq ft, running ft, or 1 piece. */
+export function quickMeasure(it: QuickItem): number {
+  if (it.unit === "nos") return 1;
+  if (it.unit === "rft") return Math.round((it.w / 304800) * 100) / 100;
+  return sqftOf({ width: it.w, height: it.h });
 }
 
 /** A quick quotation's lines and rates: each item priced at its own rate. */
@@ -204,7 +227,7 @@ export function quickPricing(items: QuickItem[], shopRates: Record<string, numbe
   const rates: Record<string, number> = {};
   const lines = items.map((it) => {
     rates[it.id] = it.rate ?? shopRates[quickKind(it)] ?? 0;
-    return { id: it.id, kind: it.id, qty: it.qty, sqft: sqftOf({ width: it.w, height: it.h }) };
+    return { id: it.id, kind: it.id, qty: it.qty, sqft: quickMeasure(it), unit: it.unit ?? "sqft" };
   });
   return { lines, rates };
 }
@@ -215,14 +238,16 @@ const TYPE_NAME = { window: "Window", door: "Door", partition: "Partition", othe
 
 /** The rate name: "Domal Window", "Z Section Door", or the item's own name. */
 export function quickKind(it: QuickItem): string {
+  if (it.label?.trim()) return it.label.trim();
   if (it.type === "other") return (it.name || "Other").trim();
   return `${it.series ? `${it.series} ` : ""}${TYPE_NAME[it.type]}`;
 }
 
-/** "3 track" — a quotation names no jali (founder 2026-11-29) */
+/** "Domal · 3 track" — what the item is under its own name; a quotation names no jali (founder 2026-11-29) */
 export function quickDetail(it: QuickItem): string {
-  if (it.type !== "window" || !it.tracks) return "";
-  return `${it.tracks} track`;
+  const auto = it.label?.trim() ? quickKind({ ...it, label: undefined }) : "";
+  const tracks = it.type === "window" && it.tracks ? `${it.tracks} track` : "";
+  return [auto, tracks].filter(Boolean).join(" · ");
 }
 
 const QKEY = "fabriq.quotes.v1";

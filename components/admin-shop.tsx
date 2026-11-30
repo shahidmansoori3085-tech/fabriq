@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { adminShopRecords, type AdminRecord, type AdminShop } from "@/lib/cloud/run";
 import { formatFtIn } from "@/lib/engine/units";
-import { inr, quickKind, quickPricing, quoteTotals, type QuickItem, type QuoteDefaults, type SavedQuote } from "@/lib/quote";
+import { inr, quickKind, quickPricing, quoteTotals, unitShort, type QuickItem, type QuoteDefaults, type SavedQuote } from "@/lib/quote";
 
 interface Job {
   id: string; title?: string; customer?: string; updated?: number; sqft?: number;
@@ -95,7 +95,7 @@ export function AdminShopView({ shop, onBack }: { shop: AdminShop; onBack: () =>
               {items.map((it, i) => (
                 <li key={it.id} className="flex justify-between gap-2 tabnum">
                   <span>{quickKind(it)}{it.tracks ? ` · ${it.tracks} track` : ""}</span>
-                  <span>{formatFtIn(it.w)} × {formatFtIn(it.h)}{it.qty > 1 ? ` × ${it.qty}` : ""}{t.lines[i]?.rate ? ` · ₹${t.lines[i].rate}/sq ft` : ""}</span>
+                  <span>{it.unit === "rft" ? `${formatFtIn(it.w)} long` : it.w && it.h ? `${formatFtIn(it.w)} × ${formatFtIn(it.h)}` : ""}{it.qty > 1 ? ` × ${it.qty}` : ""}{t.lines[i]?.rate ? ` · ₹${t.lines[i].rate}/${unitShort(it.unit)}` : ""}</span>
                 </li>
               ))}
             </ul>

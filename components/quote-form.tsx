@@ -8,7 +8,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ShopProfile } from "@/lib/shop";
-import { INCLUDE_CHOICES, inr, quoteTotals, type QuoteDefaults, type QuoteJob } from "@/lib/quote";
+import { INCLUDE_CHOICES, inr, quoteTotals, unitShort, type QuoteDefaults, type QuoteJob } from "@/lib/quote";
 import { QuoteDoc, QuoteDocFit, QUOTE_DOC_WIDTH, groupRows, type QuoteRow } from "@/components/quote-doc";
 import { SendOrder } from "@/components/send-order";
 import { Sheet } from "@/components/studio-ui";
@@ -100,7 +100,7 @@ export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, n
   const waText = [
     `*Quotation ${j.no}*${shop.name ? ` — ${shop.name}` : ""}`,
     ...(j.customer ? [`For: ${j.customer}`] : []),
-    `${rows.reduce((a, r) => a + r.qty, 0)} pcs · ${sqText(totals.totalSqft)} sq ft`,
+    `${rows.reduce((a, r) => a + r.qty, 0)} pcs${totals.totalSqft ? ` · ${sqText(totals.totalSqft)} sq ft` : ""}`,
     `*Total: ${inr(totals.grand)}*`,
     ...(url ? ["", `_Made with FabriQ — ${url}_`] : []),
   ].join("\n");
@@ -148,7 +148,7 @@ export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, n
                       const l = totals.lines[index];
                       return (
                         <span key={r.id} className="mt-1 flex justify-between gap-2 text-xs tabnum">
-                          <span>{r.size}{l.qty > 1 ? ` × ${l.qty}` : ""} · {sqText(l.sqft * l.qty)} sq ft</span>
+                          <span>{r.size}{l.qty > 1 ? ` × ${l.qty}` : ""} · {r.unit === "nos" ? `${l.qty} nos` : `${sqText(l.sqft * l.qty)} ${unitShort(r.unit)}`}</span>
                           <span className="font-bold">{l.rate ? inr(l.amount) : "—"}</span>
                         </span>
                       );
@@ -166,7 +166,7 @@ export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, n
         <div className="card p-4">
           <QuoteStep title="Total" />
           <div className="flex items-center justify-between py-1.5 text-sm">
-            <span style={{ color: "var(--ink-2)" }}>Items <span className="tabnum" style={{ color: "var(--ink-3)" }}>({sqText(totals.totalSqft)} sq ft)</span></span>
+            <span style={{ color: "var(--ink-2)" }}>Items{totals.totalSqft > 0 && <span className="tabnum" style={{ color: "var(--ink-3)" }}> ({sqText(totals.totalSqft)} sq ft)</span>}</span>
             <span className="font-semibold tabnum">{inr(totals.windows)}</span>
           </div>
 

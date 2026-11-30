@@ -9,7 +9,7 @@
  */
 import type { CSSProperties, ReactNode } from "react";
 import type { ShopProfile } from "@/lib/shop";
-import { amountInWords, GST_PCT, inr, type Extra, type QuoteTotals } from "@/lib/quote";
+import { amountInWords, GST_PCT, inr, unitShort, type Extra, type QuoteTotals, type Unit } from "@/lib/quote";
 
 export interface QuoteRow {
   id: string;
@@ -17,6 +17,8 @@ export interface QuoteRow {
   detail: string;
   size: string;
   drawing?: ReactNode;
+  /** what the rate is per (none = sq ft) */
+  unit?: Unit;
 }
 
 /**
@@ -120,10 +122,10 @@ export function QuoteDoc({ shop, no, date, customer, phone, site, rows, totals, 
           <tr>
             <th style={{ ...th, width: 28 }}>#</th>
             <th style={th}>Item</th>
-            <th style={{ ...th, width: 108 }}>Size (W × H)</th>
+            <th style={{ ...th, width: 108 }}>Size</th>
             <th style={{ ...th, width: 40, textAlign: "right" }}>Qty</th>
-            <th style={{ ...th, width: 74, textAlign: "right" }}>Area (sq ft)</th>
-            <th style={{ ...th, width: 84, textAlign: "right" }}>Rate (₹/sq ft)</th>
+            <th style={{ ...th, width: 84, textAlign: "right" }}>Quantity</th>
+            <th style={{ ...th, width: 96, textAlign: "right" }}>Rate (₹)</th>
             <th style={{ ...th, width: 96, textAlign: "right" }}>Amount (₹)</th>
           </tr>
         </thead>
@@ -153,8 +155,8 @@ export function QuoteDoc({ shop, no, date, customer, phone, site, rows, totals, 
                 )}
                 <td style={{ ...cell, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{r.size}</td>
                 <td style={{ ...cell, ...num }}>{l.qty}</td>
-                <td style={{ ...cell, ...num }}>{sq(l.sqft * l.qty)}</td>
-                <td style={{ ...cell, ...num }}>{l.rate ? l.rate.toLocaleString("en-IN") : "—"}</td>
+                <td style={{ ...cell, ...num }}>{r.unit === "nos" ? `${l.qty} nos` : `${sq(l.sqft * l.qty)} ${unitShort(r.unit)}`}</td>
+                <td style={{ ...cell, ...num }}>{l.rate ? <>{l.rate.toLocaleString("en-IN")}<span style={{ color: MUT, fontSize: 11 }}> /{unitShort(r.unit)}</span></> : "—"}</td>
                 <td style={{ ...cell, ...num, fontWeight: 700, color: INK }}>{l.rate ? Math.round(l.amount).toLocaleString("en-IN") : "—"}</td>
               </tr>
             );
@@ -172,7 +174,7 @@ export function QuoteDoc({ shop, no, date, customer, phone, site, rows, totals, 
       {/* totals */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 24, marginTop: 14 }}>
         <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: MUT, paddingTop: 6 }}>
-          Total area: <b style={{ color: INK }}>{sq(totals.totalSqft)} sq ft</b>
+          {totals.totalSqft > 0 && <>Total area: <b style={{ color: INK }}>{sq(totals.totalSqft)} sq ft</b></>}
         </div>
         <div style={{ width: 290 }}>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
