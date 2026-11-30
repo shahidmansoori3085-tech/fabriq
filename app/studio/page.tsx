@@ -14,7 +14,8 @@ import { SYSTEM_STATUS, noMaker, type StudioUnit } from "../../lib/studio/format
 import StudioEditor, { nextStep } from "../../components/studio-editor";
 import { Badge, SectionTitle } from "../../components/studio-ui";
 import { findProfile } from "../../lib/studio/store";
-import { markSystem } from "../../lib/track";
+import { markSystem, markCutMoves } from "../../lib/track";
+import { cutMoves } from "../../lib/studio/cut-diff";
 import StudioThumb from "../../components/studio-thumb";
 import { SectionLibrary } from "../../components/studio/section-library";
 
@@ -33,6 +34,7 @@ export default function StudioPage() {
   // inch.sut or mm, chosen where the sizes are typed (founder 2026-11-18)
   const [unit, setUnit] = useState<StudioUnit>("in");
   const fileRef = useRef<HTMLInputElement>(null);
+  const cutTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // every screen here is an entry in the history: the phone's back button goes to the previous screen
   useEffect(() => {
@@ -94,7 +96,22 @@ export default function StudioPage() {
     if (was) {
       // a cut, a piece or a size rule is "the cuts"; a name or a choice is a plain change
       const cuts = (x: StudioSystem) => JSON.stringify([x.parts, x.sizes]);
-      markSystem(cuts(was) !== cuts(s) ? "cut-changed" : "changed", s.id, s.basedOn?.id);
+      const cutChanged = cuts(was) !== cuts(s);
+      markSystem(cutChanged ? "cut-changed" : "changed", s.id, s.basedOn?.id);
+      if (cutChanged) {
+        // what the change came to, measured against the system as this visit found it,
+        // a few seconds after the last tap (a size nudged sut by sut counts once, at the end)
+        let base: StudioSystem = was;
+        try {
+          const k = `fabriq.cutbase.${s.id}`;
+          const kept = sessionStorage.getItem(k);
+          if (kept) base = JSON.parse(kept); else sessionStorage.setItem(k, JSON.stringify(was));
+        } catch { /* storage blocked: against the last save */ }
+        if (cutTimer.current) clearTimeout(cutTimer.current);
+        cutTimer.current = setTimeout(() => {
+          try { markCutMoves(s.basedOn?.id, cutMoves(base, s)); } catch { /* the report only */ }
+        }, 3000);
+      }
     }
     commit({ ...lib, systems: lib.systems.map((x) => (x.id === s.id ? s : x)) });
   };

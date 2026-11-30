@@ -272,3 +272,25 @@ export function markSystem(kind: SystemEdit, sysId: string, basedOn?: string): v
   const u = uid();
   if (u) view(`/u/${u}/system-${kind}`);
 }
+
+/**
+ * Which piece a shop moved and by how much (on a plain 5′ × 4′ window, against
+ * the system as it was when this visit started), so the report can say e.g.
+ * "Domal 27, 3 track: interlock 3 sut shorter" without asking anyone:
+ *   /done/system/cut/<built-in>/<n>t/<piece>/<±sut>
+ *   /u/<code>/cut/<built-in>/<n>t/<piece>/<±sut>
+ * Sent once per visit for each piece and amount.
+ */
+export function markCutMoves(basedOn: string | undefined, moves: { tracks: number; part: string; sut: number }[]): void {
+  const u = uid();
+  for (const m of moves) {
+    const tail = `${slug(basedOn ?? "own")}/${m.tracks}t/${slug(m.part)}/${m.sut > 0 ? "+" : ""}${m.sut}sut`;
+    try {
+      const key = `fabriq.cut.${tail}`;
+      if (sessionStorage.getItem(key)) continue;
+      sessionStorage.setItem(key, "1");
+    } catch { /* storage blocked — count it anyway */ }
+    view(`/done/system/cut/${tail}`);
+    if (u) view(`/u/${u}/cut/${tail}`);
+  }
+}
