@@ -54,12 +54,11 @@ function FitBox({ children }: { children: (width: number) => ReactNode }) {
   return <div ref={ref} className="w-full">{w > 0 && children(w)}</div>;
 }
 
-/** A numbered step heading: what to do here, in order. */
-export function QuoteStep({ n, title, right }: { n: number; title: string; right?: ReactNode }) {
+/** A section heading — a plain title, no numbers (founder 2026-11-30: "remove the numbering"). */
+export function QuoteStep({ title, right }: { title: string; right?: ReactNode }) {
   return (
-    <div className="mb-3 flex items-center gap-2.5">
-      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-extrabold text-white" style={{ background: "var(--ink)" }}>{n}</span>
-      <span className="flex-1 text-[15px] font-bold">{title}</span>
+    <div className="mb-3 flex items-baseline justify-between gap-2">
+      <span className="text-base font-bold">{title}</span>
       {right}
     </div>
   );
@@ -105,9 +104,9 @@ export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, n
 
   return (
     <div className="flex flex-col gap-3 pb-24">
-      {/* 1 · who it is for */}
+      {/* who it is for */}
       <div className="card p-4">
-        <QuoteStep n={1} title="Customer" />
+        <QuoteStep title="Customer" />
         <div className="flex flex-col gap-3">
           {input("customer", "Name", "e.g. Sharma ji")}
           <div className="flex gap-2">
@@ -117,10 +116,10 @@ export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, n
         </div>
       </div>
 
-      {/* 2 · what is quoted */}
+      {/* what is quoted */}
       {items ?? (rates && rows.length > 0 && (
         <div className="card p-4">
-          <QuoteStep n={2} title="Rate per sq ft" right={<span className="text-xs" style={{ color: "var(--ink-3)" }}>saved for next time</span>} />
+          <QuoteStep title="Rate per sq ft" right={<span className="text-xs" style={{ color: "var(--ink-3)" }}>saved for next time</span>} />
           <div className="flex flex-col gap-2">
             {kinds.map((k) => (
               <div key={k} className="flex items-center gap-3">
@@ -158,12 +157,12 @@ export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, n
         </div>
       ))}
 
-      {/* 3 · the money — everything that changes it in one place */}
+      {/* the money — everything that changes it in one place, read like a bill */}
       {rows.length > 0 && (
         <div className="card p-4">
-          <QuoteStep n={3} title="Total" />
+          <QuoteStep title="Total" />
           <div className="flex items-center justify-between py-1.5 text-sm">
-            <span style={{ color: "var(--ink-2)" }}>Items · {sqText(totals.totalSqft)} sq ft</span>
+            <span style={{ color: "var(--ink-2)" }}>Items <span className="tabnum" style={{ color: "var(--ink-3)" }}>({sqText(totals.totalSqft)} sq ft)</span></span>
             <span className="font-semibold tabnum">{inr(totals.windows)}</span>
           </div>
 
@@ -176,11 +175,12 @@ export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, n
                 onClick={() => setJ((p) => ({ ...p, extras: p.extras.filter((_, k) => k !== i) }))}>×</button>
             </div>
           ))}
-          <div className="flex flex-wrap gap-1.5 py-1.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 text-xs">
+            <span style={{ color: "var(--ink-3)" }}>Add charge:</span>
             {["Fitting", "Transport", "Hardware", "Other"].filter((n) => n === "Other" || !j.extras.some((e) => e.name === n)).map((n) => (
-              <button key={n} type="button" className="chip px-2.5 py-1 text-xs font-semibold"
+              <button key={n} type="button" className="font-bold" style={{ color: "var(--accent)" }}
                 onClick={() => setJ((p) => ({ ...p, extras: [...p.extras, { name: n === "Other" ? "" : n, amount: 0 }] }))}>
-                + {n === "Other" ? "Other charge" : n}
+                + {n}
               </button>
             ))}
           </div>
@@ -203,9 +203,9 @@ export function QuoteForm({ shop, rows, d, setD, j, setJ, items, rates = true, n
             <span className="font-semibold tabnum" style={{ color: "var(--ink)" }}>{d.gst ? inr(totals.gst) : "—"}</span>
           </label>
 
-          <div className="mt-2 flex items-center justify-between rounded-xl px-4 py-3" style={{ background: "#0f172a", color: "#fff" }}>
+          <div className="mt-2 flex items-center justify-between rounded-xl px-4 py-3" style={{ background: "var(--accent-soft)", border: "1px solid var(--accent)" }}>
             <span className="text-sm font-bold">Total</span>
-            <span className="text-2xl font-extrabold tabnum">{inr(totals.grand)}</span>
+            <span className="text-2xl font-extrabold tabnum" style={{ color: "var(--accent)" }}>{inr(totals.grand)}</span>
           </div>
         </div>
       )}

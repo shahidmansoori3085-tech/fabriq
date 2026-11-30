@@ -314,7 +314,7 @@ export default function QuotePage() {
   const itemsCard = (
     <div className="card overflow-hidden">
       <div className="px-4 pt-4 [&>div]:mb-2">
-        <QuoteStep n={2} title="Windows, doors, partitions"
+        <QuoteStep title="Items"
           right={rows.length > 0 ? <span className="text-xs tabnum" style={{ color: "var(--ink-3)" }}>{sq(totals.totalSqft)} sq ft</span> : undefined} />
       </div>
       {/* one card per item — one drawing — with every size of it underneath (founder 2026-11-30) */}

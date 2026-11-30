@@ -184,9 +184,9 @@ export function QuoteDoc({ shop, no, date, customer, phone, site, rows, totals, 
             </tbody>
           </table>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 6, padding: "10px 12px",
-            background: INK, color: "#fff", borderRadius: 6 }}>
-            <span style={{ fontSize: 13, fontWeight: 700 }}>Total</span>
-            <span style={{ fontSize: 20, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{inr(totals.grand)}</span>
+            background: HEAD, borderTop: `2px solid ${INK}`, borderRadius: 4 }}>
+            <span style={{ fontSize: 13.5, fontWeight: 700, color: INK }}>Total</span>
+            <span style={{ fontSize: 20, fontWeight: 800, color: INK, fontVariantNumeric: "tabular-nums" }}>{inr(totals.grand)}</span>
           </div>
           {!totals.gst && <div style={{ fontSize: 11.5, color: MUT, textAlign: "right", marginTop: 4 }}>GST extra, if applicable</div>}
         </div>
