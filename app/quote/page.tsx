@@ -33,7 +33,7 @@ const UNIT_KEY = "fabriq.quote.unit.v1";
 /** What shops quote most besides windows, doors and partitions, with how each is usually
  *  priced (founder 2026-11-30: railing and ventilator by running feet; some by the piece). */
 const OTHER_ITEMS: [string, Unit][] = [
-  ["Railing", "rft"], ["Ventilator", "rft"], ["Fix glass", "sqft"], ["Louvers", "sqft"],
+  ["Glass railing", "rft"], ["Pipe railing", "rft"], ["Baluster railing", "rft"], ["Ventilator", "rft"], ["Fix glass", "sqft"], ["Louvers", "sqft"],
   ["ACP cladding", "sqft"], ["Glass door", "sqft"], ["Canopy", "sqft"], ["Shower cubicle", "nos"], ["Hardware", "nos"],
 ];
 /** The size as the quotation shows it, by how the item is priced. */
@@ -56,7 +56,26 @@ function OtherSketch({ name }: { name: string }): ReactElement | null {
   const F = "#334155", G = "#dbeafe", M = "#94a3b8", S = "#cbd5e1";
   const glare = (x: number, y: number, k = 1) => <path d={`M${x} ${y} l${6 * k} -${5 * k}`} stroke="#fff" strokeWidth={2} strokeLinecap="round" />;
   const n = name.trim().toLowerCase();
-  if (n === "railing") return (
+  if (n === "pipe railing") return (
+    <>
+      {/* posts with horizontal pipes and a handrail — no glass */}
+      {[10, 52, 94].map((x) => <rect key={x} x={x - 2.5} y={28} width={5} height={52} fill={M} stroke={F} strokeWidth={1.2} />)}
+      {[44, 56, 68].map((y) => <rect key={y} x={8} y={y - 1.5} width={88} height={3} rx={1.5} fill={M} stroke={F} strokeWidth={0.9} />)}
+      <rect x={4} y={26} width={96} height={7} rx={3.5} fill={M} stroke={F} strokeWidth={1.6} />
+      <line x1={2} y1={82} x2={102} y2={82} stroke={F} strokeWidth={1.2} strokeDasharray="3 3" />
+    </>
+  );
+  if (n === "baluster railing") return (
+    <>
+      {/* posts, closely spaced upright bars between a bottom rail and a handrail */}
+      {[14, 22, 30, 38, 46, 58, 66, 74, 82, 90].map((x) => <line key={x} x1={x} y1={33} x2={x} y2={72} stroke={F} strokeWidth={1.6} />)}
+      {[8, 52, 96].map((x) => <rect key={x} x={x - 2.5} y={28} width={5} height={52} fill={M} stroke={F} strokeWidth={1.2} />)}
+      <rect x={6} y={71} width={92} height={4} fill={M} stroke={F} strokeWidth={1} />
+      <rect x={4} y={26} width={96} height={7} rx={3.5} fill={M} stroke={F} strokeWidth={1.6} />
+      <line x1={2} y1={82} x2={102} y2={82} stroke={F} strokeWidth={1.2} strokeDasharray="3 3" />
+    </>
+  );
+  if (n === "glass railing" || n === "railing") return (
     <>
       {/* frameless glass standing in a floor channel, a handrail on top — no standing pipes
           (founder 2026-11-30); the panels only meet at thin joints */}
