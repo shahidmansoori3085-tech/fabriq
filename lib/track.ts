@@ -15,6 +15,9 @@ export type Step =
   | "sent/cutting-sheet"
   | "quotation"
   | "sent/quotation"
+  | "hardware"
+  | "sent/hardware-order"
+  | "3d"
   | `shared-app/${"banner" | "card" | "home"}`;
 
 /**

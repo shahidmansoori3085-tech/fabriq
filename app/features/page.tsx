@@ -76,7 +76,7 @@ const PARTS: { n: string; h: string; lead: string; points: string[]; why: string
     lead: "Enter the sizes. FabriQ works out every section the job needs.",
     points: [
       "Pipes to buy for each section, in the length your dealer keeps — 12, 15 or 16 ft — with cut pieces shown apart.",
-      "Glass sizes for the glass shop, and a separate hardware order — rollers, locks, cleats, wool pile, jali — counted for the whole job.",
+      "Glass sizes for the glass shop, and a hardware order counted by your own rules — set once for each system, like “2 rollers per shutter”.",
       "A leftover long enough to use is marked “keep for the next job”. Scrap is shown in percent.",
     ],
     why: "The shop owner can check the karigar's order against it in a minute.",

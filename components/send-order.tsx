@@ -39,7 +39,7 @@ export function SendOrder({ label, sub, filename, text, build, compact, onSent }
   const counted = (r: ShareResult) => {
     if (r !== "shared" && r !== "downloaded") return;
     onSent?.();
-    const kind = /cutting-sheet/.test(filename) ? "sent/cutting-sheet" : /quotation/.test(filename) ? "sent/quotation" : /glass-order/.test(filename) ? "sent/glass-order" : "sent/aluminium-order";
+    const kind = /cutting-sheet/.test(filename) ? "sent/cutting-sheet" : /quotation/.test(filename) ? "sent/quotation" : /hardware-order/.test(filename) ? "sent/hardware-order" : /glass-order/.test(filename) ? "sent/glass-order" : "sent/aluminium-order";
     markStep(kind);
   };
   const go = async () => {

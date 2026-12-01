@@ -1,0 +1,183 @@
+/**
+ * The shop's own hardware, set once per window system (founder 2026-12-01: "when the
+ * shop taps Hardware for a Domal list, the Domal hardware page opens; set it there,
+ * then see the list at once").
+ *
+ * Every line is a rule the shop can read and check — "2 per shutter", "1 per window",
+ * "around every shutter" — and the job's total is the rule times what the job has.
+ * The measures come from the job and the app's own engine (shutter counts, the wool
+ * pile and jali edge lengths, the jali area); nothing is guessed here. The standard
+ * set a shop starts from is the engine's own hardware for that system.
+ */
+import type { JobItem, MaterialList } from "@/lib/engine/types";
+import { estimate } from "@/lib/engine/estimator";
+import { systemForWindow, systemOfItem } from "@/lib/studio/runtime";
+
+/** what a line is counted by */
+export type HwRule =
+  | "each" // per window / door / partition
+  | "shutter" | "glassShutter" | "jaliShutter"
+  | "shutterEdge" // ft, around every shutter (the wool pile run)
+  | "jaliEdge" // ft, around every jali (the spline run)
+  | "jaliArea" // sq ft of jali
+  | "job" // a fixed amount for the whole job
+  | "auto"; // as the window system itself counts it
+
+export interface HwItem {
+  id: string;
+  name: string;
+  /** how many per rule (for "auto": ignored) */
+  qty: number;
+  rule: HwRule;
+  unit: string;
+  /** for "auto": the engine line it follows */
+  auto?: string;
+}
+
+export const UNITS = ["pcs", "ft", "sq ft", "pair", "set", "box", "roll", "kg"];
+
+/** a rule as the picker names it */
+export const RULE_TEXT = (rule: HwRule, kind: "window" | "door" | "partition"): string => ({
+  each: `per ${kind}`,
+  shutter: "per shutter",
+  glassShutter: "per glass shutter",
+  jaliShutter: "per jali shutter",
+  shutterEdge: "around every shutter",
+  jaliEdge: "around every jali",
+  jaliArea: "jali area",
+  job: "for the whole job",
+  auto: "as the system counts",
+}[rule]);
+
+/** a line's rule in words: "2 per shutter", "around every shutter", "1.1 × jali area" */
+export function ruleLine(it: HwItem, kind: "window" | "door" | "partition"): string {
+  const t = RULE_TEXT(it.rule, kind);
+  if (it.rule === "auto" || it.rule === "job") return t;
+  if (it.rule === "shutterEdge" || it.rule === "jaliEdge" || it.rule === "jaliArea") return it.qty === 1 ? t : `${it.qty} × ${t}`;
+  return `${it.qty} ${t}`;
+}
+
+/** the rules a shop picks from, in the order it thinks of them */
+export const RULES: HwRule[] = ["each", "shutter", "glassShutter", "jaliShutter", "shutterEdge", "jaliEdge", "jaliArea", "job"];
+
+/** the unit a rule is counted in, when the shop has not said */
+export const unitFor = (rule: HwRule): string => (rule === "shutterEdge" || rule === "jaliEdge" ? "ft" : rule === "jaliArea" ? "sq ft" : "pcs");
+
+/** One window system in a job: the items made with it and what they hold. */
+export interface HwGroup {
+  key: string;
+  name: string;
+  kind: "window" | "door" | "partition";
+  items: JobItem[];
+  m: Measures;
+  /** the engine's own hardware lines for these items */
+  engine: MaterialList["hardware"];
+}
+
+interface Measures {
+  each: number; shutter: number; glassShutter: number; jaliShutter: number;
+  shutterEdge: number; jaliEdge: number; jaliArea: number;
+}
+
+/** which system an item is made with, as the shop knows it */
+function groupOf(it: JobItem): { key: string; name: string; kind: HwGroup["kind"] } {
+  if (it.type === "door") return it.system === "z_section" ? { key: "door:z", name: "Z-Section door", kind: "door" } : { key: "door:normal", name: "Door", kind: "door" };
+  if (it.type === "partition") return it.system === "z_section" ? { key: "partition:z", name: "Z-Section partition", kind: "partition" } : { key: "partition:spdp", name: "Partition", kind: "partition" };
+  if (it.system === "z_section") return { key: "window:z", name: "Z-Section window", kind: "window" };
+  const sys = it.system === "studio" ? systemOfItem(it)
+    : it.system === "domal" ? systemForWindow("domal-27")
+      : systemForWindow(it.meta.shutterSection === "60" ? "normal-18-60" : "normal-18");
+  const id = sys?.basedOn?.id ?? sys?.id ?? it.system;
+  return { key: `window:${id}`, name: sys?.name ?? "Window", kind: "window" };
+}
+
+/** The job's items by window system, each with its own counts. */
+export function hwGroups(items: JobItem[]): HwGroup[] {
+  const map = new Map<string, HwGroup>();
+  for (const it of items) {
+    const g = groupOf(it);
+    const cur = map.get(g.key) ?? { ...g, items: [], m: { each: 0, shutter: 0, glassShutter: 0, jaliShutter: 0, shutterEdge: 0, jaliEdge: 0, jaliArea: 0 }, engine: [] };
+    cur.items.push(it);
+    map.set(g.key, cur);
+  }
+  for (const g of map.values()) {
+    let list: MaterialList | null = null;
+    try { list = estimate(g.items); } catch { /* a size the engine refuses: counts by item only */ }
+    for (const it of g.items) {
+      g.m.each += it.qty;
+      g.m.shutter += it.shutters.length * it.qty;
+      g.m.glassShutter += it.shutters.filter((s) => s.kind === "glass").length * it.qty;
+      g.m.jaliShutter += it.shutters.filter((s) => s.kind === "jali").length * it.qty;
+    }
+    if (list) {
+      g.engine = list.hardware;
+      g.m.shutterEdge = list.hardware.find((h) => h.name === "Wool pile")?.qty ?? 0;
+      g.m.jaliEdge = list.hardware.find((h) => h.name === "Mesh spline / rubber")?.qty ?? 0;
+      g.m.jaliArea = Math.round(list.mesh.sqft * 10) / 10;
+    }
+  }
+  return [...map.values()];
+}
+
+const uid = () => Math.random().toString(36).slice(2, 9);
+
+/** The engine's hardware for a system, said as rules the shop can change. */
+export function standardSet(g: HwGroup): HwItem[] {
+  const out: HwItem[] = [];
+  for (const h of g.engine) {
+    const unit = h.unit === "rft" ? "ft" : h.unit === "nos" ? "pcs" : h.unit;
+    if (h.name === "Rollers / Bearings") out.push({ id: uid(), name: "Rollers / Bearings", qty: 2, rule: "shutter", unit: "pcs" });
+    else if (h.name === "Lock") out.push({ id: uid(), name: "Lock", qty: 1, rule: "each", unit: "pcs" });
+    else if (h.name === "Cleats (cast)") out.push({ id: uid(), name: "Cleats", qty: 4, rule: "each", unit: "pcs" });
+    else if (h.name === "Hinges") out.push({ id: uid(), name: "Hinges", qty: 3, rule: "each", unit: "pcs" });
+    else if (h.name === "Wool pile") out.push({ id: uid(), name: "Wool pile", qty: 1, rule: "shutterEdge", unit: "ft" });
+    else if (h.name === "Mesh spline / rubber") out.push({ id: uid(), name: "Jali rubber (spline)", qty: 1, rule: "jaliEdge", unit: "ft" });
+    else out.push({ id: uid(), name: h.name, qty: 1, rule: "auto", unit, auto: h.name });
+  }
+  if (g.m.jaliArea > 0) out.push({ id: uid(), name: "Jali cloth", qty: 1, rule: "jaliArea", unit: "sq ft" });
+  return out;
+}
+
+/** Common hardware a shop adds by name; the amount is always the shop's own. */
+export const QUICK_ADD: { name: string; rule: HwRule }[] = [
+  { name: "Handle", rule: "shutter" },
+  { name: "Lock", rule: "each" },
+  { name: "Rollers / Bearings", rule: "shutter" },
+  { name: "Cleats", rule: "each" },
+  { name: "Wool pile", rule: "shutterEdge" },
+  { name: "Glass rubber", rule: "shutterEdge" },
+  { name: "Jali rubber (spline)", rule: "jaliEdge" },
+  { name: "Jali cloth", rule: "jaliArea" },
+  { name: "End cap", rule: "each" },
+  { name: "Stopper", rule: "shutter" },
+  { name: "Screws", rule: "job" },
+  { name: "Silicone", rule: "job" },
+];
+export const newItem = (name: string, rule: HwRule): HwItem => ({ id: uid(), name, qty: 0, rule, unit: unitFor(rule) });
+
+/** a line's total for the group */
+export function lineTotal(it: HwItem, g: HwGroup): number {
+  if (it.rule === "auto") return g.engine.find((h) => h.name === it.auto)?.qty ?? 0;
+  if (it.rule === "job") return it.qty;
+  const v = it.qty * g.m[it.rule];
+  return it.unit === "sq ft" ? Math.round(v * 10) / 10 : Math.ceil(v - 1e-9);
+}
+
+/* ——— kept on this phone (and online with the shop's other prefs once logged in) ——— */
+
+export const HW_KEY = "fabriq.hardware.v1";
+type Saved = Record<string, { items: HwItem[]; updated: number }>;
+
+function readAll(): Saved {
+  try { const v = JSON.parse(localStorage.getItem(HW_KEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; }
+}
+/** the shop's own set for a system, or null when it has not set one */
+export function savedSet(key: string): HwItem[] | null {
+  const s = readAll()[key];
+  return s && Array.isArray(s.items) ? s.items : null;
+}
+export function saveSet(key: string, items: HwItem[]): void {
+  const all = readAll();
+  all[key] = { items: items.filter((i) => i.name.trim()), updated: Date.now() };
+  try { localStorage.setItem(HW_KEY, JSON.stringify(all)); } catch { /* storage blocked: this visit only */ }
+}

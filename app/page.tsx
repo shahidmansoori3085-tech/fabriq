@@ -63,6 +63,7 @@ import { QuoteForm } from "@/components/quote-form";
 import { readCarry, clearCarry, takeOpenJob, patchQuote, loadQuotes, quickPricing, quoteTotals, inr, stageOf, STAGE_NAME, type QuoteCarry, type CarryGroup } from "@/lib/quote";
 import { WhatsNewQuote } from "@/components/whats-new";
 import { Job3DCard } from "@/components/job-3d";
+import { HardwarePanel } from "@/components/hardware-panel";
 import { loadDefaults, loadJob, rateKind, saveDefaults, saveJob, sqftOf, type QuoteDefaults, type QuoteJob } from "@/lib/quote";
 import { SeriesCheck, leaveList } from "@/components/series-check";
 
@@ -2458,11 +2459,13 @@ function timeAgo(ts: number): string {
 
 /* ————————————————— result ————————————————— */
 
-type Tab = "material" | "cutting" | "quote";
+/** the result's pages: three on top, the quotation and 3D as small ones under them (founder 2026-12-01) */
+type Tab = "material" | "cutting" | "hardware" | "quote" | "3d";
+const TAB_STEP: Record<Exclude<Tab, "material">, "cutting-sheet" | "quotation" | "hardware" | "3d"> = { cutting: "cutting-sheet", quote: "quotation", hardware: "hardware", "3d": "3d" };
 /** the open tab, as the phone's history holds it (a reload comes back to it) */
 const historyTab = (): Tab => {
   const t = typeof window !== "undefined" ? window.history.state?.tab : undefined;
-  return t === "cutting" || t === "quote" ? t : "material";
+  return t === "cutting" || t === "quote" || t === "hardware" || t === "3d" ? t : "material";
 };
 
 /** The cuts that matter in a system (what moves a piece or a pane). */
@@ -2494,7 +2497,7 @@ function Result({ items, shop, jobName, onBack, onNew, onScrap, onItems, jobId }
     // the Cutting Sheet and the Quotation are one page past the Material List
     if (t === "material") { if (historyTab() !== "material") { window.history.back(); return; } }
     else {
-      markStep(t === "cutting" ? "cutting-sheet" : "quotation");
+      markStep(TAB_STEP[t]);
       if (historyTab() === "material") window.history.pushState({ fabriq: "result", tab: t }, "");
       else window.history.replaceState({ fabriq: "result", tab: t }, "");
     }
@@ -2607,7 +2610,7 @@ function Result({ items, shop, jobName, onBack, onNew, onScrap, onItems, jobId }
           Sizes
         </button>
         <div className="min-w-0 flex-1 text-center">
-          <div className="truncate text-base font-bold">{jobName || (tab === "material" ? "Material List" : tab === "cutting" ? "Cutting Sheet" : "Quotation")}</div>
+          <div className="truncate text-base font-bold">{jobName || { material: "Material List", cutting: "Cutting Sheet", hardware: "Hardware", quote: "Quotation", "3d": "3D" }[tab]}</div>
           <div className="text-xs" style={{ color: "var(--ink-3)" }}>{plural(openings, "pc")}</div>
         </div>
         {/* balances the back button so the title sits in the middle */}
@@ -2616,12 +2619,24 @@ function Result({ items, shop, jobName, onBack, onNew, onScrap, onItems, jobId }
 
       <div className="no-print">
         <div role="tablist" className="grid grid-cols-3 gap-1 rounded-[var(--radius)] p-1" style={{ background: "var(--surface-3)" }}>
-          {([["material", "Material List"], ["cutting", "Cutting Sheet"], ["quote", "Quotation"]] as const).map(([v, label]) => (
+          {([["material", "Material List"], ["cutting", "Cutting Sheet"], ["hardware", "Hardware"]] as const).map(([v, label]) => (
             <button key={v} role="tab" aria-selected={tab === v} onClick={() => showTab(v)}
               className="rounded-[8px] px-1 py-2 text-[13px] font-bold leading-tight sm:text-sm"
               style={tab === v
                 ? { background: "var(--surface)", color: "var(--ink)", boxShadow: "0 1px 2px rgba(17, 24, 39, 0.08)" }
                 : { color: "var(--ink-3)" }}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {/* the quotation and the 3D view: smaller, under the three */}
+        <div className="mt-2 flex justify-end gap-2">
+          {([["quote", "Quotation", <path key="q" d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h4" />],
+            ["3d", "3D view", <path key="d" d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5" />]] as const).map(([v, label, icon]) => (
+            <button key={v} type="button" aria-pressed={tab === v} onClick={() => showTab(v)}
+              className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold"
+              style={tab === v ? { background: "var(--ink)", color: "#fff" } : { background: "var(--surface)", color: "var(--ink-2)", border: "1px solid var(--line)" }}>
+              <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{icon}</svg>
               {label}
             </button>
           ))}
@@ -2641,19 +2656,22 @@ function Result({ items, shop, jobName, onBack, onNew, onScrap, onItems, jobId }
         </div>
       )}
 
-      {/* the job's windows in 3D (founder 2026-11-30) */}
-      {tab === "material" && <Job3DCard items={items} />}
-
       {tab === "material" && <ShareAppBanner />}
 
       {tab === "material"
         ? <MaterialPanel list={list} shop={shop} items={items} jobName={jobName} onItems={onItems} />
         : tab === "cutting"
           ? <CuttingPanel list={list} shop={shop} items={items} jobName={jobName} onItems={onItems} />
-          : <QuotePanel shop={shop} items={items} jobName={jobName} jobId={jobId} onEditItems={() => leaveList(onBack)} />}
+          : tab === "hardware"
+            ? <HardwarePanel items={items} shop={shop} jobName={jobName} />
+            : tab === "3d"
+              ? (items.some((it) => it.type === "window")
+                ? <Job3DCard items={items} />
+                : <p className="card p-4 text-sm" style={{ color: "var(--ink-3)" }}>3D is for windows. This job has none.</p>)
+              : <QuotePanel shop={shop} items={items} jobName={jobName} jobId={jobId} onEditItems={() => leaveList(onBack)} />}
 
       {/* did it match their own sums? — what a new fabricator is checking (not asked on the quotation) */}
-      {tab !== "quote" && <FeedbackCard fix={fixLink}
+      {(tab === "material" || tab === "cutting") && <FeedbackCard fix={fixLink}
         system={[...new Set(items.map((it) => `${it.type}-${it.system}`))].join("+")}
         jobKey={String([...JSON.stringify(items)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7))} />}
 
@@ -2661,7 +2679,7 @@ function Result({ items, shop, jobName, onBack, onNew, onScrap, onItems, jobId }
 
       {/* starting over is the last thing on the page, never one slip away at the top */}
       {/* the first list of a series asks, once looked at, whether its cuts match the shop */}
-      {tab !== "quote" && <SeriesCheck series={fixLink} size={firstWin ? `${formatFtInSut(firstWin.width)} × ${formatFtInSut(firstWin.height)}` : undefined} cuts={keyCuts} />}
+      {(tab === "material" || tab === "cutting") && <SeriesCheck series={fixLink} size={firstWin ? `${formatFtInSut(firstWin.width)} × ${formatFtInSut(firstWin.height)}` : undefined} cuts={keyCuts} />}
       <button onClick={() => leaveList(onNew)} className="no-print btn-ghost mt-2 w-full py-3 text-sm">Start a new job</button>
     </div>
   );
@@ -2796,10 +2814,6 @@ function MaterialPanel({ list, shop, items, jobName, onItems }: {
   /** a section opened from its ⋮ menu (View) */
   const [secView, setSecView] = useState<string | null>(null);
   const glassDocRef = useRef<HTMLDivElement>(null);
-  /** the hardware shop's own order (founder 2026-12-01: "a separate hardware PDF") */
-  const hwDocRef = useRef<HTMLDivElement>(null);
-  const hw = hardwareRows(list);
-  const openingCount = items.reduce((a, it) => a + it.qty, 0);
   const today = useMemo(() => new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }), []);
 
   const groups = barGroups(list.sections);
@@ -2842,15 +2856,6 @@ function MaterialPanel({ list, shop, items, jobName, onItems }: {
               })))}
               totalLabel="Total" totalValue={`${panelSqft.toFixed(1)} sq ft`} totalSub={plural(panelCount, "piece")}
               note="All sizes are finished panel sizes, in inches and sut." />
-          </div>
-        )}
-        {hw.length > 0 && (
-          <div ref={hwDocRef} style={{ marginTop: 16 }}>
-            <SupplierOrderDoc shop={shop} title="Hardware Order" date={today} job={jobName || undefined}
-              columns={["Item", "Qty"]}
-              lines={hw.map((h) => ({ label: h.name, sub: h.rule, qty: h.qty }))}
-              totalLabel="For" totalValue={openingsText(openingCount)}
-              note="Counted from the job's windows and doors. Running feet include a little extra for cutting." />
           </div>
         )}
       </div>
@@ -2973,61 +2978,9 @@ function MaterialPanel({ list, shop, items, jobName, onItems }: {
         </div>
       ))}
 
-      {/* hardware: its own card and its own order for the hardware shop */}
-      {hw.length > 0 && (
-        <div className="card overflow-hidden">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2 pl-4 pr-2" style={{ background: "var(--surface-2)" }}>
-            <span className="text-sm font-bold">Hardware</span>
-            <span className="min-w-0 flex-1 text-xs tabnum" style={{ color: "var(--ink-3)" }}>for {openingsText(openingCount)}</span>
-            <SendOrder compact label="Hardware order" sub={plural(hw.length, "item")}
-              filename={pdfName(jobName, "hardware-order")}
-              text={hardwareWaText(hw, openingCount, shop.name, jobName)}
-              build={() => elementToPdfBlob(hwDocRef.current!)} />
-          </div>
-          {hw.map((h) => (
-            <div key={h.name} className="flex items-center justify-between gap-3 px-4 py-2.5" style={{ borderTop: "1px solid var(--line)" }}>
-              <span className="min-w-0">
-                <span className="block text-[15px] font-semibold">{h.name}</span>
-                {h.rule && <span className="block text-xs" style={{ color: "var(--ink-3)" }}>{h.rule}</span>}
-              </span>
-              <span className="shrink-0 text-base font-bold tabnum">{h.qty}</span>
-            </div>
-          ))}
-        </div>
-      )}
-
       <BeforeYouCut items={items} list={list} />
     </div>
   );
-}
-
-/**
- * The hardware lines as the hardware shop reads them: what it is, the rule it was
- * counted by ("2 per shutter"), and the total for the whole job. No prices, ever.
- */
-function hardwareRows(list: MaterialList): { name: string; rule: string; qty: string }[] {
-  const rows = list.hardware.filter((h) => h.qty > 0).map((h) => {
-    const rft = h.unit === "rft";
-    const extra = /\+(\d+(?:\.\d+)?)%/.exec(h.formula)?.[1];
-    // a short rule reads well ("2 per shutter"); a working formula is said in words
-    const rule = /^[\w\s/().-]+$/.test(h.formula) && h.formula.length <= 32 ? h.formula
-      : rft ? `running feet${extra ? `, with ${extra}% extra` : ""}` : "";
-    return { name: h.name, rule, qty: rft ? `${h.qty} ft` : plural(h.qty, "pc") };
-  });
-  // the jali cloth comes from the hardware shop too, by area
-  if (list.mesh.sqft > 0) rows.push({ name: "Jali (mesh) cloth", rule: "net area of the jali shutters", qty: `${list.mesh.sqft.toFixed(1)} sq ft` });
-  return rows;
-}
-
-/** "1 window / door", "12 windows / doors" */
-const openingsText = (n: number) => (n === 1 ? "1 window / door" : `${n} windows / doors`);
-
-function hardwareWaText(rows: { name: string; qty: string }[], openings: number, shopName?: string, jobName?: string): string {
-  const L: string[] = [`*Hardware order${shopName ? ` — ${shopName}` : ""}*`];
-  if (jobName) L.push(`Job: ${jobName}`);
-  L.push(`For ${openingsText(openings)}`, "");
-  for (const h of rows) L.push(`• ${h.name} — ${h.qty}`);
-  return withBrand(L).join("\n");
 }
 
 /** WhatsApp's speech-bubble mark, white on the green button. */
