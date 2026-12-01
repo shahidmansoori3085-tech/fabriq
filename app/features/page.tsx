@@ -21,7 +21,7 @@ import { getSection } from "@/lib/engine/sections";
 
 const TITLE = "FabriQ for aluminium workshops — material list, cutting sheet and quotation";
 const DESCRIPTION =
-  "Pipes to buy per section in 12, 15 or 16 ft, a cutting sheet the karigar can read, glass sizes, quotations with GST, and WhatsApp orders — for Normal, Domal, Euro, Gulf and Z-section windows, doors and partitions.";
+  "Pipes to buy per section in 12, 15 or 16 ft, a cutting sheet the karigar can read, glass sizes, a hardware order, quotations with GST, and WhatsApp orders — for Normal, Domal, Euro, Gulf and Z-section windows, doors and partitions.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -76,7 +76,7 @@ const PARTS: { n: string; h: string; lead: string; points: string[]; why: string
     lead: "Enter the sizes. FabriQ works out every section the job needs.",
     points: [
       "Pipes to buy for each section, in the length your dealer keeps — 12, 15 or 16 ft — with cut pieces shown apart.",
-      "Glass sizes and jali, ready for the glass shop.",
+      "Glass sizes for the glass shop, and a separate hardware order — rollers, locks, cleats, wool pile, jali — counted for the whole job.",
       "A leftover long enough to use is marked “keep for the next job”. Scrap is shown in percent.",
     ],
     why: "The shop owner can check the karigar's order against it in a minute.",
@@ -132,7 +132,6 @@ const WAYS = [
 const NOT_YET = [
   "No accounting or ledger — on purpose. FabriQ stays with the work: sizes, cuts, material, quotation.",
   "uPVC windows are not in it yet.",
-  "A separate hardware list (locks, rollers, per window) is being made.",
   "Check your first window's cuts against your own sections. If one differs, set it once in your system.",
 ];
 

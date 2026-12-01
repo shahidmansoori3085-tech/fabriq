@@ -2796,6 +2796,10 @@ function MaterialPanel({ list, shop, items, jobName, onItems }: {
   /** a section opened from its ⋮ menu (View) */
   const [secView, setSecView] = useState<string | null>(null);
   const glassDocRef = useRef<HTMLDivElement>(null);
+  /** the hardware shop's own order (founder 2026-12-01: "a separate hardware PDF") */
+  const hwDocRef = useRef<HTMLDivElement>(null);
+  const hw = hardwareRows(list);
+  const openingCount = items.reduce((a, it) => a + it.qty, 0);
   const today = useMemo(() => new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }), []);
 
   const groups = barGroups(list.sections);
@@ -2838,6 +2842,15 @@ function MaterialPanel({ list, shop, items, jobName, onItems }: {
               })))}
               totalLabel="Total" totalValue={`${panelSqft.toFixed(1)} sq ft`} totalSub={plural(panelCount, "piece")}
               note="All sizes are finished panel sizes, in inches and sut." />
+          </div>
+        )}
+        {hw.length > 0 && (
+          <div ref={hwDocRef} style={{ marginTop: 16 }}>
+            <SupplierOrderDoc shop={shop} title="Hardware Order" date={today} job={jobName || undefined}
+              columns={["Item", "Qty"]}
+              lines={hw.map((h) => ({ label: h.name, sub: h.rule, qty: h.qty }))}
+              totalLabel="For" totalValue={openingsText(openingCount)}
+              note="Counted from the job's windows and doors. Running feet include a little extra for cutting." />
           </div>
         )}
       </div>
@@ -2960,9 +2973,61 @@ function MaterialPanel({ list, shop, items, jobName, onItems }: {
         </div>
       ))}
 
+      {/* hardware: its own card and its own order for the hardware shop */}
+      {hw.length > 0 && (
+        <div className="card overflow-hidden">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2 pl-4 pr-2" style={{ background: "var(--surface-2)" }}>
+            <span className="text-sm font-bold">Hardware</span>
+            <span className="min-w-0 flex-1 text-xs tabnum" style={{ color: "var(--ink-3)" }}>for {openingsText(openingCount)}</span>
+            <SendOrder compact label="Hardware order" sub={plural(hw.length, "item")}
+              filename={pdfName(jobName, "hardware-order")}
+              text={hardwareWaText(hw, openingCount, shop.name, jobName)}
+              build={() => elementToPdfBlob(hwDocRef.current!)} />
+          </div>
+          {hw.map((h) => (
+            <div key={h.name} className="flex items-center justify-between gap-3 px-4 py-2.5" style={{ borderTop: "1px solid var(--line)" }}>
+              <span className="min-w-0">
+                <span className="block text-[15px] font-semibold">{h.name}</span>
+                {h.rule && <span className="block text-xs" style={{ color: "var(--ink-3)" }}>{h.rule}</span>}
+              </span>
+              <span className="shrink-0 text-base font-bold tabnum">{h.qty}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
       <BeforeYouCut items={items} list={list} />
     </div>
   );
+}
+
+/**
+ * The hardware lines as the hardware shop reads them: what it is, the rule it was
+ * counted by ("2 per shutter"), and the total for the whole job. No prices, ever.
+ */
+function hardwareRows(list: MaterialList): { name: string; rule: string; qty: string }[] {
+  const rows = list.hardware.filter((h) => h.qty > 0).map((h) => {
+    const rft = h.unit === "rft";
+    const extra = /\+(\d+(?:\.\d+)?)%/.exec(h.formula)?.[1];
+    // a short rule reads well ("2 per shutter"); a working formula is said in words
+    const rule = /^[\w\s/().-]+$/.test(h.formula) && h.formula.length <= 32 ? h.formula
+      : rft ? `running feet${extra ? `, with ${extra}% extra` : ""}` : "";
+    return { name: h.name, rule, qty: rft ? `${h.qty} ft` : plural(h.qty, "pc") };
+  });
+  // the jali cloth comes from the hardware shop too, by area
+  if (list.mesh.sqft > 0) rows.push({ name: "Jali (mesh) cloth", rule: "net area of the jali shutters", qty: `${list.mesh.sqft.toFixed(1)} sq ft` });
+  return rows;
+}
+
+/** "1 window / door", "12 windows / doors" */
+const openingsText = (n: number) => (n === 1 ? "1 window / door" : `${n} windows / doors`);
+
+function hardwareWaText(rows: { name: string; qty: string }[], openings: number, shopName?: string, jobName?: string): string {
+  const L: string[] = [`*Hardware order${shopName ? ` — ${shopName}` : ""}*`];
+  if (jobName) L.push(`Job: ${jobName}`);
+  L.push(`For ${openingsText(openings)}`, "");
+  for (const h of rows) L.push(`• ${h.name} — ${h.qty}`);
+  return withBrand(L).join("\n");
 }
 
 /** WhatsApp's speech-bubble mark, white on the green button. */
