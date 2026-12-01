@@ -2159,6 +2159,12 @@ function JobScreen({
           <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
         </button>
       )}
+      {/* everything FabriQ does, on one page (founder 2026-12-01) */}
+      {items.length === 0 && (
+        <a href="/features" className="-mt-1 self-center py-1 text-xs font-semibold" style={{ color: "var(--ink-3)" }}>
+          Everything FabriQ does →
+        </a>
+      )}
     </div>
   );
 }
