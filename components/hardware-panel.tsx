@@ -9,7 +9,7 @@ import { useMemo, useRef, useState } from "react";
 import type { JobItem } from "@/lib/engine/types";
 import type { ShopProfile } from "@/lib/shop";
 import {
-  QUICK_ADD, RULES, RULE_TEXT, UNITS, hwGroups, lineTotal, newItem, ruleLine, saveSet, savedSet, standardSet,
+  QUICK_ADD_FOR, RULES_FOR, RULE_TEXT, UNITS, hwGroups, lineTotal, newItem, ruleLine, saveSet, savedSet, standardSet,
   type HwGroup, type HwItem,
 } from "@/lib/hardware";
 import { SupplierOrderDoc } from "@/components/supplier-doc";
@@ -17,7 +17,14 @@ import { SendOrder } from "@/components/send-order";
 import { elementToPdfBlob } from "@/lib/pdf";
 
 const fmt = (n: number, unit: string) => `${n.toLocaleString("en-IN", { maximumFractionDigits: 1 })} ${unit === "pcs" && n === 1 ? "pc" : unit}`;
-const kinds = (g: HwGroup) => `${g.m.each} ${g.kind}${g.m.each === 1 ? "" : g.kind === "partition" ? "s" : "s"}`;
+const kinds = (g: HwGroup) => `${g.m.each} ${g.kind}${g.m.each === 1 ? "" : "s"}`;
+/** what the job holds, said for what it is: shutters and jali, panels, or doors in it */
+function holds(g: HwGroup): string {
+  const bits = g.kind === "window" ? [g.m.shutter && `${g.m.shutter} shutters`, g.m.jaliShutter && `${g.m.jaliShutter} jali`]
+    : g.kind === "door" ? [g.m.panel && `${g.m.panel} panels`]
+      : [g.m.partDoor && `${g.m.partDoor} door${g.m.partDoor === 1 ? "" : "s"} in it`, g.m.glassPanel && `${g.m.glassPanel} glass panels`];
+  return [kinds(g), ...bits.filter(Boolean)].join(" · ");
+}
 
 export function HardwarePanel({ items, shop, jobName }: { items: JobItem[]; shop: ShopProfile; jobName: string }) {
   const groups = useMemo(() => hwGroups(items), [items]);
@@ -77,13 +84,16 @@ export function HardwarePanel({ items, shop, jobName }: { items: JobItem[]; shop
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-bold">{g.name}</span>
                 <span className="block text-xs tabnum" style={{ color: "var(--ink-3)" }}>
-                  {kinds(g)}{g.m.shutter ? ` · ${g.m.shutter} shutters` : ""}{g.m.jaliShutter ? ` · ${g.m.jaliShutter} jali` : ""}
+                  {holds(g)}
                 </span>
               </span>
               <button type="button" onClick={() => setEditing(g.key)} className="btn-ghost px-3 py-1.5 text-sm font-semibold" style={{ color: "var(--accent)" }}>
                 {list ? "Change" : "Set hardware"}
               </button>
             </div>
+            {list && !list.length && (
+              <p className="px-4 py-3 text-sm" style={{ color: "var(--ink-3)", borderTop: "1px solid var(--line)" }}>No hardware for this.</p>
+            )}
             {list ? list.map((it) => (
               <div key={it.id} className="flex items-center justify-between gap-3 px-4 py-2.5" style={{ borderTop: "1px solid var(--line)" }}>
                 <span className="min-w-0">
@@ -136,7 +146,9 @@ function Setup({ g, start, isNew, onSave, onCancel }: {
   const set = (id: string, patch: Partial<HwItem>) => setList((l) => l.map((x) => (x.id === id ? { ...x, ...patch } : x)));
   const missing = list.filter((x) => x.rule !== "auto" && !(x.qty > 0) && x.name.trim());
   const have = new Set(list.map((x) => x.name.trim().toLowerCase()));
-  const ruleChoices = (it: HwItem) => (it.rule === "auto" ? (["auto", ...RULES] as const) : RULES);
+  const rules = RULES_FOR[g.kind];
+  // a line set under a rule this kind does not offer keeps it in the list, so nothing is lost
+  const ruleChoices = (it: HwItem) => (rules.includes(it.rule) ? rules : [it.rule, ...rules]);
 
   return (
     <div className="card p-4">
@@ -146,7 +158,7 @@ function Setup({ g, start, isNew, onSave, onCancel }: {
         Every {g.name} job uses this. {isNew ? "It starts from the usual set — change any line to how your shop does it." : ""}
       </p>
       <div className="mt-3 rounded-lg px-3 py-2 text-xs tabnum" style={{ background: "var(--surface-2)", color: "var(--ink-2)" }}>
-        This job: <b>{kinds(g)}</b>{g.m.shutter ? <> · <b>{g.m.shutter}</b> shutters</> : null}{g.m.jaliShutter ? <> · <b>{g.m.jaliShutter}</b> jali</> : null}
+        This job: <b>{holds(g)}</b>
       </div>
 
       <div className="mt-3 flex flex-col">
@@ -191,16 +203,19 @@ function Setup({ g, start, isNew, onSave, onCancel }: {
       <div className="mt-2 pt-3" style={{ borderTop: "1px solid var(--line)" }}>
         <div className="mb-2 text-xs font-semibold" style={{ color: "var(--ink-3)" }}>Add</div>
         <div className="flex flex-wrap gap-1.5">
-          {QUICK_ADD.filter((q) => !have.has(q.name.toLowerCase())).map((q) => (
+          {QUICK_ADD_FOR[g.kind].filter((q) => !have.has(q.name.toLowerCase())).map((q) => (
             <button key={q.name} type="button" onClick={() => setList((l) => [...l, newItem(q.name, q.rule)])}
               className="chip px-3 py-1.5 text-sm font-semibold">+ {q.name}</button>
           ))}
-          <button type="button" onClick={() => setList((l) => [...l, newItem("", "each")])} className="chip px-3 py-1.5 text-sm font-semibold"
+          <button type="button" onClick={() => setList((l) => [...l, newItem("", g.kind === "partition" && g.m.partDoor ? "partDoor" : "each")])} className="chip px-3 py-1.5 text-sm font-semibold"
             style={{ color: "var(--accent)" }}>+ Other</button>
         </div>
       </div>
 
-      <button type="button" disabled={missing.length > 0 || !list.some((x) => x.name.trim())} onClick={() => onSave(list)}
+      {!list.length && (
+        <p className="mt-3 text-sm" style={{ color: "var(--ink-3)" }}>Nothing is counted for this yet. Add what your shop uses — or save it empty if it needs no hardware.</p>
+      )}
+      <button type="button" disabled={missing.length > 0} onClick={() => onSave(list)}
         className="btn-primary mt-5 w-full py-3.5 text-base font-bold disabled:opacity-50">
         {isNew ? "Save and see the list" : "Save"}
       </button>

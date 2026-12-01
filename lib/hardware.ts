@@ -8,7 +8,13 @@
  * The measures come from the job and the app's own engine (shutter counts, the wool
  * pile and jali edge lengths, the jali area); nothing is guessed here. The standard
  * set a shop starts from is the engine's own hardware for that system.
+ *
+ * Doors and partitions are counted their own way (founder 2026-12-01): a door by the
+ * door and its panels, a partition by itself, the doors in it and its glass panels.
+ * Where the engine counts nothing for them, the starting list names the usual items
+ * with no amount — the shop fills in its own.
  */
+export type HwKind = "window" | "door" | "partition";
 import type { JobItem, MaterialList } from "@/lib/engine/types";
 import { estimate } from "@/lib/engine/estimator";
 import { systemForWindow, systemOfItem } from "@/lib/studio/runtime";
@@ -20,6 +26,9 @@ export type HwRule =
   | "shutterEdge" // ft, around every shutter (the wool pile run)
   | "jaliEdge" // ft, around every jali (the spline run)
   | "jaliArea" // sq ft of jali
+  | "panel" // a door's panels (glass / sheet zones)
+  | "partDoor" // the doors in a partition
+  | "glassPanel" // glass panes (the glass shop's pieces)
   | "job" // a fixed amount for the whole job
   | "auto"; // as the window system itself counts it
 
@@ -37,8 +46,11 @@ export interface HwItem {
 export const UNITS = ["pcs", "ft", "sq ft", "pair", "set", "box", "roll", "kg"];
 
 /** a rule as the picker names it */
-export const RULE_TEXT = (rule: HwRule, kind: "window" | "door" | "partition"): string => ({
+export const RULE_TEXT = (rule: HwRule, kind: HwKind): string => ({
   each: `per ${kind}`,
+  panel: "per panel",
+  partDoor: "per door in it",
+  glassPanel: "per glass panel",
   shutter: "per shutter",
   glassShutter: "per glass shutter",
   jaliShutter: "per jali shutter",
@@ -50,15 +62,19 @@ export const RULE_TEXT = (rule: HwRule, kind: "window" | "door" | "partition"): 
 }[rule]);
 
 /** a line's rule in words: "2 per shutter", "around every shutter", "1.1 × jali area" */
-export function ruleLine(it: HwItem, kind: "window" | "door" | "partition"): string {
+export function ruleLine(it: HwItem, kind: HwKind): string {
   const t = RULE_TEXT(it.rule, kind);
   if (it.rule === "auto" || it.rule === "job") return t;
   if (it.rule === "shutterEdge" || it.rule === "jaliEdge" || it.rule === "jaliArea") return it.qty === 1 ? t : `${it.qty} × ${t}`;
   return `${it.qty} ${t}`;
 }
 
-/** the rules a shop picks from, in the order it thinks of them */
-export const RULES: HwRule[] = ["each", "shutter", "glassShutter", "jaliShutter", "shutterEdge", "jaliEdge", "jaliArea", "job"];
+/** the rules a shop picks from, by what it is making, in the order it thinks of them */
+export const RULES_FOR: Record<HwKind, HwRule[]> = {
+  window: ["each", "shutter", "glassShutter", "jaliShutter", "shutterEdge", "jaliEdge", "jaliArea", "job"],
+  door: ["each", "panel", "glassPanel", "job"],
+  partition: ["each", "partDoor", "glassPanel", "job"],
+};
 
 /** the unit a rule is counted in, when the shop has not said */
 export const unitFor = (rule: HwRule): string => (rule === "shutterEdge" || rule === "jaliEdge" ? "ft" : rule === "jaliArea" ? "sq ft" : "pcs");
@@ -67,7 +83,7 @@ export const unitFor = (rule: HwRule): string => (rule === "shutterEdge" || rule
 export interface HwGroup {
   key: string;
   name: string;
-  kind: "window" | "door" | "partition";
+  kind: HwKind;
   items: JobItem[];
   m: Measures;
   /** the engine's own hardware lines for these items */
@@ -77,6 +93,7 @@ export interface HwGroup {
 interface Measures {
   each: number; shutter: number; glassShutter: number; jaliShutter: number;
   shutterEdge: number; jaliEdge: number; jaliArea: number;
+  panel: number; partDoor: number; glassPanel: number;
 }
 
 /** which system an item is made with, as the shop knows it */
@@ -96,7 +113,7 @@ export function hwGroups(items: JobItem[]): HwGroup[] {
   const map = new Map<string, HwGroup>();
   for (const it of items) {
     const g = groupOf(it);
-    const cur = map.get(g.key) ?? { ...g, items: [], m: { each: 0, shutter: 0, glassShutter: 0, jaliShutter: 0, shutterEdge: 0, jaliEdge: 0, jaliArea: 0 }, engine: [] };
+    const cur = map.get(g.key) ?? { ...g, items: [], m: { each: 0, shutter: 0, glassShutter: 0, jaliShutter: 0, shutterEdge: 0, jaliEdge: 0, jaliArea: 0, panel: 0, partDoor: 0, glassPanel: 0 }, engine: [] };
     cur.items.push(it);
     map.set(g.key, cur);
   }
@@ -108,12 +125,16 @@ export function hwGroups(items: JobItem[]): HwGroup[] {
       g.m.shutter += it.shutters.length * it.qty;
       g.m.glassShutter += it.shutters.filter((s) => s.kind === "glass").length * it.qty;
       g.m.jaliShutter += it.shutters.filter((s) => s.kind === "jali").length * it.qty;
+      // a door's "shutters" are its panels; a partition's door is its own question
+      if (it.type === "door") g.m.panel += it.shutters.length * it.qty;
+      if (it.type === "partition" && it.meta.partDoor === "yes") g.m.partDoor += it.qty;
     }
     if (list) {
       g.engine = list.hardware;
       g.m.shutterEdge = list.hardware.find((h) => h.name === "Wool pile")?.qty ?? 0;
       g.m.jaliEdge = list.hardware.find((h) => h.name === "Mesh spline / rubber")?.qty ?? 0;
       g.m.jaliArea = Math.round(list.mesh.sqft * 10) / 10;
+      g.m.glassPanel = list.glass.reduce((a, x) => a + x.count, 0);
     }
   }
   return [...map.values()];
@@ -135,11 +156,30 @@ export function standardSet(g: HwGroup): HwItem[] {
     else out.push({ id: uid(), name: h.name, qty: 1, rule: "auto", unit, auto: h.name });
   }
   if (g.m.jaliArea > 0) out.push({ id: uid(), name: "Jali cloth", qty: 1, rule: "jaliArea", unit: "sq ft" });
+  // doors and partitions: the usual items named, the amount left to the shop
+  const has = (n: string) => out.some((x) => x.name.toLowerCase() === n.toLowerCase());
+  const ask = (name: string, rule: HwRule) => { if (!has(name)) out.push(newItem(name, rule)); };
+  if (g.kind === "door") { ask("Hinges", "each"); ask("Lock", "each"); ask("Handle", "each"); ask("Door closer", "each"); }
+  if (g.kind === "partition" && g.m.partDoor > 0) { ask("Hinges", "partDoor"); ask("Lock", "partDoor"); ask("Handle", "partDoor"); }
   return out;
 }
 
-/** Common hardware a shop adds by name; the amount is always the shop's own. */
-export const QUICK_ADD: { name: string; rule: HwRule }[] = [
+/** Common hardware a shop adds by name, by what it is making; the amount is always the shop's own. */
+export const QUICK_ADD_FOR: Record<HwKind, { name: string; rule: HwRule }[]> = {
+  window: [] as { name: string; rule: HwRule }[],
+  door: [
+    { name: "Hinges", rule: "each" }, { name: "Lock", rule: "each" }, { name: "Handle", rule: "each" },
+    { name: "Door closer", rule: "each" }, { name: "Tower bolt", rule: "each" }, { name: "Aldrop", rule: "each" },
+    { name: "Door stopper", rule: "each" }, { name: "Glass rubber", rule: "glassPanel" },
+    { name: "Screws", rule: "job" }, { name: "Silicone", rule: "job" },
+  ],
+  partition: [
+    { name: "Hinges", rule: "partDoor" }, { name: "Lock", rule: "partDoor" }, { name: "Handle", rule: "partDoor" },
+    { name: "Door closer", rule: "partDoor" }, { name: "Tower bolt", rule: "partDoor" },
+    { name: "Glass rubber", rule: "glassPanel" }, { name: "Screws", rule: "job" }, { name: "Rawl plug", rule: "job" }, { name: "Silicone", rule: "job" },
+  ],
+};
+const QUICK_ADD: { name: string; rule: HwRule }[] = [
   { name: "Handle", rule: "shutter" },
   { name: "Lock", rule: "each" },
   { name: "Rollers / Bearings", rule: "shutter" },
@@ -153,6 +193,7 @@ export const QUICK_ADD: { name: string; rule: HwRule }[] = [
   { name: "Screws", rule: "job" },
   { name: "Silicone", rule: "job" },
 ];
+QUICK_ADD_FOR.window = QUICK_ADD;
 export const newItem = (name: string, rule: HwRule): HwItem => ({ id: uid(), name, qty: 0, rule, unit: unitFor(rule) });
 
 /** a line's total for the group */
