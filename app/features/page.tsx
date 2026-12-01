@@ -76,7 +76,7 @@ const PARTS: { n: string; h: string; lead: string; points: string[]; why: string
     lead: "Enter the sizes. FabriQ works out every section the job needs.",
     points: [
       "Pipes to buy for each section, in the length your dealer keeps — 12, 15 or 16 ft — with cut pieces shown apart.",
-      "Glass sizes for the glass shop, and a hardware order counted by your own rules — set once for each system, like “2 rollers per shutter”.",
+      "Glass sizes for the glass shop, apart from the aluminium.",
       "A leftover long enough to use is marked “keep for the next job”. Scrap is shown in percent.",
     ],
     why: "The shop owner can check the karigar's order against it in a minute.",
@@ -92,7 +92,17 @@ const PARTS: { n: string; h: string; lead: string; points: string[]; why: string
     why: "Less reading out loud, fewer “kitna kaatna tha?” calls.",
   },
   {
-    n: "03", h: "Aapke section, aapke cut",
+    n: "03", h: "Hardware, aapke hisaab se",
+    lead: "Every shop fits hardware its own way. Set yours once for each system — every job after that is counted by it.",
+    points: [
+      "Windows, doors and partitions each have their own rules: “2 rollers per shutter”, “3 hinges per door”, “1 lock per door in a partition”, wool pile around every shutter.",
+      "While you set it, the total for the job in front of you shows beside each line.",
+      "The job's hardware goes to the hardware shop as its own order — no prices on it.",
+    ],
+    why: "The same check the owner does for pipes, now for locks, rollers and hinges.",
+  },
+  {
+    n: "04", h: "Aapke section, aapke cut",
     lead: "Indian window systems are built in, piece by piece from their section drawings.",
     points: [
       "Normal 18 mm (1½″ and 2½″ shutter), Domal 20, 22, 27 and 35, Euro, Gulf, Z-section and casement — 2 and 3 track, with jali.",
@@ -102,7 +112,7 @@ const PARTS: { n: string; h: string; lead: string; points: string[]; why: string
     why: "The numbers stay with your shop — not with a formula someone else wrote.",
   },
   {
-    n: "04", h: "Quotation pehle, kaam aapka",
+    n: "05", h: "Quotation pehle, kaam aapka",
     lead: "A clean quotation on your own letterhead while the customer is still deciding.",
     points: [
       "Rate by sq ft, running ft or piece; GST, discount, fitting and transport; your terms.",
@@ -112,8 +122,8 @@ const PARTS: { n: string; h: string; lead: string; points: string[]; why: string
     why: "The first clear quotation is often the one that gets the work.",
   },
   {
-    n: "05", h: "Customer ko window dikhao",
-    lead: "Every window of the job can be seen in 3D.",
+    n: "06", h: "Customer ko window dikhao",
+    lead: "Every window of the job can be seen in 3D, right beside its material list.",
     points: [
       "The window puts itself together on screen — frame, then shutters, then glass.",
       "Turn it with a finger; slide the shutters; try five finishes.",
@@ -253,7 +263,7 @@ export default function FeaturesPage() {
             </div>
           </div>
           <p className="mt-3 text-xs leading-relaxed" style={{ color: "var(--ink-3)" }}>
-            Worked out by FabriQ itself, for its built-in Domal 27 sections, on 16 ft pipes. Your sections may cut a little differently — that is what step 03 is for.
+            Worked out by FabriQ itself, for its built-in Domal 27 sections, on 16 ft pipes. Your sections may cut a little differently — that is what step 04 is for.
           </p>
         </section>
       )}
