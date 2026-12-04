@@ -7,7 +7,7 @@
 import { registerCustomSections, type Section } from "../engine/sections";
 import type { ProfileDef, StudioSystem } from "./model";
 import { BUILT_IN_PROFILES, LIBRARY_PROFILES, MODE_SWITCH, TEMPLATES, withJoint } from "./templates";
-import { registerStudioSystems, registerShopProfiles } from "./runtime";
+import { registerStudioSystems, registerShopProfiles, studioReady, studioSystems } from "./runtime";
 
 const KEY = "fabriq_studio_v1";
 
@@ -94,8 +94,22 @@ function migrate(sys: StudioSystem): StudioSystem {
   };
 }
 
+/** A finished system as kept: never a copy inside a copy. */
+const bare = (s: StudioSystem): StudioSystem => { const { lastReady: _drop, ...rest } = s; void _drop; return rest as StudioSystem; };
+
 export function saveLibrary(lib: StudioLibrary): void {
   registerProfiles(lib.profiles);
+  // a system saved while not finished keeps its last finished version, which jobs go on using
+  const before = new Map(studioSystems().map((s) => [s.id, s]));
+  lib = {
+    ...lib,
+    systems: lib.systems.map((s) => {
+      if (studioReady(s)) return s.lastReady ? bare(s) : s;
+      const prev = before.get(s.id);
+      const keep = s.lastReady ?? (prev ? (studioReady(prev) ? bare(prev) : prev.lastReady) : undefined);
+      return keep ? { ...s, lastReady: keep } : s;
+    }),
+  };
   registerStudioSystems(lib.systems);
   registerShopProfiles(lib.profiles);
   try { localStorage.setItem(KEY, JSON.stringify(lib)); } catch { /* storage full — kept for this session */ }

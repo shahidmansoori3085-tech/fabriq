@@ -17,16 +17,77 @@ export function shopProfile(id: string): ProfileDef | undefined { return shopPro
 
 /** a shop's own Domal 27 made before its slim interlock choice gets that choice too; and no
  *  shop system offers double glass any more */
-const upgrade = (s: StudioSystem) => withoutDoubleGlass(s.basedOn?.id === "domal-27" ? withDomalSlim(s) : s);
+const upgrade = (s: StudioSystem) => withNewLayouts(withoutDoubleGlass(s.basedOn?.id === "domal-27" ? withDomalSlim(s) : s));
+
+/** does a case's condition name one of these track counts? */
+const forTracks = (when: Record<string, string | string[]> | undefined, tracks: Set<string>) => {
+  const t = when?.tracks;
+  return t !== undefined && (Array.isArray(t) ? t.some((x) => tracks.has(x)) : tracks.has(t));
+};
+
+/**
+ * A shop's copy made before FabriQ added more track counts to its built-in (founder 2026-12-04:
+ * "35 mm me 3 track ka option nhi dikh raha") gets them too: the new layouts, and from the
+ * built-in only what is written for those new track counts (their sections, cases and parts).
+ * Everything the shop changed for the tracks it already had stays exactly as it is.
+ */
+function withNewLayouts(s: StudioSystem): StudioSystem {
+  const tpl = s.basedOn ? TEMPLATES.find((t) => t.id === s.basedOn!.id) : undefined;
+  if (!tpl) return s;
+  const have = new Set(s.layouts.map((l) => l.tracks));
+  const add = tpl.layouts.filter((l) => !have.has(l.tracks));
+  if (!add.length) return s;
+  const fresh = new Set(add.map((l) => String(l.tracks)));
+  const partIds = new Set(s.parts.map((p) => p.id));
+  const sizeIds = new Set(s.sizes.map((x) => x.id));
+  return {
+    ...s,
+    layouts: [...s.layouts, ...add].sort((a, b) => a.tracks - b.tracks),
+    profiles: [...s.profiles, ...tpl.profiles.filter((p) => !s.profiles.some((q) => q.id === p.id))],
+    switches: [...s.switches, ...tpl.switches.filter((w) => !s.switches.some((x) => x.id === w.id))],
+    parts: [
+      ...s.parts.map((p) => {
+        const t = tpl.parts.find((x) => x.id === p.id);
+        const extra = t ? t.profile.filter((c) => forTracks(c.when, fresh)) : [];
+        return extra.length ? { ...p, profile: [...extra, ...p.profile] } : p;
+      }),
+      ...tpl.parts.filter((p) => !partIds.has(p.id) && forTracks(p.when, fresh)),
+    ],
+    sizes: [
+      ...s.sizes.map((x) => {
+        const t = tpl.sizes.find((y) => y.id === x.id);
+        const extra = t ? t.cases.filter((c) => forTracks(c.when, fresh)) : [];
+        return extra.length ? { ...x, cases: [...extra, ...x.cases] } : x;
+      }),
+      ...tpl.sizes.filter((x) => !sizeIds.has(x.id)),
+    ],
+  };
+}
 export function registerStudioSystems(list: StudioSystem[]): void { systems = list.map(upgrade); }
 export function studioSystems(): StudioSystem[] { return systems; }
 /** The shop's system, else a built-in one by its id (Window offers built-ins directly). */
 export function studioSystem(id: string): StudioSystem | undefined { return systems.find((s) => s.id === id) ?? TEMPLATES.find((t) => t.id === id); }
 
-/** The system Window uses for a built-in: the shop's own changed copy if it made one (newest), else the built-in. */
+/**
+ * The system Window uses for a built-in: the shop's own changed copy if it made one (newest),
+ * else the built-in. A copy whose newest change is not finished (a draft) is used as it was
+ * when last finished — or, if it never was, the built-in is used: a half-done change never
+ * reaches a job.
+ */
 export function systemForWindow(templateId: string): StudioSystem | undefined {
   const own = systems.filter((s) => s.basedOn?.id === templateId);
-  return own[own.length - 1] ?? TEMPLATES.find((t) => t.id === templateId);
+  const mine = own[own.length - 1];
+  const tpl = TEMPLATES.find((t) => t.id === templateId);
+  if (!mine) return tpl;
+  if (studioReady(mine)) return mine;
+  return mine.lastReady ? upgrade(mine.lastReady) : tpl;
+}
+
+/** The shop's newest copy of a built-in when its latest change is still a draft (not finished). */
+export function draftOf(templateId: string): StudioSystem | undefined {
+  const own = systems.filter((s) => s.basedOn?.id === templateId);
+  const mine = own[own.length - 1];
+  return mine && !studioReady(mine) ? mine : undefined;
 }
 
 export { WINDOW_SYSTEMS };
@@ -46,8 +107,16 @@ export function systemOfItem(item: JobItem): StudioSystem | undefined {
   return live && withJoint(live);
 }
 
+const readyCache = new WeakMap<StudioSystem, boolean>();
 /** Every section chosen and every cut known for the system's first layout. */
 export function studioReady(s: StudioSystem): boolean {
+  const c = readyCache.get(s);
+  if (c !== undefined) return c;
+  const v = studioReadyNow(s);
+  readyCache.set(s, v);
+  return v;
+}
+function studioReadyNow(s: StudioSystem): boolean {
   const l = s.layouts[0];
   return evaluate(s, { id: "R", W: 1524000, H: 1219200, qty: 1, tracks: l?.tracks ?? 2, mix: l?.mixes[0] ?? "GG" }, { allowUnknown: true }).missing.length === 0;
 }

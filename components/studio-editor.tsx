@@ -326,8 +326,13 @@ export default function StudioEditor({ sys, lib, unit, onUnit, onChange: save, o
       <div className="mt-3 flex items-start justify-between gap-3">
         <input value={sys.name} onChange={(e) => onChange({ ...sys, name: e.target.value })} aria-label="System name"
           className="min-w-0 flex-1 bg-transparent text-[26px] font-bold leading-tight tracking-tight outline-none" />
-        <span className="mt-1.5 shrink-0 rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: toneBg(state.tone), color: toneFg(state.tone) }}>{state.label}</span>
+        <span className="mt-1.5 shrink-0 rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: toneBg(state.tone), color: toneFg(state.tone) }}>{state.tone === "good" ? state.label : `Draft · ${state.label}`}</span>
       </div>
+      {state.tone !== "good" && (
+        <p className="mt-1.5 rounded-lg px-3 py-2 text-[13px] leading-snug" style={{ background: "var(--warn-soft)", color: "var(--ink-2)" }}>
+          This change is a draft. Your windows keep using {sys.lastReady ? "the last finished version" : sys.basedOn ? "FabriQ's standard series" : "nothing from it"} until you finish it — nothing changes in your jobs till then.
+        </p>
+      )}
       {/* Normal 18 comes with two shutter sets: which one this is, and the other a tap away (founder 2026-11-23) */}
       {(() => {
         const base = sys.basedOn?.id ?? sys.id;

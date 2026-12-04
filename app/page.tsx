@@ -21,7 +21,7 @@ import {
 import { PieceTooLongError, stockGroups } from "@/lib/engine/cutting";
 import { estimate, ImpossibleLayoutError, partitionLayout, KEEP_OFFCUT } from "@/lib/engine/estimator";
 import { buildJobItem, idPrefix } from "@/lib/engine/quick-item";
-import { systemOfItem, studioSystems, studioSystem, studioReady, systemForWindow, takesFixTop, WINDOW_SYSTEMS } from "@/lib/studio/runtime";
+import { systemOfItem, studioSystems, studioSystem, studioReady, systemForWindow, draftOf, takesFixTop, WINDOW_SYSTEMS } from "@/lib/studio/runtime";
 import { withJoint } from "@/lib/studio/templates";
 import type { StudioSystem } from "@/lib/studio/model";
 import { loadLibrary } from "@/lib/studio/store";
@@ -227,7 +227,11 @@ function windowChoices(kind: string): WinChoice[] {
     const sys = systemForWindow(w.id);
     const changed = !!sys && sys.id !== w.id;
     const sec = SHUTTER_SECTION[w.id];
-    out.push({ sys: changed ? `studio:${sys!.id}` : w.engine ?? `studio:${w.id}`, title: sec?.[0] ?? sys?.name ?? w.id, sub: changed ? "Customised by you" : sec?.[1] ?? "", pic: sys });
+    // a newer change still unfinished: the list says so; the finished one is what gets cut
+    const draft = draftOf(w.id);
+    const sub = draft ? (changed ? "Your new change is a draft · using your last finished cuts" : "Your change is a draft · using FabriQ's cuts")
+      : changed ? "Customised by you" : sec?.[1] ?? "";
+    out.push({ sys: changed ? `studio:${sys!.id}` : w.engine ?? `studio:${w.id}`, title: sec?.[0] ?? sys?.name ?? w.id, sub, pic: sys });
   }
   // the shop's own systems that are not one of the above: under their kind, or under "My own"
   const offered = new Set(WINDOW_SYSTEMS.map((w) => w.id));
@@ -237,6 +241,14 @@ function windowChoices(kind: string): WinChoice[] {
     if (k === kind) out.push({ sys: `studio:${s.id}`, title: s.name, sub: "Your system", pic: s });
   }
   return out;
+}
+/** The cuts a Studio system still has empty, by name (what keeps it from cutting). */
+function missingCuts(s: StudioSystem): string[] {
+  const l = s.layouts[0];
+  try {
+    const m = evaluate(s, { id: "R", W: 1524000, H: 1219200, qty: 1, tracks: l?.tracks ?? 2, mix: l?.mixes[0] ?? "GG" }, { allowUnknown: true }).missing as unknown[];
+    return [...new Set(m.map((x) => (typeof x === "string" ? x : (x as { label?: string; name?: string }).label ?? (x as { name?: string }).name ?? "")).filter(Boolean))];
+  } catch { return []; }
 }
 function kindOfSys(sys: WinSys): string {
   if (sys === "normal") return "bombay";
@@ -1070,6 +1082,9 @@ function JobScreen({
   });
   /** a window system opened from its ⋮ menu (View) */
   const [sysView, setSysView] = useState<{ sys: StudioSystem; title: string } | null>(null);
+  /** a system picked while its cuts are not all filled (founder 2026-12-04: "window banane wale se system par
+   *  ja rahe hai") — said on the spot, with the way forward, instead of leaving the job for Settings */
+  const [unready, setUnready] = useState<{ sys: StudioSystem; title: string; missing: string[]; fallback?: { sys: WinSys; kind: string } } | null>(null);
   /** Which partition the divider screens are on (index into readyIdx). */
   const [part, setPart] = useState(0);
   /** The furthest partition shown so far — one not reached yet inherits the gaps before it. */
@@ -1549,8 +1564,12 @@ function JobScreen({
                       // a system with sections or cuts still missing cannot cut yet — send the shop to finish it in Settings
                       const st = c.sys.startsWith("studio:") ? studioSystem(c.sys.slice(7)) : undefined;
                       const ready = !st || studioReady(st);
-                      return row(c.sys, c.title, ready ? c.sub : "Not ready yet — finish it in Settings", o.sys === c.sys,
-                        () => { if (!ready) { window.location.href = "/studio"; return; } choose({ kind: k, ...sysPatch(c.sys) }); }, c.pic, !ready);
+                      const missing = st && !ready ? missingCuts(st) : [];
+                      // a changed copy of a built-in can fall back to the built-in, which is complete
+                      const base = st?.basedOn ? WINDOW_SYSTEMS.find((w) => w.id === st.basedOn!.id) : undefined;
+                      const fallback = base && studioReady(studioSystem(base.id) ?? st!) ? { sys: (base.engine ?? `studio:${base.id}`) as WinSys, kind: k } : undefined;
+                      return row(c.sys, c.title, ready ? c.sub : `Your changes are not finished · ${missing.length || "some"} cut${missing.length === 1 ? "" : "s"} empty`, o.sys === c.sys,
+                        () => { if (!ready && st) { setUnready({ sys: st, title: c.title, missing, fallback }); return; } choose({ kind: k, ...sysPatch(c.sys) }); }, c.pic, !ready);
                     });
                   });
                   // pinned systems first, the rest in their usual order
@@ -1559,6 +1578,32 @@ function JobScreen({
               </div>
               {sysView && <SystemSheet sys={sysView.sys} title={sysView.title} onClose={() => setSysView(null)}
                 onEdit={() => { window.location.href = `/studio?open=${encodeURIComponent(sysView.sys.id)}`; }} />}
+              {unready && (
+                <Sheet title={`${unready.title} — not finished`} sub="Your own copy of this series" onClose={() => setUnready(null)}>
+                  <p className="text-[15px] leading-relaxed">
+                    You changed this series, and {unready.missing.length ? "these cuts are still empty" : "some cuts are still empty"}. Until they are filled, FabriQ can&apos;t cut this window from it.
+                  </p>
+                  {unready.missing.length > 0 && (
+                    <ul className="mt-3 flex flex-col gap-1.5">
+                      {unready.missing.map((m) => (
+                        <li key={m} className="flex items-center gap-2 text-sm font-semibold">
+                          <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: "var(--bad)" }} />{m}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <a href={`/studio?open=${encodeURIComponent(unready.sys.id)}`} className="btn-primary mt-5 block w-full py-3.5 text-center text-base font-bold">
+                    Finish it now
+                  </a>
+                  {unready.fallback && (
+                    <button type="button" className="btn-ghost mt-2 w-full py-3 text-[15px] font-bold"
+                      onClick={() => { const f = unready.fallback!; setUnready(null); choose({ kind: f.kind, ...sysPatch(f.sys) }); }}>
+                      Use FabriQ&apos;s {unready.title} for now
+                    </button>
+                  )}
+                  <p className="mt-3 text-center text-xs" style={{ color: "var(--ink-3)" }}>Your changes stay saved either way.</p>
+                </Sheet>
+              )}
             </div>
           );
         })()}

@@ -185,6 +185,12 @@ export interface StudioSystem {
   status: SystemStatus;
   /** template id + version this was copied from */
   basedOn?: { id: string; version: number };
+  /**
+   * The last finished version of this system, kept while a newer change is still a draft
+   * (founder 2026-12-04: "left half-done, nothing should change — it stays a draft; only when
+   * it is complete does it apply"). Jobs use this until the draft is finished.
+   */
+  lastReady?: StudioSystem;
   /** shutter layouts the system offers, as glass/mesh mixes per track count */
   layouts: { tracks: number; mixes: string[] }[];
   switches: SwitchDef[];
