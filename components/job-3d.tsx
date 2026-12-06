@@ -4,6 +4,8 @@
  * design in the material list too, where the window shows in 3D"). One small card
  * lists the windows; tapping one opens it in 3D — the same model System Studio
  * draws, at this window's own size, tracks and shutters.
+ * Founder 2026-12-06: "3D par tap karte hi 3D khule" — the 3D tab shows the first
+ * window's model at once; with more windows, a chip row above switches between them.
  */
 import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
@@ -14,7 +16,6 @@ import { windowGeometry } from "@/lib/studio/geometry";
 import { findProfile, loadLibrary } from "@/lib/studio/store";
 import type { StudioSystem } from "@/lib/studio/model";
 import type { Pick } from "@/components/studio-drawing";
-import { Sheet } from "@/components/studio-ui";
 
 // three.js is heavy: loaded only when a window is opened in 3D
 const Window3D = dynamic(() => import("./studio-3d"), {
@@ -38,30 +39,30 @@ export function Job3DCard({ items }: { items: JobItem[] }) {
   }), [items]);
   const [open, setOpen] = useState<string | null>(null);
   if (!wins.length) return null;
-  const cur = wins.find((w) => w.it.id === open);
+  const cur = wins.find((w) => w.it.id === open) ?? wins[0];
   return (
     <div className="no-print card p-3">
       <div className="mb-2 flex items-center gap-2 px-1">
         <span aria-hidden className="grid h-7 w-7 place-items-center rounded-lg" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" /><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" /></svg>
         </span>
-        <span className="text-sm font-bold">See in 3D</span>
-        <span className="text-xs" style={{ color: "var(--ink-3)" }}>· tap a window, turn it with a finger</span>
+        <span className="min-w-0 truncate text-sm font-bold tabnum">{cur.it.id} · {formatFtIn(cur.it.width)} × {formatFtIn(cur.it.height)}</span>
+        <span className="truncate text-xs" style={{ color: "var(--ink-3)" }}>· {cur.sys.name}</span>
       </div>
-      <div className="flex gap-2 overflow-x-auto pb-0.5">
+      {wins.length > 1 && (
+      <div className="mb-2 flex gap-2 overflow-x-auto pb-0.5">
         {wins.map(({ it, sys }) => (
-          <button key={it.id} type="button" onClick={() => setOpen(it.id)}
-            className="chip shrink-0 px-3 py-2 text-left">
+          <button key={it.id} type="button" onClick={() => setOpen(it.id)} aria-pressed={it.id === cur.it.id}
+            className="chip shrink-0 px-3 py-2 text-left"
+            style={it.id === cur.it.id ? { borderColor: "var(--accent)", background: "var(--accent-soft)" } : undefined}>
             <span className="block text-sm font-bold tabnum">{it.id} · {formatFtIn(it.width)} × {formatFtIn(it.height)}</span>
             <span className="block max-w-[180px] truncate text-[11px]" style={{ color: "var(--ink-3)" }}>{sys.name}</span>
           </button>
         ))}
       </div>
-      {cur && (
-        <Sheet title={`${cur.it.id} in 3D`} sub={`${formatFtIn(cur.it.width)} × ${formatFtIn(cur.it.height)} · ${cur.sys.name}`} onClose={() => setOpen(null)}>
-          <Model it={cur.it} sys={cur.sys} />
-        </Sheet>
       )}
+      <Model key={cur.it.id} it={cur.it} sys={cur.sys} />
+      <p className="mt-1 text-center text-xs" style={{ color: "var(--ink-3)" }}>Turn it with a finger</p>
     </div>
   );
 }
