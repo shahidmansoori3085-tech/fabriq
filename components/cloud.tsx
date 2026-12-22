@@ -49,7 +49,11 @@ export function CloudInvite() {
       </button>
       {open && (
         <Sheet title="Login" onClose={() => setOpen(false)}>
-          <CloudCard bare onShop={() => { setOpen(false); window.location.reload(); }} />
+          <CloudCard bare onShop={() => {
+            setShow(false); setOpen(false);
+            // closing the sheet steps the history back, which cancels a reload asked for at the same moment
+            window.setTimeout(() => window.location.reload(), 500);
+          }} />
         </Sheet>
       )}
     </>
