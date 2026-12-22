@@ -42,20 +42,33 @@ export async function fbToken(): Promise<string | null> {
   return (await a?.currentUser?.getIdToken()) ?? null;
 }
 
+/** Why a code could not be sent or checked. `service`: not the person's doing (SMS
+ *  limit, billing, the bot check failing) — the app lets them in for now. */
+export class LoginError extends Error {
+  constructor(message: string, readonly service: boolean) { super(message); }
+}
+function loginError(e: unknown): LoginError {
+  const code = (e as { code?: string })?.code ?? "";
+  const theirs = ["invalid-verification-code", "code-expired", "too-many-requests", "invalid-phone-number", "missing-phone-number", "missing-code", "network", "user-disabled"];
+  return new LoginError(plain(e), !theirs.some((t) => code.includes(t)));
+}
+
 let verifier: RecaptchaVerifier | null = null;
 
-/** Send the SMS code to an Indian mobile number (10 digits). `button` is the id of
- *  the tap that asked for it — Firebase's invisible bot check sits on it. */
-export async function sendCode(mobile10: string, button: string): Promise<ConfirmationResult> {
+/** Send the SMS code to an Indian mobile number (10 digits). Firebase's invisible
+ *  bot check goes inside `holder`, in a fresh element each time (it cannot be drawn twice in one). */
+export async function sendCode(mobile10: string, holder: HTMLElement): Promise<ConfirmationResult> {
   const a = fbAuth(); if (!a) throw new Error("Login is not set up yet.");
   verifier?.clear();
-  verifier = new RecaptchaVerifier(a, button, { size: "invisible" });
+  const spot = document.createElement("div");
+  holder.replaceChildren(spot);
+  verifier = new RecaptchaVerifier(a, spot, { size: "invisible" });
   try {
     return await signInWithPhoneNumber(a, `+91${mobile10}`, verifier);
   } catch (e) {
     verifier.clear();
     verifier = null;
-    throw new Error(plain(e));
+    throw loginError(e);
   }
 }
 
@@ -64,7 +77,7 @@ export async function confirmCode(c: ConfirmationResult, code: string): Promise<
   try {
     return (await c.confirm(code)).user;
   } catch (e) {
-    throw new Error(plain(e));
+    throw loginError(e);
   }
 }
 

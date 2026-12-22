@@ -41,6 +41,8 @@ export function WhatsNewQuote({ allowed }: { allowed: boolean }) {
   useEffect(() => {
     if (!allowed) return;
     const t = setTimeout(() => {
+      // the login screen is up: nobody would see it
+      if (document.documentElement.classList.contains("fq-gate")) return;
       try {
         if (localStorage.getItem(SEEN_KEY)) return;
         // already making quotations: nothing to announce

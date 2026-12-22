@@ -96,6 +96,28 @@ export function applyRows(rows: Row[]): number {
   return rows.length;
 }
 
+/** Take this phone's copy of the shop's work off the phone (after logging out: it is all online).
+ *  Call clearCloudLocal first, or the next sync would read this as the shop deleting everything. */
+export function clearRecords(): void {
+  try {
+    const keys = [PROJECTS, STUDIO, QUOTES, ...PREFS, "fabriq_trimmed", "fabriq.openJob"];
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k?.startsWith(JOB_QUOTE)) keys.push(k); }
+    keys.forEach((k) => localStorage.removeItem(k));
+  } catch { /* storage blocked */ }
+}
+
+/** Logged in with name and city given: the app opens at once, without internet too. */
+const IN = "fabriq_in";
+/** let in for this visit only, because SMS login itself was down */
+const PASS = "fabriq_pass";
+export function mayEnter(): boolean {
+  // storage blocked: nothing could be saved or remembered anyway, so never lock the person out
+  try { return localStorage.getItem(IN) === "1" || sessionStorage.getItem(PASS) === "1"; } catch { return true; }
+}
+export function isIn(): boolean { try { return localStorage.getItem(IN) === "1"; } catch { return false; } }
+export function setIn(on: boolean): void { try { if (on) localStorage.setItem(IN, "1"); else localStorage.removeItem(IN); sessionStorage.removeItem(PASS); } catch { /* ignore */ } }
+export function setPass(): void { try { sessionStorage.setItem(PASS, "1"); } catch { /* ignore */ } }
+
 /** This phone's cloud link: which shop, and what it knew at the last sync. */
 export interface CloudLocal { shopId: string | null; state: SyncState; lastSync: number | null }
 export function loadCloudLocal(): CloudLocal {

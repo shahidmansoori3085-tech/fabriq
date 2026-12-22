@@ -34,10 +34,10 @@ export function AdminShopView({ shop, onBack }: { shop: AdminShop; onBack: () =>
 
   return (
     <div className="mt-2 flex flex-col gap-3">
-      <button type="button" onClick={onBack} className="btn-ghost self-start px-3 py-2 text-sm">← All shops</button>
+      <button type="button" onClick={onBack} className="btn-ghost self-start px-3 py-2 text-sm">← All</button>
       <div className="card p-4">
-        <div className="text-lg font-extrabold">{shop.name || "No name"}</div>
-        <div className="text-sm" style={{ color: "var(--ink-3)" }}>{[shop.address, shop.city].filter(Boolean).join(", ") || "No address"}</div>
+        <div className="text-lg font-extrabold">{shop.person || shop.name || "Details not filled"}</div>
+        <div className="text-sm" style={{ color: "var(--ink-3)" }}>{[shop.person ? shop.name : "", shop.city || shop.address].filter(Boolean).join(" · ") || "Only the number"}</div>
         {shop.mobile && (
           <div className="mt-2 flex gap-2">
             <a href={`tel:+91${shop.mobile}`} className="btn-ghost px-3 py-2 text-sm font-bold tabnum" style={{ color: "var(--accent)" }}>Call {shop.mobile}</a>

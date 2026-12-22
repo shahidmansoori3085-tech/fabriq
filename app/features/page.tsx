@@ -181,7 +181,7 @@ export default function FeaturesPage() {
           <Cta />
           <a href="#example" className="text-sm font-semibold" style={{ color: "var(--ink-2)" }}>See a worked example ↓</a>
         </div>
-        <p className="mt-5 text-xs" style={{ color: "var(--ink-3)" }}>Free to use · No sign-up · Works without internet once opened</p>
+        <p className="mt-5 text-xs" style={{ color: "var(--ink-3)" }}>Free to use · Login with your mobile number · Works without internet once opened</p>
       </header>
 
       {/* where the money goes */}

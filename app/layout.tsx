@@ -2,6 +2,12 @@ import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { CloudAutoSync } from "@/components/cloud";
+import { LoginGate } from "@/components/login-gate";
+import { cloudOn } from "@/lib/cloud/client";
+
+/** Before the first paint: a phone that is not logged in sees the login screen, never a flash of the app.
+ *  Same rule as components/login-gate.tsx (the three app pages; /features and /privacy stay open). */
+const GATE = `(function(){try{var p=location.pathname;if((p==='/'||p==='/quote'||p==='/studio')&&localStorage.getItem('fabriq_in')!=='1'&&sessionStorage.getItem('fabriq_pass')!=='1')document.documentElement.classList.add('fq-gate')}catch(e){}})()`;
 
 const DESCRIPTION =
   "Enter window, door and partition sizes — get the pipes to buy, glass sizes and a cutting sheet instantly.";
@@ -46,11 +52,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en-IN" className="h-full antialiased">
+    <html lang="en-IN" className="h-full antialiased" suppressHydrationWarning>
       <body className="min-h-full flex flex-col">
+        {cloudOn() && <script dangerouslySetInnerHTML={{ __html: GATE }} />}
         {/* Google's site name: the name of this website, said the way Google reads it */}
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(SITE_NAME) }} />
         {children}
+        <LoginGate />
         {/* visitor counts in Vercel → Analytics (no cookies, nothing personal) */}
         <Analytics />
         {/* save online in the background once the shop has logged in (off until cloud is set up) */}

@@ -12,12 +12,12 @@ export const metadata: Metadata = {
 
 const ROWS: { hi: string; en: string }[] = [
   {
-    hi: "App bina login ke chalta hai. Tab aapka saara kaam (sizes, jobs, rate) sirf aapke phone me rehta hai — hamare paas kuch nahi aata.",
-    en: "The app works without a login. Then all your work (sizes, jobs, rates) stays only on your phone — nothing comes to us.",
+    hi: "App kholne ke liye mobile number se login hota hai. Hum aapka number, naam, firm ka naam (agar diya) aur city apne record me rakhte hain.",
+    en: "You log in with your mobile number to open the app. We keep your number, name, firm name (if given) and city on record.",
   },
   {
-    hi: "\"Save online\" me login karne par hum rakhte hain: aapka mobile number, dukaan ka naam, address, aur aapke jobs, quotation aur window series — taaki doosre phone par bhi mile aur phone kho jaye to kaam na khoye.",
-    en: "When you log in to \"Save online\" we keep: your mobile number, shop name, address, and your jobs, quotations and window series — so they are on your other phone too, and safe if a phone is lost.",
+    hi: "Aapke jobs, quotation, window series aur dukaan ki details (address, GST number agar bhara ho) online save hote hain — taaki doosre phone par bhi mile aur phone kho jaye to kaam na khoye.",
+    en: "Your jobs, quotations, window series and shop details (address, GST number if filled) are saved online — so they are on your other phone too, and safe if a phone is lost.",
   },
   {
     hi: "Mobile number sirf login (SMS code) aur zarurat padne par aapse sampark ke liye hai.",
@@ -40,8 +40,8 @@ const ROWS: { hi: string; en: string }[] = [
     en: "We count how the app is used (without your name or number) to make it better.",
   },
   {
-    hi: "Sab hatwana hai? Settings → Save online → \"Delete my data\". Aapki online dukaan, jobs aur login turant hat jate hain.",
-    en: "Want it all removed? Settings → Save online → \"Delete my data\". Your online shop, jobs and login are removed at once.",
+    hi: "Sab hatwana hai? Settings → \"Delete my data\". Aapki details, jobs aur login online se turant hat jate hain.",
+    en: "Want it all removed? Settings → \"Delete my data\". Your details, jobs and login are removed from online at once.",
   },
 ];
 
@@ -64,7 +64,7 @@ export default function PrivacyPage() {
         ))}
       </ol>
 
-      <p className="mt-6 text-xs" style={{ color: "var(--ink-3)" }}>Last updated: 29 November 2026</p>
+      <p className="mt-6 text-xs" style={{ color: "var(--ink-3)" }}>Last updated: 22 December 2026</p>
     </main>
   );
 }

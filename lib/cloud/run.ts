@@ -6,14 +6,26 @@ import { cloud } from "./client";
 import { fbDeleteMe, fbLogout, fbUser } from "./firebase";
 import { reconcile, type Row } from "./sync";
 import { loadTrimmed } from "@/lib/trimmed";
-import { snapshot, applyRows, loadCloudLocal, saveCloudLocal, clearCloudLocal } from "./local";
+import { loadShop, saveShop } from "@/lib/shop";
+import { snapshot, applyRows, loadCloudLocal, saveCloudLocal, clearCloudLocal, clearRecords, setIn } from "./local";
 
-export interface ShopDetails { name: string; mobile: string; address: string }
+/** One login on record: the person, the firm (optional), the city, the number the SMS proved. */
+export interface ShopRow { id: string; person: string; name: string; mobile: string; city: string }
+export const profileDone = (s: ShopRow | null) => !!s && !!s.person && !!s.city;
 
-/** Leave: the phone keeps its data; it just stops syncing. */
+let leaving = false;
+
+/** Log out: everything is saved online first (or it does not log out), then it leaves
+ *  this phone, so the next person to log in here starts with their own work. */
 export async function signOut(): Promise<void> {
-  await fbLogout();
-  clearCloudLocal();
+  if (await myShop()) await syncNow();
+  leaving = true;
+  try {
+    await fbLogout();
+    clearCloudLocal();
+    clearRecords();
+    setIn(false);
+  } finally { leaving = false; }
 }
 
 /** Who is logged in: the mobile number they logged in with. */
@@ -25,22 +37,41 @@ export async function currentUser(): Promise<{ id: string; email: string; name: 
 }
 
 /** The shop this login belongs to, or null when the shop details are still to be given. */
-export async function myShop(): Promise<{ id: string } & ShopDetails | null> {
+export async function myShop(): Promise<ShopRow | null> {
   const c = cloud(); if (!c) return null;
-  const { data, error } = await c.from("shops").select("id,name,mobile,address").limit(1).maybeSingle();
+  const { data, error } = await c.from("shops").select("id,person,name,mobile,city").limit(1).maybeSingle();
   // no answer is not "no shop": asking for the shop's details again would be wrong
   if (error) throw new Error("Could not reach online save. Check the internet and try again.");
-  return data ? (data as { id: string } & ShopDetails) : null;
+  return data ? (data as ShopRow) : null;
 }
 
-/** First login: make the shop (once) and link this phone to it. */
-export async function createShop(d: ShopDetails): Promise<string> {
-  const c = cloud(); if (!c) throw new Error("Cloud is off");
-  const { data, error } = await c.rpc("create_shop", { p_name: d.name, p_mobile: d.mobile, p_address: d.address, p_city: "" });
-  if (error) throw error;
+/** Right after the SMS code: the number is on record even if the details never come. */
+export async function touchLogin(): Promise<void> {
+  const c = cloud(); if (!c) return;
+  const { error } = await c.rpc("touch_login");
+  if (error) throw new Error("Could not reach FabriQ. Check the internet and try again.");
+}
+
+export async function saveProfile(d: { person: string; firm: string; city: string }): Promise<void> {
+  const c = cloud(); if (!c) throw new Error("Login is not set up yet.");
+  const { error } = await c.rpc("save_profile", { p_person: d.person, p_firm: d.firm, p_city: d.city });
+  if (error) throw new Error("Could not save. Check the internet and try again.");
+}
+
+/** The person's details, then the work: this phone's goes online, theirs from another phone comes here. */
+export async function enter(shop: ShopRow): Promise<void> {
   const local = loadCloudLocal();
-  saveCloudLocal({ ...local, shopId: data as string });
-  return data as string;
+  if (local.shopId && local.shopId !== shop.id) {
+    // another number was on this phone: its work goes, unless some of it was never saved online
+    const unsaved = reconcile(snapshot(), local.state, [], Date.now(), new Set(loadTrimmed())).push.length > 0;
+    clearCloudLocal();
+    if (!unsaved) clearRecords();
+  }
+  // a weak connection here is no reason to keep them out: the next minute's sync does it
+  try { await syncNow(); } catch { /* later */ }
+  const s = loadShop();
+  saveShop({ ...s, name: s.name.trim() || shop.name, phone: s.phone || shop.mobile, address: s.address || shop.city });
+  setIn(true);
 }
 
 const PAGE = 500;
@@ -50,6 +81,7 @@ let running: Promise<Synced> | null = null;
 
 /** One sync at a time (the minute timer and a tap can meet). Returns how many records came in and went out. */
 export function syncNow(): Promise<Synced> {
+  if (leaving) return Promise.resolve({ pulled: 0, pushed: 0, applied: 0 });
   running ??= syncOnce().finally(() => { running = null; });
   return running;
 }
@@ -90,10 +122,11 @@ export async function deleteMyData(): Promise<void> {
   if (error) throw error;
   clearCloudLocal();
   await fbDeleteMe();
+  setIn(false);
 }
 
 export interface AdminShop {
-  shop_id: string; name: string; mobile: string; address: string; city: string; created_at: string;
+  shop_id: string; person: string; name: string; mobile: string; address: string; city: string; created_at: string;
   members: number; jobs: number; systems: number; quotes: number; last_active: string | null;
 }
 
