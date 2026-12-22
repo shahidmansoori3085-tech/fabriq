@@ -58,9 +58,11 @@ export interface Reconciled {
 
 /**
  * Merge this phone's records with the rows pulled from the cloud.
- * `local` maps every record the phone has now to its data.
+ * `local` maps every record the phone has now to its data. `trimmed` are records
+ * that fell off the phone's own list (it keeps the newest 50 jobs): gone here,
+ * but never deleted online.
  */
-export function reconcile(local: Record<string, unknown>, state: SyncState, pulled: Row[], now: number): Reconciled {
+export function reconcile(local: Record<string, unknown>, state: SyncState, pulled: Row[], now: number, trimmed: ReadonlySet<string> = new Set()): Reconciled {
   const stamps = { ...state.stamps };
   const iso = (ms: number) => new Date(ms).toISOString();
 
@@ -70,8 +72,16 @@ export function reconcile(local: Record<string, unknown>, state: SyncState, pull
     const st = stamps[k];
     if (!st || st.gone || st.h !== hashOf(v)) changed.add(k);
   }
-  for (const [k, st] of Object.entries(stamps)) if (!st.gone && !(k in local)) changed.add(k);
+  for (const [k, st] of Object.entries(stamps)) if (!st.gone && !(k in local) && !trimmed.has(k)) changed.add(k);
   const localTime = (k: string) => state.dirty[k] ?? now;
+  // against a cloud row: a record this phone never synced (its first login) counts by
+  // its own edit time; one without a time (shop details, rates) gives way to the
+  // cloud, or a new phone's empty settings would replace the shop's saved ones
+  const conflictTime = (k: string) => {
+    if (stamps[k] || state.dirty[k]) return localTime(k);
+    const u = (local[k] as { updated?: unknown } | null | undefined)?.updated;
+    return typeof u === "number" ? u : 0;
+  };
 
   const apply: Row[] = [];
   let lastPull = state.lastPull;
@@ -79,7 +89,7 @@ export function reconcile(local: Record<string, unknown>, state: SyncState, pull
     const k = keyOf(r.kind, r.id);
     const at = r.synced_at ?? r.updated_at;
     if (!lastPull || at > lastPull) lastPull = at;
-    if (changed.has(k) && localTime(k) > Date.parse(r.updated_at)) continue; // this phone's change is newer
+    if (changed.has(k) && conflictTime(k) > Date.parse(r.updated_at)) continue; // this phone's change is newer
     changed.delete(k);
     const gone = !!r.deleted_at || r.data === null;
     // nothing to do when the phone already has exactly this

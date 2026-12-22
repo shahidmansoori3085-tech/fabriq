@@ -27,7 +27,7 @@ import type { StudioSystem } from "@/lib/studio/model";
 import { loadLibrary } from "@/lib/studio/store";
 import { layoutLabel, mixText as studioMixText } from "@/lib/studio/format";
 import StudioThumb, { MiniSection } from "@/components/studio-thumb";
-import { CloudCard } from "@/components/cloud";
+import { CloudCard, CloudInvite } from "@/components/cloud";
 import { CheckWindow, checkNeeded } from "@/components/check-window";
 import { shapeOf } from "@/lib/studio/shapes";
 import { BUILT_IN_PROFILES } from "@/lib/studio/templates";
@@ -2059,6 +2059,7 @@ function JobScreen({
             </span>
             <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
           </a>
+          <CloudInvite />
         </>
       ) : (
         <>
@@ -3508,7 +3509,7 @@ function SettingsModal({ shop, onSave, onClose }: {
           {field("gstin", "GST number", "Optional · printed on the quotation")}
         </div>
 
-        <CloudCard />
+        <CloudCard onShop={(x) => setS(x)} />
 
         <button onClick={() => onSave({ ...s, name: s.name.trim() })} className="btn-primary mt-6 w-full py-3.5">
           Save

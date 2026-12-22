@@ -280,7 +280,7 @@ export function markSystem(kind: SystemEdit, sysId: string, basedOn?: string): v
  * The "new: quotation" popup for returning fabricators: shown, tried, later.
  * Counted as views of "/news/<feature>/<what>", nothing about the person.
  */
-export function markNews(feature: string, what: "shown" | "try" | "later"): void {
+export function markNews(feature: string, what: "shown" | "try" | "later" | "sent" | "in" | "failed"): void {
   view(`/news/${feature}/${what}`);
 }
 

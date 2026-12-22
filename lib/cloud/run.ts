@@ -5,6 +5,7 @@
 import { cloud } from "./client";
 import { fbDeleteMe, fbLogout, fbUser } from "./firebase";
 import { reconcile, type Row } from "./sync";
+import { loadTrimmed } from "@/lib/trimmed";
 import { snapshot, applyRows, loadCloudLocal, saveCloudLocal, clearCloudLocal } from "./local";
 
 export interface ShopDetails { name: string; mobile: string; address: string }
@@ -26,7 +27,9 @@ export async function currentUser(): Promise<{ id: string; email: string; name: 
 /** The shop this login belongs to, or null when the shop details are still to be given. */
 export async function myShop(): Promise<{ id: string } & ShopDetails | null> {
   const c = cloud(); if (!c) return null;
-  const { data } = await c.from("shops").select("id,name,mobile,address").limit(1).maybeSingle();
+  const { data, error } = await c.from("shops").select("id,name,mobile,address").limit(1).maybeSingle();
+  // no answer is not "no shop": asking for the shop's details again would be wrong
+  if (error) throw new Error("Could not reach online save. Check the internet and try again.");
   return data ? (data as { id: string } & ShopDetails) : null;
 }
 
@@ -42,8 +45,16 @@ export async function createShop(d: ShopDetails): Promise<string> {
 
 const PAGE = 500;
 
-/** One sync. Returns how many records came in and went out. */
-export async function syncNow(): Promise<{ pulled: number; pushed: number; applied: number }> {
+type Synced = { pulled: number; pushed: number; applied: number };
+let running: Promise<Synced> | null = null;
+
+/** One sync at a time (the minute timer and a tap can meet). Returns how many records came in and went out. */
+export function syncNow(): Promise<Synced> {
+  running ??= syncOnce().finally(() => { running = null; });
+  return running;
+}
+
+async function syncOnce(): Promise<Synced> {
   const c = cloud(); if (!c) return { pulled: 0, pushed: 0, applied: 0 };
   const local = loadCloudLocal();
   let shopId = local.shopId;
@@ -52,7 +63,7 @@ export async function syncNow(): Promise<{ pulled: number; pushed: number; appli
   // pull what changed in the cloud since the last pull (by server write time)
   const pulled: Row[] = [];
   for (let from = 0; ; from += PAGE) {
-    let q = c.from("records").select("kind,id,data,updated_at,deleted_at,synced_at").eq("shop_id", shopId).order("synced_at").range(from, from + PAGE - 1);
+    let q = c.from("records").select("kind,id,data,updated_at,deleted_at,synced_at").eq("shop_id", shopId).order("synced_at").order("kind").order("id").range(from, from + PAGE - 1);
     if (local.state.lastPull) q = q.gt("synced_at", local.state.lastPull);
     const { data, error } = await q;
     if (error) throw error;
@@ -60,7 +71,7 @@ export async function syncNow(): Promise<{ pulled: number; pushed: number; appli
     if (!data || data.length < PAGE) break;
   }
 
-  const r = reconcile(snapshot(), local.state, pulled, Date.now());
+  const r = reconcile(snapshot(), local.state, pulled, Date.now(), new Set(loadTrimmed()));
   const applied = applyRows(r.apply);
 
   for (let i = 0; i < r.push.length; i += PAGE) {

@@ -11,6 +11,7 @@
  */
 import type { JobItem } from "@/lib/engine/types";
 import { sqft as sqftOf } from "@/lib/engine/units";
+import { noteTrimmed } from "@/lib/trimmed";
 
 const KEY = "fabriq_projects";
 /** Keep storage bounded; a shop that does 50+ jobs still loads instantly. */
@@ -48,7 +49,9 @@ export function loadProjects(): ProjectRec[] {
 }
 
 function write(list: ProjectRec[]): ProjectRec[] {
-  const next = list.sort((a, b) => b.updated - a.updated).slice(0, MAX);
+  const sorted = list.sort((a, b) => b.updated - a.updated);
+  const next = sorted.slice(0, MAX);
+  noteTrimmed("project", sorted.slice(MAX).map((p) => p.id));
   try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* quota — keep the in-memory copy */ }
   return next;
 }

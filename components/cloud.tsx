@@ -11,16 +11,53 @@ import { signOut, currentUser, myShop, createShop, syncNow, deleteMyData, type S
 import { sendCode, confirmCode } from "@/lib/cloud/firebase";
 import type { ConfirmationResult } from "firebase/auth";
 import { loadCloudLocal } from "@/lib/cloud/local";
-import { loadShop, saveShop } from "@/lib/shop";
+import { loadShop, saveShop, type ShopProfile } from "@/lib/shop";
+import { markNews } from "@/lib/track";
+import { Sheet } from "@/components/studio-ui";
 import { cleanMobile } from "@/lib/cloud/mobile";
 
 type View =
   | { kind: "loading" }
   | { kind: "out" }
+  | { kind: "retry" }
   | { kind: "details"; email: string }
   | { kind: "in"; email: string; shop: string };
 
-export function CloudCard() {
+/** The home screen's way in: login with the mobile number. Gone once the shop is saved online. */
+export function CloudInvite() {
+  const [show, setShow] = useState(false);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!cloudOn()) return;
+    void (async () => {
+      const u = await currentUser();
+      setShow(!u || !(await myShop()));
+    })().catch(() => { /* offline: nothing to offer now */ });
+  }, []);
+  if (!show) return null;
+  return (
+    <>
+      <button type="button" onClick={() => { markNews("login", "try"); setOpen(true); }} className="card flex w-full items-center gap-3 px-4 py-3 text-left">
+        <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.2" /><path d="M10 12.2l1.6 1.6 2.9-3.2M11 18.6h2" /></svg>
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-bold">Login with mobile number</span>
+          <span className="block text-xs" style={{ color: "var(--ink-3)" }}>Your jobs stay safe, on any phone. Free.</span>
+        </span>
+        <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
+      </button>
+      {open && (
+        <Sheet title="Login" onClose={() => setOpen(false)}>
+          <CloudCard bare onShop={() => { setOpen(false); window.location.reload(); }} />
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+/** `onShop`: the shop just got saved online or came from it — the screen around takes its details. */
+export function CloudCard({ bare, onShop }: { bare?: boolean; onShop?: (s: ShopProfile) => void }) {
   const [v, setV] = useState<View>({ kind: "loading" });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -30,25 +67,34 @@ export function CloudCard() {
     const u = await currentUser();
     if (!u) return setV({ kind: "out" });
     const s = await myShop();
+    // a login that already has a shop (another phone): bring its work here now
+    if (s && !loadCloudLocal().shopId) {
+      const r = await syncNow();
+      if (onShop) onShop(loadShop()); else if (r.applied) window.location.reload();
+    }
     setV(s ? { kind: "in", email: u.email, shop: s.name } : { kind: "details", email: u.email });
   };
   // the login lives outside React (browser storage): read it once after mounting
   // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { if (cloudOn()) void refresh().catch(() => setV({ kind: "out" })); }, []);
+  useEffect(() => { if (cloudOn()) void refresh().catch((e) => { setMsg((e as Error).message); setV({ kind: "retry" }); }); }, []);
   if (!cloudOn()) return null;
 
   const last = loadCloudLocal().lastSync;
   const run = async (f: () => Promise<void>) => { setBusy(true); setMsg(""); try { await f(); } catch (e) { setMsg((e as Error).message || "Could not reach the internet. Try again."); } finally { setBusy(false); } };
 
   return (
-    <div className="card mt-5 p-3">
-      <div className="text-sm font-bold">Save online</div>
+    <div className={bare ? "" : "card mt-5 p-3"}>
+      {!bare && <div className="text-sm font-bold">Save online</div>}
       {v.kind === "loading" && <p className="mt-1 text-xs" style={{ color: "var(--ink-3)" }}>Checking…</p>}
+
+      {v.kind === "retry" && (
+        <button className="btn-ghost mt-3 w-full py-2.5 text-sm" disabled={busy} onClick={() => run(refresh)}>Try again</button>
+      )}
 
       {v.kind === "out" && (
         <>
           <p className="mt-1 text-xs" style={{ color: "var(--ink-3)" }}>Your jobs, systems and sections on any phone, and safe if this phone is lost. Free.</p>
-          <PhoneLogin onIn={(mobile) => { setD((p) => ({ ...p, mobile: p.mobile || mobile })); void refresh(); }} />
+          <PhoneLogin onIn={(mobile) => { setD((p) => ({ ...p, mobile: p.mobile || mobile })); void run(refresh).then(() => setV((p) => (p.kind === "out" ? { kind: "retry" } : p))); }} />
         </>
       )}
 
@@ -57,17 +103,17 @@ export function CloudCard() {
           <p className="mt-1 text-xs" style={{ color: "var(--ink-3)" }}>Logged in as {v.email}. Your shop details, once:</p>
           <div className="mt-3 flex flex-col gap-2">
             <input className="dim-input w-full px-3 py-2.5 text-base" placeholder="Shop name" value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} />
-            <input className="dim-input w-full px-3 py-2.5 text-base" placeholder="Mobile number" inputMode="tel" autoComplete="tel" value={d.mobile} onChange={(e) => setD({ ...d, mobile: e.target.value })} />
             <input className="dim-input w-full px-3 py-2.5 text-base" placeholder="Address, city" autoComplete="street-address" value={d.address} onChange={(e) => setD({ ...d, address: e.target.value })} />
           </div>
-          {d.mobile && !cleanMobile(d.mobile) && <p className="mt-1 text-xs" style={{ color: "var(--warn)" }}>Type a 10-digit mobile number.</p>}
-          <button className="btn-primary mt-3 w-full py-3" disabled={busy || !d.name.trim() || !cleanMobile(d.mobile)}
+          <button className="btn-primary mt-3 w-full py-3" disabled={busy || !d.name.trim()}
             onClick={() => run(async () => {
-              const mobile = cleanMobile(d.mobile)!;
+              // the number just checked by SMS; the one typed for the PDFs stays as it is
+              const mobile = cleanMobile(v.email) ?? cleanMobile(d.mobile) ?? "";
               await createShop({ name: d.name.trim(), mobile, address: d.address.trim() });
-              saveShop({ ...loadShop(), name: d.name.trim(), phone: mobile, address: d.address.trim() });
+              saveShop({ ...loadShop(), name: d.name.trim(), phone: d.mobile.trim() || mobile, address: d.address.trim() });
               await syncNow();
               await refresh();
+              onShop?.(loadShop());
             })}>Save and start</button>
         </>
       )}
@@ -121,14 +167,14 @@ export function PhoneLogin({ onIn }: { onIn: (mobile: string) => void }) {
   const send = async () => {
     if (!mobile || busy) return;
     setBusy(true); setErr("");
-    try { setSent(await sendCode(mobile, "fabriq-send-code")); setCode(""); setWait(30); }
-    catch (e) { setErr((e as Error).message); }
+    try { setSent(await sendCode(mobile, "fabriq-send-code")); setCode(""); setWait(30); markNews("login", "sent"); }
+    catch (e) { markNews("login", "failed"); setErr((e as Error).message); }
     finally { setBusy(false); }
   };
   const check = async (c: string) => {
     if (!sent || c.length !== 6 || busy) return;
     setBusy(true); setErr("");
-    try { await confirmCode(sent, c); onIn(mobile ?? ""); }
+    try { await confirmCode(sent, c); markNews("login", "in"); onIn(mobile ?? ""); }
     catch (e) { setErr((e as Error).message); setCode(""); }
     finally { setBusy(false); }
   };

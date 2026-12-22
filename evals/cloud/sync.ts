@@ -52,6 +52,19 @@ expect(off.push.some((r) => r.id === "j9"), "a job made offline is pushed later"
 // 8. lastPull moves to the newest pulled row
 expect(b.state.lastPull === pulled.map((r) => r.updated_at).sort().at(-1), "lastPull is the newest pulled time");
 
+// 8b. A new phone's own settings never replace the shop's saved ones; an older copy of a job gives way, a newer one wins
+const pref = (data: string, at: string): Row => ({ kind: "pref", id: "fabriq_shop", data, updated_at: new Date(T(at)).toISOString(), deleted_at: null });
+const np = reconcile({ [keyOf("pref", "fabriq_shop")]: "new phone" }, emptyState(), [pref("saved shop", "09:00:00")], T("12:00:00"));
+expect(np.apply.length === 1 && np.push.length === 0, "new phone's settings give way to the saved ones");
+const older = reconcile({ [keyOf("project", "j1")]: { title: "old", updated: T("08:00:00") } }, emptyState(), [row("j1", { title: "saved" }, "09:00:00")], T("12:00:00"));
+expect(older.apply.length === 1 && older.push.length === 0, "an older copy of a job gives way on login");
+const newer = reconcile({ [keyOf("project", "j1")]: { title: "new", updated: T("10:00:00") } }, emptyState(), [row("j1", { title: "saved" }, "09:00:00")], T("12:00:00"));
+expect(newer.apply.length === 0 && newer.push.length === 1, "a newer copy of a job wins on login");
+
+// 8c. A job that fell off the phone's 50-job list stays online
+const trim = reconcile(A4, a.state, [], T("12:00:00"), new Set([keyOf("project", "j1")]));
+expect(trim.push.length === 0, "a trimmed job is not deleted online");
+
 // 9. Mobile numbers as shops type them
 for (const [raw, want] of [["98765 43210", "9876543210"], ["+91 98765-43210", "9876543210"], ["098765 43210", "9876543210"], ["12345 67890", null], ["98765", null]] as const)
   expect(cleanMobile(raw) === want, `mobile ${raw} → ${cleanMobile(raw)}, want ${want}`);

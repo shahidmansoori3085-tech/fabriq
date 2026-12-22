@@ -7,6 +7,7 @@
  * Extra charges (fitting, transport), a discount and GST sit on top.
  * The app never suggests a rate: every rupee on the quotation was typed by the shop.
  */
+import { noteTrimmed } from "@/lib/trimmed";
 import type { JobItem } from "./engine/types";
 
 const UM_PER_FT = 304800;
@@ -332,7 +333,9 @@ export function loadQuotes(): SavedQuote[] {
   return Array.isArray(q) ? q.filter((x) => x && x.id && x.job && Array.isArray(x.items)).sort((a, b) => b.updated - a.updated) : [];
 }
 export function putQuote(q: SavedQuote): SavedQuote[] {
-  const all = [q, ...loadQuotes().filter((x) => x.id !== q.id)].slice(0, 100);
+  const full = [q, ...loadQuotes().filter((x) => x.id !== q.id)];
+  const all = full.slice(0, 100);
+  noteTrimmed("quote", full.slice(100).map((x) => x.id));
   write(QKEY, all);
   return all;
 }

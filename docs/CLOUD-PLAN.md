@@ -1,6 +1,6 @@
 # Login and cloud save — plan
 
-Status (2026-11-14): code built and tested, **off** until the Supabase keys are set.
+Status (2026-12-22): login is **mobile number + SMS code through Firebase**, data in Supabase `fabriq`. Tested end to end with the test number. On the home screen and in Settings; not live until the six `NEXT_PUBLIC_` values are added for Production and Firebase billing is on. The Google-login lines below are history.
 Founder chose **free login: Continue with Google, then shop name + mobile + address typed once** (no SMS, no DLT). The OTP sections below are kept for later.
 
 ## Setup still to do
