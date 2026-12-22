@@ -5,7 +5,7 @@
  * login is on record for the founder's list (/admin).
  *
  * How it looks: the workshop's own drawing on dark, a clean white sheet to fill.
- * On the details step the window gives way to what FabriQ is, in three true numbers.
+ * On the details step the window gives way to what FabriQ is.
  *
  * It never locks a shop out for a fault that is ours: when SMS login itself is
  * down, "Continue for now" opens the app for that visit. A phone already logged
@@ -17,7 +17,6 @@ import { useEffect, useRef, useState } from "react";
 import { cloudOn } from "@/lib/cloud/client";
 import { currentUser, enter, myShop, profileDone, saveProfile, touchLogin } from "@/lib/cloud/run";
 import { isIn, mayEnter, setIn, setPass } from "@/lib/cloud/local";
-import { FACTS } from "@/lib/facts";
 import { loadShop } from "@/lib/shop";
 import { markNews } from "@/lib/track";
 import { PhoneLogin } from "@/components/phone-login";
@@ -224,20 +223,14 @@ function Tagline() {
   );
 }
 
-/** Who the person is giving their details to: made for their trade, and what is in it (lib/facts.ts). */
+/** Who the person is giving their details to: made for their trade, in the names they work with every day. */
 function About() {
-  const facts = [[String(FACTS.systems), "Window systems"], [String(FACTS.sections), "Sections"], ["1 sut", "Cutting precision"]];
   return (
     <div className="w-full max-w-[340px] text-white lg:max-w-[540px]">
       <p className="lg-in text-balance text-[25px] font-semibold leading-[1.22] tracking-[-0.02em] lg:text-[44px]">Made for Indian aluminium workshops</p>
-      <dl className="mt-6 grid grid-cols-3 border-t pt-5 lg:mt-12 lg:pt-9" style={{ borderColor: "rgba(255,255,255,.14)" }}>
-        {facts.map(([n, l], i) => (
-          <div key={l} className="lg-in flex flex-col-reverse justify-end pr-2" style={{ animationDelay: `${150 + i * 110}ms` }}>
-            <dt className="mt-1 text-[12px] leading-snug lg:mt-2 lg:text-[15px]" style={{ color: "#98a2b3" }}>{l}</dt>
-            <dd className="whitespace-nowrap text-[27px] font-semibold leading-none tracking-[-0.02em] tabnum lg:text-[42px]">{n}</dd>
-          </div>
-        ))}
-      </dl>
+      <p className="lg-in mt-4 text-pretty text-[15px] leading-[1.55] lg:mt-6 lg:text-[20px]" style={{ color: "#a9b3c2", animationDelay: "150ms" }}>
+        Normal, Domal, Euro, Gulf and Z section. Every cut worked out to the sut.
+      </p>
     </div>
   );
 }
