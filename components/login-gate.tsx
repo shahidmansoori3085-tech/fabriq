@@ -216,7 +216,7 @@ function Tagline() {
           </span>
         ))}
       </p>
-      <p className="lg-late mt-2.5 text-[14px] lg:mt-5 lg:text-[18px]" style={{ color: "#98a2b3" }}>Material list · Cutting sheet · Quotation</p>
+      <p className="lg-late mt-2.5 text-[14px] lg:mt-5 lg:text-[18px]" style={{ color: "#98a2b3" }}>Sirf size daaliye. Poora hisaab taiyar.</p>
     </div>
   );
 }
