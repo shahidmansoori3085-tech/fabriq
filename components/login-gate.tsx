@@ -203,7 +203,7 @@ function Drawing() {
  *  spacing, one after another, as the window drawing finishes (founder 2026-12-22:
  *  professional, the way big apps do it — no tumbling). */
 function Tagline() {
-  const lines = ["Every cut,", "perfectly planned."];
+  const lines = ["Fabricator ka", "smart saathi."];
   let n = 0;
   return (
     <div className="text-center text-white">
@@ -216,7 +216,7 @@ function Tagline() {
           </span>
         ))}
       </p>
-      <p className="lg-late mt-2.5 text-[14px] lg:mt-5 lg:text-[18px]" style={{ color: "#98a2b3" }}>The smart digital tool for fabricators</p>
+      <p className="lg-late mt-2.5 text-[14px] lg:mt-5 lg:text-[18px]" style={{ color: "#98a2b3" }}>Material list, cutting and quotation in one app</p>
     </div>
   );
 }
