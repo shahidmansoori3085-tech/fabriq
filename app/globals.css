@@ -180,3 +180,18 @@ h1, h2, h3, .display { font-family: var(--font-display); letter-spacing: -0.01em
 .lg-num-box input:focus, .lg-num-box input:focus-visible { outline:none !important; box-shadow:none !important; border-color:transparent !important }
 .lg-field input:focus-visible { outline:none !important }
 .grecaptcha-badge { visibility:hidden }
+@keyframes lg-fly { 0% { transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(1.9); opacity:0; filter:blur(5px) } 35% { opacity:.85; filter:blur(1px) } 100% { transform:none; opacity:1; filter:none } }
+@keyframes lg-late { from { opacity:0; letter-spacing:.14em } to { opacity:1; letter-spacing:.01em } }
+.lg-fly { display:inline-block; animation:lg-fly 1.15s cubic-bezier(.16,.9,.25,1) both }
+.lg-late { animation:lg-late .8s ease-out 2.5s both }
+@media (prefers-reduced-motion: reduce) { .lg-fly,.lg-late { animation-duration:1ms !important; animation-delay:0ms !important } }
+/* short phones: the drawing gives way so the button stays in sight */
+@media (max-height: 740px) and (max-width: 1023px) {
+  .lg-stage { min-height:0; padding-top:16px; padding-bottom:40px }
+  .lg-stage > div:last-child { padding:8px 0 }
+  .lg-hero { gap:10px }
+  .lg-hero svg { max-height:17vh }
+  .lg-hero p:first-child { font-size:23px }
+  .lg-hero .lg-late { font-size:12.5px; margin-top:4px }
+  .lg-sheet { padding-top:24px }
+}

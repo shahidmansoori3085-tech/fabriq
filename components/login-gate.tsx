@@ -102,7 +102,7 @@ export function LoginGate() {
         <div className="lg-stage relative flex min-h-[210px] flex-1 flex-col overflow-hidden px-6 pb-12 pt-6 lg:p-12">
           <Logo />
           <div className="relative grid flex-1 place-items-center py-5">
-            {v === "phone" || v === "retry" ? <Drawing /> : <Letterhead {...d} mobile={mobile} />}
+            {v === "phone" || v === "retry" ? <div className="lg-hero flex w-full flex-col items-center gap-5 lg:gap-10"><Drawing /><Tagline /></div> : <Letterhead {...d} mobile={mobile} />}
           </div>
         </div>
 
@@ -174,7 +174,7 @@ function Drawing() {
     <path key={d} d={d} pathLength={1} className="lg-draw" style={{ animationDelay: `${i * 110}ms` }} {...o} />
   );
   return (
-    <svg viewBox="0 0 320 214" className="w-full max-w-[330px] lg:max-w-[520px]" fill="none" stroke="#e8edf5" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" role="img" aria-label="Window drawing with sizes">
+    <svg viewBox="0 0 320 214" className="max-h-[27vh] w-full max-w-[330px] lg:max-h-[46vh] lg:max-w-[520px]" fill="none" stroke="#e8edf5" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" role="img" aria-label="Window drawing with sizes">
       {l("M50 14H290V166H50Z", 0, { strokeWidth: 2.4 })}
       {l("M57 21H283V159H57Z", 1, { opacity: 0.45 })}
       <g className="lg-slide">
@@ -196,6 +196,35 @@ function Drawing() {
         <text x="29" y="94" transform="rotate(-90 29 90)">4 ft</text>
       </g>
     </svg>
+  );
+}
+
+/** What FabriQ is, in letters that fly in from all around and settle into the line
+ *  while the window draws itself (founder 2026-12-22). */
+function Tagline() {
+  const lines = [{ text: "Naap aapka.", color: "#fff" }, { text: "Hisaab pakka.", color: "#ff7a33" }];
+  let n = 0;
+  return (
+    <div className="text-center">
+      <p className="text-[30px] font-extrabold leading-[1.12] tracking-tight lg:text-[54px]" aria-label="Naap aapka. Hisaab pakka.">
+        {lines.map((l) => (
+          <span key={l.text} aria-hidden className="block whitespace-nowrap" style={{ color: l.color }}>
+            {[...l.text].map((ch, i) => {
+              const k = n++;
+              // scattered, but the same way every time: around a circle, near and far
+              const a = k * 2.4, r = 110 + ((k * 53) % 130);
+              return (
+                <span key={i} className="lg-fly" style={{
+                  "--x": `${Math.round(Math.cos(a) * r)}px`, "--y": `${Math.round(Math.sin(a) * r - 40)}px`, "--r": `${((k * 97) % 220) - 110}deg`,
+                  animationDelay: `${500 + ((k * 7) % 24) * 45}ms`,
+                } as React.CSSProperties}>{ch === " " ? "\u00a0" : ch}</span>
+              );
+            })}
+          </span>
+        ))}
+      </p>
+      <p className="lg-late mt-2 text-[14px] font-medium lg:mt-4 lg:text-[18px]" style={{ color: "#a9b3c2" }}>Smart digital tool for fabricators</p>
+    </div>
   );
 }
 
