@@ -120,7 +120,7 @@ export function LoginGate() {
 
           {(v === "details" || v === "opening") && (
             <form className="lg-in" onSubmit={(e) => { e.preventDefault(); if (ready(d)) void save(); }}>
-              <h1 className="text-[27px] font-extrabold leading-tight tracking-tight">Bas, aakhri step</h1>
+              <h1 className="text-[27px] font-extrabold leading-tight tracking-tight">Apni details bhariye</h1>
               <div className="mt-6 flex flex-col gap-3">
                 <Line label="Your name" value={d.person} auto="name" onChange={(person) => setD({ ...d, person })} />
                 <Line label="Firm name" optional value={d.firm} auto="organization" onChange={(firm) => setD({ ...d, firm })} />
