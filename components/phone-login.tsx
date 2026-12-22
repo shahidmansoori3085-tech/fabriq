@@ -13,7 +13,8 @@ import { markNews } from "@/lib/track";
 
 const spaced = (d: string) => (d.length > 5 ? `${d.slice(0, 5)} ${d.slice(5)}` : d);
 
-export function PhoneLogin({ onIn, onPass, foot }: {
+export function PhoneLogin({ onIn, onPass, onSent, foot }: {
+  onSent?: () => void;
   onIn: (mobile: string) => void;
   /** offered only when SMS login itself is failing (not for a wrong code) */
   onPass?: () => void;
@@ -44,7 +45,7 @@ export function PhoneLogin({ onIn, onPass, foot }: {
   const send = async () => {
     if (!mobile || busy) return;
     setBusy(true); setErr(null);
-    try { setSent(await sendCode(mobile, bot.current!)); setCode(""); setWait(30); markNews("login", "sent"); }
+    try { setSent(await sendCode(mobile, bot.current!)); setCode(""); setWait(30); markNews("login", "sent"); onSent?.(); }
     catch (e) { fail(e); }
     finally { setBusy(false); }
   };

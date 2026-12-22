@@ -196,3 +196,22 @@ h1, h2, h3, .display { font-family: var(--font-display); letter-spacing: -0.01em
   .lg-late { font-size:13px; margin-top:4px }
   .lg-sheet { padding-top:22px }
 }
+/* the clips of the app on the details step (components/app-clips.tsx) */
+.clip-view { aspect-ratio:1.9; container-type:size; box-shadow:0 18px 44px rgba(0,0,0,.42) }
+.clip { position:absolute; inset:0; opacity:0; transform:scale(1.03); transition:opacity .55s ease, transform .9s cubic-bezier(.22,1,.36,1) }
+.clip-on { opacity:1; transform:none }
+.clip img { display:block; width:100%; height:auto }
+.clip-still { display:grid; place-items:center; padding:0 14px }
+.clip-on:not(.clip-still) img { animation:clip-pan var(--ms) cubic-bezier(.6,0,.25,1) both }
+@keyframes clip-pan { 0%,22% { transform:none } 84%,100% { transform:translateY(calc(-100% + 100cqh)) } }
+.clip-bar { transform-origin:left; animation:clip-bar var(--ms) linear both }
+@keyframes clip-bar { from { transform:scaleX(0) } to { transform:none } }
+@media (prefers-reduced-motion: reduce) { .clip-on:not(.clip-still) img { animation:none } }
+@media (max-height: 740px) and (max-width: 1023px) {
+  .lg-about { margin:10px 0 4px }
+  .lg-about > p { font-size:17.5px; white-space:nowrap }
+  .lg-field input { height:54px; padding-top:18px }
+  .lg-field span { top:16px }
+  .lg-about .lg-clips { margin-top:10px }
+  .clip-view { aspect-ratio:2.5 }
+}

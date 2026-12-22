@@ -5,7 +5,7 @@
  * login is on record for the founder's list (/admin).
  *
  * How it looks: the workshop's own drawing on dark, a clean white sheet to fill.
- * On the details step the window gives way to what FabriQ is.
+ * On the details step the window gives way to four short clips of the app at work.
  *
  * It never locks a shop out for a fault that is ours: when SMS login itself is
  * down, "Continue for now" opens the app for that visit. A phone already logged
@@ -20,6 +20,7 @@ import { isIn, mayEnter, setIn, setPass } from "@/lib/cloud/local";
 import { loadShop } from "@/lib/shop";
 import { markNews } from "@/lib/track";
 import { PhoneLogin } from "@/components/phone-login";
+import { AppClips, preloadClips } from "@/components/app-clips";
 
 const GATED = new Set(["/", "/quote", "/studio"]);
 
@@ -107,7 +108,7 @@ export function LoginGate() {
           style={{ paddingBottom: "calc(24px + env(safe-area-inset-bottom))" }}>
           <div className="mx-auto w-full max-w-[440px]">
           {v === "phone" && (
-            <PhoneLogin onIn={() => void go(true)} onPass={() => { setPass(); setV("open"); }} foot={
+            <PhoneLogin onSent={preloadClips} onIn={() => void go(true)} onPass={() => { setPass(); setV("open"); }} foot={
               <p className="mt-5 text-center text-[12.5px] leading-relaxed" style={{ color: "var(--ink-3)" }}>
                 By continuing you agree to our <Link href="/privacy" className="font-semibold underline underline-offset-2" style={{ color: "var(--ink-2)" }}>privacy terms</Link>.
                 <br /><Link href="/features" className="font-semibold underline underline-offset-2" style={{ color: "var(--ink-2)" }}>What FabriQ does</Link>
@@ -223,14 +224,12 @@ function Tagline() {
   );
 }
 
-/** Who the person is giving their details to: made for their trade, in the names they work with every day. */
+/** Who the person is giving their details to: made for their trade, and what it does, shown. */
 function About() {
   return (
-    <div className="w-full max-w-[340px] text-white lg:max-w-[540px]">
-      <p className="lg-in text-balance text-[25px] font-semibold leading-[1.22] tracking-[-0.02em] lg:text-[44px]">Made for Indian aluminium workshops</p>
-      <p className="lg-in mt-4 text-pretty text-[15px] leading-[1.55] lg:mt-6 lg:text-[20px]" style={{ color: "#a9b3c2", animationDelay: "150ms" }}>
-        Normal, Domal, Euro, Gulf and Z section. Every cut worked out to the sut.
-      </p>
+    <div className="lg-about w-full -my-3 max-w-[360px] text-white lg:my-0 lg:max-w-[560px]">
+      <p className="lg-in text-balance text-[24px] font-semibold leading-[1.2] tracking-[-0.02em] lg:text-[42px]">Made for Indian aluminium workshops</p>
+      <div className="lg-in lg-clips mt-4 lg:mt-10" style={{ animationDelay: "150ms" }}><AppClips /></div>
     </div>
   );
 }
