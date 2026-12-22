@@ -162,8 +162,7 @@ h1, h2, h3, .display { font-family: var(--font-display); letter-spacing: -0.01em
 .lg-glass { animation:lg-fade .8s ease-out .9s both }
 .lg-num { animation:lg-fade .5s ease-out 1.6s both }
 .lg-slide { animation:lg-slide 1.1s cubic-bezier(.6,0,.2,1) 2.1s both }
-.lg-in, .lg-paper { animation:lg-up .45s cubic-bezier(.2,.8,.2,1) both }
-.lg-paper { box-shadow:0 24px 60px rgba(0,0,0,.45) }
+.lg-in { animation:lg-up .45s cubic-bezier(.2,.8,.2,1) both }
 .lg-spin { animation:lg-spin .8s linear infinite }
 .lg-no { animation:lg-no .35s ease-out }
 .lg-btn { display:flex; width:100%; height:56px; align-items:center; justify-content:center; gap:10px; border-radius:16px; background:var(--accent); color:#fff; font-size:17px; font-weight:700; transition:background .2s,color .2s,transform .1s }
@@ -176,7 +175,7 @@ h1, h2, h3, .display { font-family: var(--font-display); letter-spacing: -0.01em
 .lg-field input:focus + span, .lg-field input:not(:placeholder-shown) + span { transform:translateY(-10px) scale(.76) }
 .lg-field input:focus, .lg-num-box:focus-within { border-color:var(--ink); box-shadow:0 0 0 3px rgba(17,24,39,.08) }
 .lg-num-box { border:1.5px solid #dfe3e9; transition:border-color .15s,box-shadow .15s }
-@media (prefers-reduced-motion: reduce) { .lg-draw,.lg-glass,.lg-num,.lg-slide,.lg-in,.lg-paper,.lg-no { animation-duration:1ms !important; animation-delay:0ms !important } }
+@media (prefers-reduced-motion: reduce) { .lg-draw,.lg-glass,.lg-num,.lg-slide,.lg-in,.lg-no { animation-duration:1ms !important; animation-delay:0ms !important } }
 .lg-num-box input:focus, .lg-num-box input:focus-visible { outline:none !important; box-shadow:none !important; border-color:transparent !important }
 .lg-field input:focus-visible { outline:none !important }
 .grecaptcha-badge { visibility:hidden }
@@ -196,5 +195,4 @@ h1, h2, h3, .display { font-family: var(--font-display); letter-spacing: -0.01em
   .lg-line > span + span::before { content:"\00a0" }
   .lg-late { font-size:13px; margin-top:4px }
   .lg-sheet { padding-top:22px }
-  .lg-row { display:none }
 }

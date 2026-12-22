@@ -5,8 +5,7 @@
  * login is on record for the founder's list (/admin).
  *
  * How it looks: the workshop's own drawing on dark, a clean white sheet to fill.
- * On the details step the drawing gives way to the person's letterhead, which
- * writes itself as they type.
+ * On the details step the window gives way to its pipes, marked for cutting.
  *
  * It never locks a shop out for a fault that is ours: when SMS login itself is
  * down, "Continue for now" opens the app for that visit. A phone already logged
@@ -31,7 +30,6 @@ export function LoginGate() {
   const gated = cloudOn() && GATED.has(path);
   const [v, setV] = useState<View>("checking");
   const [msg, setMsg] = useState("");
-  const [mobile, setMobile] = useState("");
   const [d, setD] = useState({ person: "", firm: "", city: "" });
   const root = useRef<HTMLDivElement>(null);
 
@@ -39,7 +37,6 @@ export function LoginGate() {
   const go = async (fresh: boolean) => {
     const u = await currentUser();
     if (!u) return setV("phone");
-    setMobile(u.email);
     try {
       if (fresh) await touchLogin();
       const s = await myShop();
@@ -102,7 +99,7 @@ export function LoginGate() {
         <div className="lg-stage relative flex min-h-[210px] flex-1 flex-col overflow-hidden px-6 pb-12 pt-6 lg:p-12">
           <Logo />
           <div className="relative grid flex-1 place-items-center py-5">
-            {v === "phone" || v === "retry" ? <div className="lg-hero flex w-full flex-col items-center gap-6 lg:gap-12"><Drawing /><Tagline /></div> : <Letterhead {...d} mobile={mobile} />}
+            {v === "phone" || v === "retry" ? <div className="lg-hero flex w-full flex-col items-center gap-6 lg:gap-12"><Drawing /><Tagline /></div> : <CutPlan />}
           </div>
         </div>
 
@@ -222,23 +219,44 @@ function Tagline() {
   );
 }
 
-/** This person's own quotation, its top filling in as they type (an example job, no rates). */
-function Letterhead({ person, firm, city, mobile }: { person: string; firm: string; city: string; mobile: string }) {
-  const top = firm.trim() || person.trim();
-  const under = [firm.trim() ? person.trim() : "", city.trim()].filter(Boolean).join(" · ");
-  const faint = "#b3bac5";
+/** The window's pipes on the cutting table, in the same hand as the window drawing:
+ *  full pipes, then the cuts open up; the hatched end is what is left over. */
+function CutPlan() {
+  const L = 50, W = 240, H = 20;
+  // an illustration of how pieces sit on a pipe — shares of its length, not anyone's sizes
+  const bars = [[0.375, 0.375, 0.25], [0.25, 0.25, 0.25, 0.25], [0.31, 0.31, 0.31], [0.375, 0.25, 0.25]];
   return (
-    <div className="lg-paper w-full max-w-[330px] rounded-2xl bg-white px-5 pb-4 pt-4 lg:max-w-[420px] lg:px-7 lg:pb-6 lg:pt-6">
-      <div className="flex items-baseline justify-between text-[10.5px] font-bold uppercase tracking-[0.16em]">
-        <span style={{ color: "#e8590c" }}>Quotation</span>
-        <span className="tracking-normal tabnum" style={{ color: "var(--ink-3)" }}>{mobile.replace(/^(\d{5})(\d{5})$/, "$1 $2")}</span>
-      </div>
-      <div className="mt-1.5 truncate text-[21px] font-extrabold leading-tight tracking-tight" style={{ color: top ? "var(--ink)" : faint }}>{top || "Aapki firm ka naam"}</div>
-      <div className="mt-0.5 truncate text-[13px]" style={{ color: under ? "var(--ink-2)" : faint }}>{under || "Aapka naam · City"}</div>
-      <div className="lg-row mt-3 border-t" style={{ borderColor: "var(--line)" }} />
-      {[["Sliding window", "6 × 4 ft"], ["Glass door", "3 × 7 ft"]].map(([a, b]) => (
-        <div key={a} className="lg-row mt-2 flex justify-between text-[12.5px] tabnum" style={{ color: "var(--ink-3)" }}><span>{a}</span><span>{b}</span></div>
-      ))}
-    </div>
+    <svg viewBox="10 0 320 214" className="w-full max-w-[330px] lg:max-h-[52vh] lg:max-w-[520px]" fill="none" stroke="#e8edf5" strokeWidth="1.6" strokeLinejoin="round" role="img" aria-label="Pipes marked for cutting">
+      <defs>
+        <pattern id="lg-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V6" stroke="#ff7a33" strokeWidth="1.2" opacity=".7" /></pattern>
+      </defs>
+      <g stroke="#ff7a33" strokeWidth="1.4" strokeLinecap="round">
+        <path className="lg-draw" pathLength={1} d="M50 14V34M290 14V34M50 24H142M198 24H290M50 24l7-3.5M50 24l7 3.5M290 24l-7-3.5M290 24l-7 3.5" />
+      </g>
+      <text className="lg-num" x="170" y="29" fill="#fff" stroke="none" fontSize="14" fontWeight="700" textAnchor="middle" style={{ animationDelay: ".6s" }}>16 ft</text>
+      {bars.map((cuts, b) => {
+        const y = 54 + b * 40;
+        const used = cuts.reduce((a, c) => a + c, 0);
+        const left = used < 0.99;
+        let at = 0;
+        const parts = [...cuts.map((c) => ({ c, off: false })), ...(left ? [{ c: 1 - used, off: true }] : [])].map((p) => { const x = L + at * W; at += p.c; return { ...p, x, w: p.c * W }; });
+        return (
+          <g key={b}>
+            {parts.map((p, i) => {
+              // every cut takes a little off both sides of it, so the pipe keeps its length
+              const x = p.x + (i ? 2 : 0), w = p.w - (i ? 2 : 0) - (i < parts.length - 1 ? 2 : 0);
+              const d = `${b * 120 + i * 90 + 150}ms`;
+              return (
+                <g key={i} opacity={p.off ? 0.75 : 1}>
+                  <rect x={x} y={y} width={w} height={H} rx="1.5" stroke="none" fill={p.off ? "url(#lg-hatch)" : "#7fb2ff"} fillOpacity={p.off ? 1 : 0.14} className="lg-glass" />
+                  <path className="lg-draw" pathLength={1} style={{ animationDelay: d }} d={`M${x} ${y}H${x + w}V${y + H}H${x}Z`} stroke={p.off ? "#ff7a33" : undefined} />
+                  {!p.off && <path className="lg-draw" pathLength={1} style={{ animationDelay: d }} d={`M${x} ${y + 6}H${x + w}`} opacity={0.45} />}
+                </g>
+              );
+            })}
+          </g>
+        );
+      })}
+    </svg>
   );
 }
