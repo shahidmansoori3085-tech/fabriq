@@ -195,5 +195,6 @@ h1, h2, h3, .display { font-family: var(--font-display); letter-spacing: -0.01em
   .lg-line > span { display:inline }
   .lg-line > span + span::before { content:"\00a0" }
   .lg-late { font-size:13px; margin-top:4px }
-  .lg-sheet { padding-top:24px }
+  .lg-sheet { padding-top:22px }
+  .lg-row { display:none }
 }

@@ -108,6 +108,7 @@ export function LoginGate() {
 
         <div className="lg-sheet relative -mt-7 flex min-h-[372px] flex-col rounded-t-[28px] bg-white px-6 pt-8 lg:mt-0 lg:w-[480px] lg:justify-center lg:rounded-none lg:px-12"
           style={{ paddingBottom: "calc(24px + env(safe-area-inset-bottom))" }}>
+          <div className="mx-auto w-full max-w-[440px]">
           {v === "phone" && (
             <PhoneLogin onIn={() => void go(true)} onPass={() => { setPass(); setV("open"); }} foot={
               <p className="mt-5 text-center text-[12.5px] leading-relaxed" style={{ color: "var(--ink-3)" }}>
@@ -119,8 +120,7 @@ export function LoginGate() {
 
           {(v === "details" || v === "opening") && (
             <form className="lg-in" onSubmit={(e) => { e.preventDefault(); if (ready(d)) void save(); }}>
-              <h1 className="text-[27px] font-extrabold leading-tight tracking-tight">Apna naam bataiye</h1>
-              <p className="mt-1.5 text-[15px]" style={{ color: "var(--ink-3)" }}>Only once. Your firm&apos;s name goes on your quotations.</p>
+              <h1 className="text-[27px] font-extrabold leading-tight tracking-tight">Bas, aakhri step</h1>
               <div className="mt-6 flex flex-col gap-3">
                 <Line label="Your name" value={d.person} auto="name" onChange={(person) => setD({ ...d, person })} />
                 <Line label="Firm name" optional value={d.firm} auto="organization" onChange={(firm) => setD({ ...d, firm })} />
@@ -140,6 +140,7 @@ export function LoginGate() {
               <button type="button" className="lg-btn mt-6" onClick={() => { setV("opening"); void go(true); }}>Try again</button>
             </div>
           )}
+          </div>
         </div>
       </div>
     </div>
@@ -221,23 +222,23 @@ function Tagline() {
   );
 }
 
-/** The top of this person's quotation, filling in as they type. */
+/** This person's own quotation, its top filling in as they type (an example job, no rates). */
 function Letterhead({ person, firm, city, mobile }: { person: string; firm: string; city: string; mobile: string }) {
   const top = firm.trim() || person.trim();
   const under = [firm.trim() ? person.trim() : "", city.trim()].filter(Boolean).join(" · ");
-  const bar = (w: number, h: number) => <span className="block rounded-full" style={{ width: w, height: h, background: "#e9ecf1" }} />;
+  const faint = "#b3bac5";
   return (
-    <div className="lg-paper w-full max-w-[330px] rounded-2xl bg-white p-5 lg:max-w-[400px]">
-      <div className="flex min-h-[52px] items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex h-7 items-center text-[19px] font-extrabold leading-tight tracking-tight" style={{ color: "var(--ink)" }}>{top ? <span className="truncate">{top}</span> : bar(148, 14)}</div>
-          <div className="mt-1 flex h-5 items-center text-[13px]" style={{ color: "var(--ink-3)" }}>{under ? <span className="truncate">{under}</span> : bar(96, 9)}</div>
-        </div>
-        <div className="shrink-0 pt-1 text-right text-[13px] font-semibold tabnum" style={{ color: "var(--ink-2)" }}>{mobile.replace(/^(\d{5})(\d{5})$/, "$1 $2")}</div>
+    <div className="lg-paper w-full max-w-[330px] rounded-2xl bg-white px-5 pb-4 pt-4 lg:max-w-[420px] lg:px-7 lg:pb-6 lg:pt-6">
+      <div className="flex items-baseline justify-between text-[10.5px] font-bold uppercase tracking-[0.16em]">
+        <span style={{ color: "#e8590c" }}>Quotation</span>
+        <span className="tracking-normal tabnum" style={{ color: "var(--ink-3)" }}>{mobile.replace(/^(\d{5})(\d{5})$/, "$1 $2")}</span>
       </div>
-      <div className="mt-3 h-[3px] rounded-full" style={{ background: "#ff7a33" }} />
-      <div className="mt-4 flex items-center justify-between">{bar(120, 8)}{bar(48, 8)}</div>
-      <div className="mt-3 flex items-center justify-between">{bar(88, 8)}{bar(48, 8)}</div>
+      <div className="mt-1.5 truncate text-[21px] font-extrabold leading-tight tracking-tight" style={{ color: top ? "var(--ink)" : faint }}>{top || "Aapki firm ka naam"}</div>
+      <div className="mt-0.5 truncate text-[13px]" style={{ color: under ? "var(--ink-2)" : faint }}>{under || "Aapka naam · City"}</div>
+      <div className="lg-row mt-3 border-t" style={{ borderColor: "var(--line)" }} />
+      {[["Sliding window", "6 × 4 ft"], ["Glass door", "3 × 7 ft"]].map(([a, b]) => (
+        <div key={a} className="lg-row mt-2 flex justify-between text-[12.5px] tabnum" style={{ color: "var(--ink-3)" }}><span>{a}</span><span>{b}</span></div>
+      ))}
     </div>
   );
 }
