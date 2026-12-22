@@ -181,7 +181,6 @@ h1, h2, h3, .display { font-family: var(--font-display); letter-spacing: -0.01em
 .grecaptcha-badge { visibility:hidden }
 @keyframes lg-fly { from { transform:translate(var(--x),16px) scale(1.12); opacity:0; filter:blur(12px) } to { transform:none; opacity:1; filter:blur(0) } }
 @keyframes lg-late { from { opacity:0; transform:translateY(8px); filter:blur(6px) } to { opacity:1; transform:none; filter:blur(0) } }
-.lg-line > span { display:block }
 .lg-fly { display:inline-block; animation:lg-fly 1.1s cubic-bezier(.22,1,.36,1) both }
 .lg-late { animation:lg-late 1s cubic-bezier(.22,1,.36,1) 2.5s both }
 @media (prefers-reduced-motion: reduce) { .lg-fly,.lg-late { animation-duration:1ms !important; animation-delay:0ms !important } }
@@ -191,27 +190,32 @@ h1, h2, h3, .display { font-family: var(--font-display); letter-spacing: -0.01em
   .lg-stage > div:last-child { padding:4px 0 0 }
   .lg-hero { gap:10px }
   .lg-line { font-size:21px }
-  .lg-line > span { display:inline }
+  .lg-line > span { display:inline !important }
   .lg-line > span + span::before { content:"\00a0" }
   .lg-late { font-size:13px; margin-top:4px }
   .lg-sheet { padding-top:22px }
 }
-/* the clips of the app on the details step (components/app-clips.tsx) */
-.clip-view { aspect-ratio:1.9; container-type:size; box-shadow:0 18px 44px rgba(0,0,0,.42) }
-.clip { position:absolute; inset:0; opacity:0; transform:scale(1.03); transition:opacity .55s ease, transform .9s cubic-bezier(.22,1,.36,1) }
+/* the app at work on the details step (components/app-clips.tsx): no frame, the edges fade into the page */
+.lg-root { transition:background .5s ease }
+.lg-light .lg-stage::before { display:none }
+@media (max-width: 1023px) { .lg-light .lg-stage { padding-bottom:34px } .lg-light .lg-stage > div:last-child { padding:8px 0 0 } }
+.lg-light .lg-sheet { box-shadow:0 -12px 40px rgba(17,24,39,.09) }
+.clip-view { container-type:size; -webkit-mask-image:linear-gradient(transparent,#000 12px,#000 calc(100% - 26px),transparent); mask-image:linear-gradient(transparent,#000 12px,#000 calc(100% - 26px),transparent) }
+.clip-name { animation:lg-late .5s cubic-bezier(.22,1,.36,1) both }
+.clip { position:absolute; inset:0; opacity:0; transform:translateY(14px); transition:opacity .4s ease, transform .6s cubic-bezier(.22,1,.36,1) }
 .clip-on { opacity:1; transform:none }
-.clip img { display:block; width:100%; height:auto }
-.clip-still { display:grid; place-items:center; padding:0 14px }
-.clip-on:not(.clip-still) img { animation:clip-pan var(--ms) cubic-bezier(.6,0,.25,1) both }
-@keyframes clip-pan { 0%,22% { transform:none } 84%,100% { transform:translateY(calc(-100% + 100cqh)) } }
-.clip-bar { transform-origin:left; animation:clip-bar var(--ms) linear both }
-@keyframes clip-bar { from { transform:scaleX(0) } to { transform:none } }
-@media (prefers-reduced-motion: reduce) { .clip-on:not(.clip-still) img { animation:none } }
+.clip img { display:block; width:100%; height:auto; padding-top:10px }
+.clip-on.clip-pan img { animation:clip-pan var(--ms) cubic-bezier(.6,0,.25,1) both }
+@keyframes clip-pan { 0%,24% { transform:none } 80%,100% { transform:translateY(calc(-100% + 100cqh - 24px)) } }
+@media (prefers-reduced-motion: reduce) { .clip-on.clip-pan img { animation:none } }
 @media (max-height: 740px) and (max-width: 1023px) {
-  .lg-about { margin:10px 0 4px }
-  .lg-about > p { font-size:17.5px; white-space:nowrap }
-  .lg-field input { height:54px; padding-top:18px }
-  .lg-field span { top:16px }
-  .lg-about .lg-clips { margin-top:10px }
-  .clip-view { aspect-ratio:2.5 }
+  .lg-light .lg-stage { padding-bottom:32px }
+  .lg-light .lg-sheet { padding-top:18px }
+  .lg-about { margin-top:4px }
+  .lg-made { font-size:27px }
+  .lg-about > div { margin-top:10px }
+  .clip-view { height:146px; margin-top:0 }
+  .clip-name { font-size:13px }
+  .lg-field input { height:52px; padding-top:18px }
+  .lg-field span { top:15px }
 }

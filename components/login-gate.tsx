@@ -5,7 +5,8 @@
  * login is on record for the founder's list (/admin).
  *
  * How it looks: the workshop's own drawing on dark, a clean white sheet to fill.
- * On the details step the window gives way to four short clips of the app at work.
+ * On the details step the screen takes the app's own light colour and the app is
+ * seen at work: a size, and all that comes out of it.
  *
  * It never locks a shop out for a fault that is ours: when SMS login itself is
  * down, "Continue for now" opens the app for that visit. A phone already logged
@@ -83,6 +84,7 @@ export function LoginGate() {
   if (!cloudOn() || !gated || v === "open") return null;
   if (v === "checking") return <div ref={root} id="fq-splash" className="fixed inset-0 z-[90] place-items-center" style={{ background: INK }}><Logo big /></div>;
 
+  const light = v === "details" || v === "opening";
   const save = async () => {
     setV("opening"); setMsg("");
     try {
@@ -95,10 +97,10 @@ export function LoginGate() {
   };
 
   return (
-    <div ref={root} role="dialog" aria-modal="true" aria-label="Login" className="fixed inset-0 z-[90] overflow-y-auto" style={{ background: INK }}>
+    <div ref={root} role="dialog" aria-modal="true" aria-label="Login" className={`lg-root fixed inset-0 z-[90] overflow-y-auto ${light ? "lg-light" : ""}`} style={{ background: light ? "var(--bg)" : INK }}>
       <div className="mx-auto flex min-h-full w-full flex-col lg:max-w-none lg:flex-row">
         <div className="lg-stage relative flex min-h-[210px] flex-1 flex-col overflow-hidden px-6 pb-12 pt-6 lg:p-12">
-          <Logo />
+          <Logo dark={light} />
           <div className="relative grid flex-1 place-items-center py-5">
             {v === "phone" || v === "retry" ? <div className="lg-hero flex w-full flex-col items-center gap-6 lg:gap-12"><Drawing /><Tagline /></div> : <About />}
           </div>
@@ -152,8 +154,8 @@ export function LoginGate() {
 const INK = "#12161d";
 const ready = (d: { person: string; city: string }) => d.person.trim().length >= 2 && d.city.trim().length >= 2;
 
-function Logo({ big }: { big?: boolean }) {
-  return <div className={`relative font-extrabold tracking-tight text-white ${big ? "text-4xl" : "text-[22px]"}`}>Fabri<span style={{ color: "#ff7a33" }}>Q</span></div>;
+function Logo({ big, dark }: { big?: boolean; dark?: boolean }) {
+  return <div className={`relative font-extrabold tracking-tight ${dark ? "" : "text-white"} ${big ? "text-4xl" : "text-[22px]"}`}>Fabri<span style={{ color: "#ff7a33" }}>Q</span></div>;
 }
 
 export function Spin() {
@@ -202,34 +204,38 @@ function Drawing() {
   );
 }
 
-/** What FabriQ is. The letters come out of a soft blur, drifting in from a wider
- *  spacing, one after another, as the window drawing finishes (founder 2026-12-22:
- *  professional, the way big apps do it — no tumbling). */
-function Tagline() {
-  const lines = ["Fabricator ka", "smart saathi."];
+/** Letters come out of a soft blur, drifting in from a wider spacing, one after
+ *  another (founder 2026-12-22: professional, the way big apps do it — no tumbling). */
+function Fly({ lines, from }: { lines: string[]; from: number }) {
   let n = 0;
+  return lines.map((l) => (
+    <span key={l} aria-hidden className="block whitespace-nowrap">
+      {[...l].map((ch, i) => (
+        <span key={i} className="lg-fly" style={{ "--x": `${((i - (l.length - 1) / 2) * 5).toFixed(1)}px`, animationDelay: `${from + n++ * 26}ms` } as React.CSSProperties}>{ch === " " ? "\u00a0" : ch}</span>
+      ))}
+    </span>
+  ));
+}
+
+function Tagline() {
   return (
     <div className="text-center text-white">
-      <p className="lg-line text-[29px] font-semibold leading-[1.18] tracking-[-0.022em] lg:text-[52px]" aria-label={lines.join(" ")}>
-        {lines.map((l) => (
-          <span key={l} aria-hidden className="whitespace-nowrap">
-            {[...l].map((ch, i) => (
-              <span key={i} className="lg-fly" style={{ "--x": `${((i - (l.length - 1) / 2) * 5).toFixed(1)}px`, animationDelay: `${1100 + n++ * 34}ms` } as React.CSSProperties}>{ch === " " ? "\u00a0" : ch}</span>
-            ))}
-          </span>
-        ))}
+      <p className="lg-line text-[29px] font-semibold leading-[1.18] tracking-[-0.022em] lg:text-[52px]" aria-label="Fabricator ka smart saathi.">
+        <Fly lines={["Fabricator ka", "smart saathi."]} from={1100} />
       </p>
       <p className="lg-late mt-2.5 text-[14px] lg:mt-5 lg:text-[18px]" style={{ color: "#98a2b3" }}>Sirf size daaliye. Poora hisaab taiyar.</p>
     </div>
   );
 }
 
-/** Who the person is giving their details to: made for their trade, and what it does, shown. */
+/** Who the person is giving their details to: made for their trade, and what it does, happening right here. */
 function About() {
   return (
-    <div className="lg-about w-full -my-3 max-w-[360px] text-white lg:my-0 lg:max-w-[560px]">
-      <p className="lg-in text-balance text-[24px] font-semibold leading-[1.2] tracking-[-0.02em] lg:text-[42px]">Made for Indian aluminium workshops</p>
-      <div className="lg-in lg-clips mt-4 lg:mt-10" style={{ animationDelay: "150ms" }}><AppClips /></div>
+    <div className="lg-about w-full max-w-[380px] lg:max-w-[600px]" style={{ color: "var(--ink)" }}>
+      <p className="lg-made text-[33px] font-bold leading-[1.1] tracking-[-0.032em] lg:text-[60px]" aria-label="Made for Indian aluminium workshops">
+        <Fly lines={["Made for Indian", "aluminium workshops"]} from={100} />
+      </p>
+      <div className="mt-5 lg:mt-10"><AppClips /></div>
     </div>
   );
 }
