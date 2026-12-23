@@ -10,6 +10,7 @@
  * files fetched only when needed; anything typed that is not on it is kept as typed.
  */
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 interface Meta { states: string[]; districts: [string, number][] }
 type Row = [name: string, district: number, rank: number];
@@ -204,36 +205,38 @@ export function CityInput({ label, value, onChange }: { label: string; value: st
     return () => window.clearTimeout(t);
   }, [value]);
 
-  // a tap anywhere else closes the list and the card
+  // a tap anywhere else closes the list
   useEffect(() => {
-    if (!open && !offer) return;
-    const off = (e: PointerEvent) => { if (box.current && !box.current.contains(e.target as Node)) { setOpen(false); setOffer(false); } };
+    if (!open) return;
+    const off = (e: PointerEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
     document.addEventListener("pointerdown", off);
     return () => document.removeEventListener("pointerdown", off);
-  }, [open, offer]);
+  }, [open]);
 
   const shown = open && list.length > 0 && !list.some((p) => placeText(p) === value);
   /** The box at the top of the screen, so the list under it is clear of the keyboard. */
   const bringUp = () => window.setTimeout(() => input.current?.scrollIntoView({ block: "start", behavior: "smooth" }), 260);
   // the list opening under the box: lift the box up again so the list shows above the keyboard
-  useEffect(() => { if (shown || offer) bringUp(); }, [shown, offer]);
+  useEffect(() => { if (shown) bringUp(); }, [shown]);
 
   const pick = (p: Place) => { onChange(placeText(p)); setOpen(false); setList([]); setNote(""); setOffer(false); };
+  /** "I'll type it": the sheet goes, the keyboard comes back to the box. */
+  const typeIt = () => { setOffer(false); setAsked(); window.setTimeout(() => input.current?.focus(), 30); };
 
 
   const locate = () => {
-    setOffer(false); setAsked();
-    if (!("geolocation" in navigator)) { setNote("Is phone mein location nahi hai. Shehar ka naam likhiye."); return; }
+    setAsked();
+    if (!("geolocation" in navigator)) { setOffer(false); setNote("Is phone mein location nahi hai. Shehar ka naam likhiye."); return; }
     setLocating(true); setNote("");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         void nearest(pos.coords.latitude, pos.coords.longitude)
           .then((p) => { if (p) pick(p); else setNote("Aas-paas koi shehar nahi mila. Naam likhiye."); })
           .catch(() => setNote("Internet nahi mila. Shehar ka naam likhiye."))
-          .finally(() => setLocating(false));
+          .finally(() => { setLocating(false); setOffer(false); });
       },
       (err) => {
-        setLocating(false);
+        setLocating(false); setOffer(false);
         setNote(err.code === err.PERMISSION_DENIED
           ? "Location band hai. Phone ki settings mein on karein, ya shehar ka naam likhiye."
           : "Location nahi mili. Shehar ka naam likhiye.");
@@ -249,6 +252,7 @@ export function CityInput({ label, value, onChange }: { label: string; value: st
       const st = await navigator.permissions?.query({ name: "geolocation" as PermissionName });
       if (st?.state === "denied") return;
     } catch { /* no permissions API: offer anyway */ }
+    input.current?.blur(); // the keyboard goes down for the sheet
     setOffer(true);
   };
 
@@ -257,7 +261,7 @@ export function CityInput({ label, value, onChange }: { label: string; value: st
       <label className="lg-field relative block">
         <input ref={input} value={value} placeholder=" " autoComplete="off" autoCapitalize="words" maxLength={80} enterKeyHint="go" required
           role="combobox" aria-expanded={shown} aria-controls="city-list" aria-autocomplete="list"
-          onFocus={() => { setOpen(true); bringUp(); void meta().catch(() => {}); void maybeOffer(); }}
+          onFocus={() => { setOpen(true); bringUp(); void meta().catch(() => {}); if (!offer) void maybeOffer(); }}
           onChange={(e) => { onChange(e.target.value); setOpen(true); setNote(""); setOffer(false); }}
           onKeyDown={(e) => {
             if (!shown) return;
@@ -269,21 +273,8 @@ export function CityInput({ label, value, onChange }: { label: string; value: st
         <span>{label}</span>
       </label>
 
-      {offer && !value.trim() && (
-        <div className="city-ask" role="dialog" aria-label="Location se shehar bhariye">
-          <div className="flex items-start gap-3">
-            <span className="city-ask-pin"><Pin size={20} /></span>
-            <div className="min-w-0">
-              <b>Location on karein?</b>
-              <p>Aapka shehar apne aap bhar jayega</p>
-            </div>
-          </div>
-          <div className="mt-3 flex gap-2">
-            <button type="button" onPointerDown={(e) => e.preventDefault()} onClick={locate} className="city-ask-yes">Location on karein</button>
-            <button type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => { setOffer(false); setAsked(); input.current?.focus(); }} className="city-ask-no">Khud likhunga</button>
-          </div>
-        </div>
-      )}
+      {offer && !value.trim() && typeof document !== "undefined" && createPortal(
+        <LocationSheet busy={locating} onYes={locate} onNo={typeIt} />, document.body)}
 
       {shown && (
         <ul id="city-list" role="listbox" className="city-list">
@@ -301,13 +292,59 @@ export function CityInput({ label, value, onChange }: { label: string; value: st
         </ul>
       )}
 
-      {!offer && !shown && (
+      {!shown && (
         <button type="button" onClick={locate} disabled={locating} className="city-here">
           <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="12" cy="12" r="3.5" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="8" /></svg>
           {locating ? "Location dhoondh rahe hain…" : "Meri location se bhariye"}
         </button>
       )}
       {note && <p role="status" className="mt-1 text-[13px] font-semibold" style={{ color: "var(--ink-3)" }}>{note}</p>}
+    </div>
+  );
+}
+
+/**
+ * Asking for the location the way good apps do (founder 2026-12-23): a sheet of its own
+ * over a dimmed screen, what it is for in plain words, that the location is not kept,
+ * one clear button and a way out. The phone's own permission question comes after.
+ */
+function LocationSheet({ busy, onYes, onNo }: { busy: boolean; onYes: () => void; onNo: () => void }) {
+  const yes = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    yes.current?.focus({ preventScroll: true });
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !busy) onNo(); };
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [busy, onNo]);
+  return (
+    <div className="loc-wrap" role="presentation" onPointerDown={(e) => { if (e.target === e.currentTarget && !busy) onNo(); }}>
+      <div className="loc-sheet" role="dialog" aria-modal="true" aria-labelledby="loc-title" aria-describedby="loc-text">
+        <div className="loc-grab" aria-hidden />
+        <div className="loc-art" aria-hidden>
+          <span className="loc-ring" /><span className="loc-ring loc-ring-2" />
+          <span className="loc-dot">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7.5 7.5 0 0 0-7.5 7.5c0 5.6 6.4 11.5 6.7 11.8a1.2 1.2 0 0 0 1.6 0c.3-.3 6.7-6.2 6.7-11.8A7.5 7.5 0 0 0 12 2Zm0 10.3a2.8 2.8 0 1 1 0-5.6 2.8 2.8 0 0 1 0 5.6Z" /></svg>
+          </span>
+        </div>
+        <h2 id="loc-title" className="loc-title">Apna shehar location se bhariye</h2>
+        <p id="loc-text" className="loc-text">Ek tap mein FabriQ aapka shehar, zila aur rajya khud bhar dega.</p>
+        <ul className="loc-points">
+          <li>
+            <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+            Likhne ki zaroorat nahi, galti ka dar nahi
+          </li>
+          <li>
+            <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="11" width="14" height="9.5" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+            Sirf shehar ke liye. Aapki location save nahi hoti
+          </li>
+        </ul>
+        <button ref={yes} type="button" className="lg-btn loc-yes" onClick={onYes} disabled={busy}>
+          {busy
+            ? <><span aria-hidden className="lg-spin inline-block h-[18px] w-[18px] rounded-full border-2 border-white/35 border-t-white" /> Shehar dhoondh rahe hain</>
+            : <><svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="12" cy="12" r="3.5" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="8" /></svg> Location on karein</>}
+        </button>
+        <button type="button" className="loc-no" onClick={onNo} disabled={busy}>Nahi, main khud likhunga</button>
+      </div>
     </div>
   );
 }
