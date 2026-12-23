@@ -305,8 +305,8 @@ export function CityInput({ label, value, onChange }: { label: string; value: st
 
 /**
  * Asking for the location the way good apps do (founder 2026-12-23): a sheet of its own
- * over a dimmed screen, what it is for in plain words, that the location is not kept,
- * one clear button and a way out. The phone's own permission question comes after.
+ * over a dimmed screen, one line on what it is for, one clear button and a way out
+ * (simple and clean, no extra lines). The phone's own permission question comes after.
  */
 function LocationSheet({ busy, onYes, onNo }: { busy: boolean; onYes: () => void; onNo: () => void }) {
   const yes = useRef<HTMLButtonElement>(null);
@@ -327,17 +327,7 @@ function LocationSheet({ busy, onYes, onNo }: { busy: boolean; onYes: () => void
           </span>
         </div>
         <h2 id="loc-title" className="loc-title">Apna shehar location se bhariye</h2>
-        <p id="loc-text" className="loc-text">Ek tap mein FabriQ aapka shehar, zila aur rajya khud bhar dega.</p>
-        <ul className="loc-points">
-          <li>
-            <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-            Likhne ki zaroorat nahi, galti ka dar nahi
-          </li>
-          <li>
-            <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="11" width="14" height="9.5" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
-            Sirf shehar ke liye. Aapki location save nahi hoti
-          </li>
-        </ul>
+        <p id="loc-text" className="loc-text">Aapka shehar apne aap bhar jayega</p>
         <button ref={yes} type="button" className="lg-btn loc-yes" onClick={onYes} disabled={busy}>
           {busy
             ? <><span aria-hidden className="lg-spin inline-block h-[18px] w-[18px] rounded-full border-2 border-white/35 border-t-white" /> Shehar dhoondh rahe hain</>
