@@ -197,7 +197,7 @@ h1, h2, h3, .display { font-family: var(--font-display); letter-spacing: -0.01em
 }
 /* the app at work on the details step (components/app-clips.tsx): no frame, the edges fade into the page */
 .lg-root { transition:background .5s ease }
-.lg-light .lg-stage::before { display:none }
+.lg-light .lg-stage::before { display:none } /* one even dark behind the app at work, as in its pictures */
 @media (max-width: 1023px) { .lg-light .lg-stage { padding-bottom:34px } .lg-light .lg-stage > div:last-child { padding:8px 0 0 } }
 .lg-light .lg-sheet { box-shadow:0 -12px 40px rgba(17,24,39,.09) }
 .clip-view { container-type:size; -webkit-mask-image:linear-gradient(transparent,#000 12px,#000 calc(100% - 26px),transparent); mask-image:linear-gradient(transparent,#000 12px,#000 calc(100% - 26px),transparent) }
