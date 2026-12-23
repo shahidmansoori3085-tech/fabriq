@@ -22,6 +22,7 @@ import { loadShop } from "@/lib/shop";
 import { markNews } from "@/lib/track";
 import { PhoneLogin } from "@/components/phone-login";
 import { AppClips, preloadClips } from "@/components/app-clips";
+import { CityInput } from "@/components/city-input";
 
 const GATED = new Set(["/", "/quote", "/studio"]);
 
@@ -124,7 +125,7 @@ export function LoginGate() {
               <div className="mt-6 flex flex-col gap-3">
                 <Line label="Your name" value={d.person} auto="name" onChange={(person) => setD({ ...d, person })} />
                 <Line label="Firm name" optional value={d.firm} auto="organization" onChange={(firm) => setD({ ...d, firm })} />
-                <Line label="City" value={d.city} auto="address-level2" onChange={(city) => setD({ ...d, city })} last />
+                <CityInput label="City" value={d.city} onChange={(city) => setD({ ...d, city })} />
               </div>
               {msg && <p role="alert" className="mt-3 text-sm font-semibold" style={{ color: "var(--bad)" }}>{msg}</p>}
               <button type="submit" disabled={!ready(d) || v === "opening"} className="lg-btn mt-6">
