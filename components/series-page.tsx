@@ -25,7 +25,10 @@ import WindowDrawing, { type Pick } from "@/components/studio-drawing";
 import OpeningPic from "@/components/opening-pic";
 import { FixToggle } from "@/components/fix-toggle";
 import { SizeNote } from "@/components/size-note";
-import { HardwareTab } from "@/components/studio/hardware";
+import { HardwareSetup } from "@/components/hardware-panel";
+import { hwGroups, savedSet, saveSet, standardSet } from "@/lib/hardware";
+import { buildJobItem } from "@/lib/engine/quick-item";
+import { sameZSections } from "@/lib/studio/z-cuts";
 import { Seg, SectionTitle, Sheet } from "@/components/studio-ui";
 
 interface Option { key: string; title: string; sub?: string; pic?: React.ReactNode }
@@ -95,7 +98,7 @@ export function SeriesPage({ base, lib, unit, onUnit, onSave, onReload, onReset,
   if (base === "normal-18" || base === "normal-18-60") ask("section", "Shutter kis pipe ka banega?", [
     { key: "normal-18", title: "1½″ × ¾″", pic: handlePic("normal-18") }, { key: "normal-18-60", title: "2½″ × ¾″", pic: handlePic("normal-18-60") },
   ], NORMAL);
-  if (base === "z-40" && !mine) ask("zProfile", "Z section kaunsa lagega?", [{ key: "light", title: "Small 40×40" }, { key: "heavy", title: "Big 40×55" }]);
+  if (base === "z-40" && sameZSections(sys, std)) ask("zProfile", "Z section kaunsa lagega?", [{ key: "light", title: "Small 40×40" }, { key: "heavy", title: "Big 40×55" }]);
   for (const x of otherSwitches(sys)) ask(`opt:${x.id}`, x.label, x.options.map((o) => ({ key: o.value, title: o.label })));
   if (canShare(sys) && sys.layouts.some((l) => l.mixes.some((m) => glassOf(m) >= 3))) ask("opening", "3 glass wali window kitni khulegi?", [
     { key: "50", title: "50% opening", sub: "Har shutter = window ka ½", pic: <OpeningPic share={false} /> },
@@ -119,12 +122,15 @@ export function SeriesPage({ base, lib, unit, onUnit, onSave, onReload, onReset,
     options: x.options.map((o) => ({ key: o.value, title: o.label.split(" — ")[1] ?? o.label, pic: x.id.startsWith("pick_") ? shapePic(o.value) : undefined })),
   });
 
+  // the same hardware set a job's Hardware tab uses, counted here for one sample window
+  const hw = hwGroups([buildJobItem(1, "window", inches(60), inches(48), 1, base === "z-40" ? { system: "z_section" } : { system: `studio:${base}`, tracks: String(lay3.tracks), mix: wayMix })])[0];
+  const hwList = savedSet(hw.key) ?? standardSet(hw);
+
   const saveWay = (w: Way, pick: string, fix: boolean) => {
     if (w.kind === "always") { if (pick !== w.pick) onSave({ ...sys, switches: sys.switches.map((x) => (x.id === w.id ? { ...x, default: pick } : x)) }); }
     else setWay(w.base, w.id, { fix, pick });
     setWayOpen(null); setSaved((n) => n + 1);
   };
-  const changed = rows.some((r) => !same(r.value, r.standard));
 
   return (
     <div>
@@ -200,13 +206,13 @@ export function SeriesPage({ base, lib, unit, onUnit, onSave, onReload, onReset,
       <button type="button" onClick={() => setHardware(true)} className="card mt-5 flex w-full items-center gap-3 px-4 py-3.5 text-left">
         <span className="min-w-0 flex-1">
           <span className="block text-[15px] font-semibold">Hardware</span>
-          <span className="block truncate text-xs" style={{ color: "var(--ink-3)" }}>{sys.extras.map((x) => x.name.split(" /")[0]).join(", ") || "None yet"}</span>
+          <span className="block truncate text-xs" style={{ color: "var(--ink-3)" }}>{hwList.map((x) => x.name.split(" /")[0]).join(", ") || "Abhi set nahi hai"}</span>
         </span>
         <Chevron />
       </button>
       {mine && (
         <button type="button" className="mt-4 w-full py-3 text-sm font-semibold" style={{ color: "var(--ink-3)" }}
-          onClick={() => { if (window.confirm(`${std.name}: cut sizes, sections aur hardware FabriQ ke standard par aa jayenge.${changed ? " Aapke badle hue size hat jayenge." : ""}\n\nPurane jobs nahi badlenge.`)) { onReset(); setSaved((n) => n + 1); } }}>
+          onClick={() => { if (window.confirm(`${std.name}: cut sizes aur banane ka tarika FabriQ ke standard par aa jayenge.\n\nPurane jobs nahi badlenge.`)) { onReset(); setSaved((n) => n + 1); } }}>
           Reset to standard
         </button>
       )}
@@ -223,7 +229,9 @@ export function SeriesPage({ base, lib, unit, onUnit, onSave, onReload, onReset,
         onSave={(next) => { onSave(next); setCut(null); }} onClose={() => setCut(null)} />}
 
       {sizing && <WindowSheet sys={sys} win={{ ...win, sw: job.switches ?? {} }} onClose={() => setSizing(false)} onSave={(w) => { setWin(w); setSizing(false); }} />}
-      {hardware && <Sheet title="Hardware" sub={std.name} onClose={() => setHardware(false)}><HardwareTab sys={sys} onChange={onSave} /></Sheet>}
+      {hardware && <Sheet title={`Hardware · ${std.name}`} onClose={() => setHardware(false)}>
+        <HardwareSetup g={hw} start={hwList} example="5 ft × 4 ft window" onSave={(l) => { saveSet(hw.key, l); setHardware(false); }} />
+      </Sheet>}
     </div>
   );
 }

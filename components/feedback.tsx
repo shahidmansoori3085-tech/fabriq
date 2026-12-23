@@ -16,6 +16,10 @@ const REASONS: [string, string][] = [
   ["other", "Kuch aur"],
 ];
 
+const Icon = ({ d }: { d: string }) => (
+  <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+);
+
 /** A wrong cut can be fixed in a minute on the window drawing (founder 2026-11-18). */
 function FixYourself({ href, name }: { href: string; name: string }) {
   return (
@@ -24,8 +28,8 @@ function FixYourself({ href, name }: { href: string; name: string }) {
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" /></svg>
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-bold">Fix the cuts yourself</span>
-        <span className="block text-xs leading-snug" style={{ color: "var(--ink-3)" }}>Open {name}, tap the pipe on the drawing, press − or +. Every next job uses your cut.</span>
+        <span className="block text-sm font-bold">Cut size khud theek karein</span>
+        <span className="block text-xs leading-snug" style={{ color: "var(--ink-3)" }}>{name} kholein, jo size galat hai use badlein. Aage har job me wahi lagega.</span>
       </span>
       <span aria-hidden className="text-lg" style={{ color: "var(--ink-3)" }}>›</span>
     </a>
@@ -49,7 +53,7 @@ export function FeedbackCard({ system, jobKey, fix }: {
   if (state === "done") {
     return (
       <div className="no-print card px-4 py-3 text-sm" style={{ color: "var(--ink-2)" }}>
-        <div className="text-center">🙏 Shukriya! Aapki baat se FabriQ aur sahi banega.</div>
+        <div className="text-center">Shukriya! Aapki baat se FabriQ aur sahi banega.</div>
         {wrong && fix && <FixYourself {...fix} />}
       </div>
     );
@@ -62,14 +66,14 @@ export function FeedbackCard({ system, jobKey, fix }: {
       {state === "ask" ? (
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button onClick={() => { markFeedback("ok", system); finish(); }}
-            className="rounded-[var(--radius)] py-3 text-sm font-bold"
+            className="flex items-center justify-center gap-2 rounded-[var(--radius)] py-3 text-sm font-bold"
             style={{ background: "var(--good-soft)", color: "var(--good)", border: "1px solid #bbf7d0" }}>
-            👍 Sahi hai
+            <Icon d="M5 12.5l4.5 4.5L19 7.5" />Sahi hai
           </button>
           <button onClick={() => setState("why")}
-            className="rounded-[var(--radius)] py-3 text-sm font-bold"
+            className="flex items-center justify-center gap-2 rounded-[var(--radius)] py-3 text-sm font-bold"
             style={{ background: "#fef2f2", color: "var(--bad)", border: "1px solid #fecaca" }}>
-            👎 Galat hai
+            <Icon d="M7 7l10 10M17 7L7 17" />Galat hai
           </button>
         </div>
       ) : (

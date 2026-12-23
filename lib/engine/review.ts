@@ -155,7 +155,7 @@ export function reviewEstimate(items: JobItem[], list: MaterialList): ReviewResu
     findings.push({
       severity: "suggestion",
       category: "hardware",
-      message: `Hinges, friction stays and handles are not in this list — Z-section hardware is ordered separately. This job needs it for ${zLeaves} openable Z-section ${zLeaves > 1 ? "leaves" : "leaf"}.`,
+      message: `Hinges, friction stay aur handle is list me nahi hain. Hardware me jod lein: ${zLeaves} khulne wal${zLeaves > 1 ? "e" : "a"} shutter.`,
     });
   }
 

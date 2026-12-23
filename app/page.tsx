@@ -33,9 +33,10 @@ import { FixToggle } from "@/components/fix-toggle";
 import { SizeNote } from "@/components/size-note";
 import { SIZE_EXAMPLE, sizeWords } from "@/lib/engine/size-words";
 import OpeningPic from "@/components/opening-pic";
+import { sameZSections, zCuts } from "@/lib/studio/z-cuts";
 import { NORMAL, canShare, fixedChoices, fixedWay, glassOf, meetChoices, meetFor, otherSwitches, parseSw, setWay } from "@/lib/studio/ways";
 import { shapeOf } from "@/lib/studio/shapes";
-import { BUILT_IN_PROFILES } from "@/lib/studio/templates";
+import { BUILT_IN_PROFILES, TEMPLATES } from "@/lib/studio/templates";
 import { evaluate } from "@/lib/studio/evaluate";
 import { markInstalls, markMade, markSource, markStep, markVisitor } from "@/lib/track";
 import { takeCarriedJob } from "@/lib/inapp";
@@ -49,7 +50,7 @@ import { reviewEstimate } from "@/lib/engine/review";
 import type {
   JobItem, MaterialList, OpeningType, PackedBar, CutPiece, ReviewFinding,
 } from "@/lib/engine/types";
-import { CuttingGuide, MiniElevation, PartitionGapPicture, DoorScopePicture } from "@/components/diagrams";
+import { MiniElevation, PartitionGapPicture, DoorScopePicture } from "@/components/diagrams";
 import { SectionProfile, hasImage, imageSrc } from "@/components/section-profiles";
 import { DotsMenu, SystemSheet, SectionSheet } from "@/components/details";
 import { loadLibrary as loadStudioLibrary, findProfile as findStudioProfile } from "@/lib/studio/store";
@@ -67,7 +68,7 @@ import { FeedbackCard } from "@/components/feedback";
 import { QuoteForm } from "@/components/quote-form";
 import { readCarry, clearCarry, takeOpenJob, patchQuote, loadQuotes, quickPricing, quoteTotals, inr, stageOf, STAGE_NAME, type QuoteCarry, type CarryGroup } from "@/lib/quote";
 import { WhatsNewQuote } from "@/components/whats-new";
-import { Job3DCard } from "@/components/job-3d";
+import { Job3DCard, has3D } from "@/components/job-3d";
 import { HardwarePanel } from "@/components/hardware-panel";
 import { loadDefaults, loadJob, rateKind, saveDefaults, saveJob, sqftOf, type QuoteDefaults, type QuoteJob } from "@/lib/quote";
 import { SeriesCheck, leaveList } from "@/components/series-check";
@@ -118,6 +119,8 @@ interface Opts {
   partSheetFt: string;
   /** "1": ask every question about how it is made again for this window, though the shop fixed its answers */
   checkAgain: string;
+  /** this window's own version of its series (JSON), when an answer was for it alone */
+  own: string;
 }
 
 const DEFAULT_OPTS: Opts = {
@@ -125,7 +128,7 @@ const DEFAULT_OPTS: Opts = {
   zType: "openable", zComboDir: "top", zFixedFt: "2", zSash: "2", zSize: "light",
   palla: "60", chokhat: "needed", doorMix: "SSS", doorCenters: "2", zDoorCenters: "0",
   doorSys: "normal", partSys: "spdp",
-  partDoor: "no", partDoorW: "3", partDoorH: "7", partBayFt: "2.5", partRowFt: "3.5", partSheetFt: "0", checkAgain: "",
+  partDoor: "no", partDoorW: "3", partDoorH: "7", partBayFt: "2.5", partRowFt: "3.5", partSheetFt: "0", checkAgain: "", own: "",
 };
 
 type Opt = [value: string, label: string];
@@ -152,7 +155,7 @@ const Z_DIR_NAME: Record<string, string> = {
 const PALLA: Opt[] = [["60", "63 × 25"], ["75", "75 × 25"], ["50", "50 × 25"]];
 const CHOKHAT: Opt[] = [["needed", "Frame + Shutter"], ["existing", "Shutter only"]];
 /** Center rails across a door shutter; panels = rails + 1. */
-const DOOR_CENTERS: Opt[] = [["0", "None"], ["1", "1 rail"], ["2", "2 rails"], ["3", "3 rails"], ["4", "4 rails"]];
+const DOOR_CENTERS: Opt[] = [["0", "Bina center"], ["1", "1 center"], ["2", "2 center"], ["3", "3 center"], ["4", "4 center"]];
 
 /** The door's panels, top to bottom. What fills them does not change the
  *  aluminium, so it is not asked: every panel is sheet (founder, 2026-10-30 —
@@ -192,12 +195,16 @@ function metaFor(type: OpeningType, o: Opts): Record<string, string> {
   }
   if (o.sys === "z_section") {
     const m: Record<string, string> = { system: "z_section", zType: o.zType, zSize: o.zSize };
+    const mine = systemForWindow("z-40"), std = TEMPLATES.find((t) => t.id === "z-40");
+    const cuts = mine && std && mine !== std ? zCuts(mine, std) : null;
+    if (cuts) m.zCut = JSON.stringify(cuts);
     if (o.zType === "openable" || o.zType === "combo") m.zSashCount = o.zSash;
     if (o.zType === "combo") { m.zComboDir = o.zComboDir; m.zFixedFt = o.zFixedFt; }
     return m;
   }
   if (o.sys.startsWith("studio:")) {
     const m: Record<string, string> = { system: o.sys, tracks: o.tracks, mix: o.mix };
+    if (o.own) { m.studio = o.own; m.ownWays = "1"; }
     if (o.studioSw !== "{}") m.studioSwitches = o.studioSw;
     if (o.studioPer !== "[]") m.studioPerShutter = o.studioPer;
     if (o.opening && glassOf(o.mix) >= 3) m.shutterSplit = o.opening === "66" ? "equal" : "half";
@@ -236,7 +243,10 @@ function windowChoices(kind: string): WinChoice[] {
     const draft = draftOf(w.id);
     const sub = draft ? (changed ? "Your new change is a draft · using your last finished cuts" : "Your change is a draft · using FabriQ's cuts")
       : changed ? "Customised by you" : sec?.[1] ?? "";
-    out.push({ base: w.id, sys: changed ? `studio:${sys!.id}` : w.engine ?? `studio:${w.id}`, title: sec?.[0] ?? sys?.name ?? w.id, sub, pic: sys });
+    // Casement Z with only its cuts changed stays with the engine: fixed glass and all its questions
+    const std = TEMPLATES.find((t) => t.id === w.id);
+    const engine = changed && !(w.engine === "z_section" && std && sameZSections(sys!, std)) ? undefined : w.engine;
+    out.push({ base: w.id, sys: changed && !engine ? `studio:${sys!.id}` : engine ?? `studio:${w.id}`, title: sec?.[0] ?? sys?.name ?? w.id, sub, pic: sys });
   }
   // the shop's own systems that are not one of the above: under their kind, or under "My own"
   const offered = new Set(WINDOW_SYSTEMS.map((w) => w.id));
@@ -274,11 +284,11 @@ function sysPatch(sys: WinSys): Partial<Opts> {
     const ls = studioSystem(sys.slice(7))?.layouts;
     // a window from a quotation keeps its track count where this system is made in it
     const l = (answered.tracks && ls?.find((x) => String(x.tracks) === answered.tracks)) || ls?.[0];
-    return { sys, tracks: String(l?.tracks ?? 2), mix: l?.mixes[0] ?? "GG", studioSw: "{}", studioPer: "[]" };
+    return { sys, tracks: String(l?.tracks ?? 2), mix: l?.mixes[0] ?? "GG", studioSw: "{}", studioPer: "[]", own: "" };
   }
-  if (sys === "z_section") return { sys };
+  if (sys === "z_section") return { sys, own: "" };
   const t = answered.tracks && MIXES[answered.tracks] ? answered.tracks : "2";
-  return { sys, tracks: t, mix: MIXES[t][0][0] };
+  return { sys, tracks: t, mix: MIXES[t][0][0], own: "" };
 }
 
 /** The shutter mixes of a track count this system can cut with these choices (a 4-track with no frame section is not offered). */
@@ -305,6 +315,7 @@ function optsFromItem(it: JobItem): Opts {
   } else if (it.system === "studio") {
     o.sys = `studio:${m.studioId}`;
     pick("tracks", m.tracks); pick("mix", m.mix); pick("studioSw", m.studioSwitches); pick("studioPer", m.studioPerShutter);
+    if (m.ownWays && m.studio) o.own = m.studio;
     pick("domalFix", m.domalFix); pick("domalFixFt", m.domalFixFt);
   } else if (it.system === "z_section") {
     o.sys = "z_section";
@@ -911,9 +922,12 @@ function fixedSteps(o: Opts): StepId[] {
 /** The check pages come before the size while a question of this series is open (not answered
  *  yet, or set to ask every time). */
 const checkStep = (o: Opts): StepId[] => {
-  const b = checkBase(o);
-  return b && (o.checkAgain === "1" || checkNeeded(b, o.mix)) ? ["check"] : [];
+  const b = checkBase(o), sys = checkSystem(o);
+  const switches = o.sys.startsWith("studio:") ? parseSw(o.studioSw) : undefined;
+  return b && sys && checkNeeded(sys, b, { tracks: parseInt(o.tracks, 10) || 2, mix: o.mix, switches }, o.checkAgain === "1") ? ["check"] : [];
 };
+/** The series as the shop has it now, for its check pages. */
+const checkSystem = (o: Opts) => (o.sys.startsWith("studio:") ? studioSystem(o.sys.slice(7)) : checkBase(o) ? systemForWindow(checkBase(o)!) : undefined);
 
 /** The size screen names what is measured, so a partition's size never
  *  reads like the door size asked just before it. */
@@ -1400,6 +1414,9 @@ function JobScreen({
   /* ————— the add / edit flow ————— */
   if (flow) {
     const i = steps.indexOf(flow.step);
+    // counted from the first page this flow really asked, not from the tile on the home screen
+    const from = Math.max(0, steps.indexOf(flow.start));
+    const shownSteps = steps.slice(from);
     const pick = (t: OpeningType) => { setType(t); choose({}, true, t); };
     // What is being added, named in the header. A partition's panels are not
     // chosen yet, so it is named by its door only.
@@ -1453,15 +1470,15 @@ function JobScreen({
           <div className="min-w-0 flex-1">
             <div className="truncate text-xs font-semibold" style={{ color: "var(--ink-3)" }}>
               {/* what is being made is named once its questions are answered — before that it would name defaults */}
-              {i >= steps.indexOf("size") ? liveLabel : flow.editing ? `Editing ${flow.editing}` : `New ${type}`} · Step {i + 1}
+              {i >= steps.indexOf("size") ? liveLabel : flow.editing ? `Editing ${flow.editing}` : `New ${type}`} · Step {Math.max(1, i - from + 1)}
             </div>
             <h1 className="text-lg font-bold leading-snug">{flow.step === "size" ? sizeTitle(type, o) : flow.step === "zSash" && zMiddle ? "Har taraf kitne shutter?" : flow.step === "check" && checkQ ? checkQ : STEP_TITLE[flow.step]}</h1>
           </div>
           <button onClick={leave} className="text-sm font-semibold" style={{ color: "var(--ink-3)" }}>Cancel</button>
         </div>
         <div className="flex gap-1">
-          {steps.map((s, k) => (
-            <span key={s} className="h-1 flex-1 rounded-full" style={{ background: k <= i ? "var(--accent)" : "var(--line)" }} />
+          {shownSteps.length > 1 && shownSteps.map((s, k) => (
+            <span key={s} className="h-1 flex-1 rounded-full" style={{ background: k <= i - from ? "var(--accent)" : "var(--line)" }} />
           ))}
         </div>
 
@@ -1813,20 +1830,19 @@ function JobScreen({
                 )}
                 <PartitionGapPicture item={shape} axis={vertical ? "v" : "h"} maxH={180} />
                 <div className="text-center text-sm font-bold tabnum">
-                  {n} equal panels {vertical ? "across" : "high"} · {formatFtIn(gap)} each
+                  {n} khane · har ek {sizeWords(gap, "ft")}
                 </div>
               </div>
             </div>
             {splits.length > 0 && (
-              <div className="card flex flex-col gap-2 p-3" style={{ background: "var(--warn-soft)" }}>
-                <div className="text-xs font-semibold" style={{ color: "var(--warn)" }}>
-                  {formatFtIn(feet(wantFt))} does not divide {vertical && grid?.hasDoor ? `the glass part (${formatFtIn(feet(span))})` : formatFtIn(vertical ? shape.width : shape.height)} equally — choose:
-                </div>
+              <div className="card flex flex-col gap-2 p-3">
+                <div className="text-sm font-bold">Barabar khane kitne rakhein?</div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {splits.map((k) => (
                     <button key={k} onClick={() => setGap(vertical ? "bay" : "row", String(Math.round((span / k) * 10000) / 10000))}
-                      aria-pressed={n === k} className={`chip px-2 py-2 text-sm tabnum ${n === k ? "selected" : ""}`}>
-                      {k} panels · {formatFtIn(cellOf(k))}
+                      aria-pressed={n === k} className={`chip px-2 py-2.5 text-sm font-bold tabnum ${n === k ? "selected" : ""}`}>
+                      {k} khane
+                      <span className="mt-0.5 block text-xs font-normal" style={{ color: "var(--ink-3)" }}>{sizeWords(cellOf(k), "ft")}</span>
                     </button>
                   ))}
                 </div>
@@ -1843,16 +1859,16 @@ function JobScreen({
               onChange={(v) => setGap(vertical ? "bay" : "row", v)}
             />
             {vertical ? (
-              <button onClick={() => go("partRows")} className="btn-primary w-full py-3.5">Next — horizontal lines</button>
+              <button onClick={() => go("partRows")} className="btn-primary w-full py-3.5">Next</button>
             ) : lastPart ? (
               <button onClick={() => finish()} className="btn-primary w-full py-3.5">{doneLabel}</button>
             ) : (
               <>
                 <button onClick={nextPartition} className="btn-primary w-full py-3.5">
-                  Next — partition {part + 2} of {readyIdx.length}
+                  Next: partition {part + 2} of {readyIdx.length}
                 </button>
                 <button onClick={sameForRest} className="btn-ghost w-full py-3 text-sm">
-                  Same lines for the rest — add all
+                  Baaki sab me bhi yahi rakhein
                 </button>
               </>
             )}
@@ -1861,15 +1877,17 @@ function JobScreen({
 
         {flow.step === "check" && (() => {
           const b = checkBase(o);
-          const sys = o.sys.startsWith("studio:") ? studioSystem(o.sys.slice(7)) : b ? systemForWindow(b) : undefined;
+          const sys = checkSystem(o);
           if (!b || !sys) return null;
           return (
             <CheckWindow key={`${o.sys}-${o.tracks}-${o.mix}`} sys={sys} base={b} tracks={parseInt(o.tracks, 10) || 2} mix={o.mix}
-              switches={o.sys.startsWith("studio:") ? parseSw(o.studioSw) : {}} all={o.checkAgain === "1"} onQuestion={setCheckQ}
+              switches={o.sys.startsWith("studio:") ? parseSw(o.studioSw) : {}} once={o.checkAgain === "1"} onQuestion={setCheckQ}
               perShutter={o.sys.startsWith("studio:") ? (() => { try { return JSON.parse(o.studioPer) as Record<string, string>[]; } catch { return []; } })() : []}
-              onDone={(sysId) => {
+              onDone={(sysId, own) => {
                 // straight on to the size: the steps may have just dropped "check" (choices saved)
-                choose({ ...(sysId ? { sys: sysId as WinSys, studioSw: o.sys.startsWith("studio:") ? o.studioSw : "{}" } : {}) }, false);
+                // answers for this window alone travel with it, as its own version of the series
+                const to = sysId ?? (own && !o.sys.startsWith("studio:") ? `studio:${own.id}` : null);
+                choose({ ...(to ? { sys: to as WinSys, ...(o.sys.startsWith("studio:") ? {} : { studioSw: "{}", studioPer: "[]" }) } : {}), own: own ? JSON.stringify(own) : "" }, false);
                 go("size");
               }} />
           );
@@ -1926,7 +1944,7 @@ function JobScreen({
             )}
             {/* the next step sits right under the sizes, where the eye already is */}
             <button onClick={sizesDone} disabled={!allReady} className="btn-primary mt-1 w-full py-3 text-[15px]">
-              {!readyCount ? "Enter width and height" : afterSize.length ? `Next — ${plural(readyPieces, "partition")} →` : `${doneLabel} →`}
+              {!readyCount ? "Enter width and height" : afterSize.length ? "Next" : `${doneLabel} →`}
             </button>
             {flow.editing && (
               <button onClick={() => { onRemove(flow.editing!); closeFlow(); }}
@@ -2256,7 +2274,7 @@ function GapPicker({ options, value, max, count, span, exact = true, unit, onUni
         </div>
       )}
       <div className="card flex items-center justify-between gap-3 px-3 py-2">
-        <span className="text-sm font-semibold">Panels</span>
+        <span className="text-sm font-semibold">Kitne khane</span>
         <MiniQty value={count} label="panels" onChange={setCount} />
       </div>
     </div>
@@ -2567,7 +2585,8 @@ function Result({ items, shop, jobName, onBack, onNew, onScrap, onItems, jobId }
   })();
   // windows made before the shop changed its cuts: offer the newer cuts
   const stale = items.flatMap((it) => {
-    if (it.system !== "studio" || !it.meta.studio) return [];
+    // a window made its own way keeps it
+    if (it.system !== "studio" || !it.meta.studio || it.meta.ownWays) return [];
     const frozen = systemOfItem(it);
     if (!frozen) return [];
     const latest = systemForWindow(frozen.basedOn?.id ?? frozen.id) ?? studioSystem(frozen.id);
@@ -2608,7 +2627,7 @@ function Result({ items, shop, jobName, onBack, onNew, onScrap, onItems, jobId }
         {/* the quotation and the 3D view: smaller, under the three */}
         <div className="mt-2 flex justify-end gap-2">
           {([["quote", "Quotation", <path key="q" d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h4" />],
-            ["3d", "3D view", <path key="d" d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5" />]] as const).map(([v, label, icon]) => (
+            ["3d", "3D view", <path key="d" d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5" />]] as const).filter(([v]) => v !== "3d" || has3D(items)).map(([v, label, icon]) => (
             <button key={v} type="button" aria-pressed={tab === v} onClick={() => showTab(v)}
               className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold"
               style={tab === v ? { background: "var(--ink)", color: "#fff" } : { background: "var(--surface)", color: "var(--ink-2)", border: "1px solid var(--line)" }}>
@@ -2641,9 +2660,9 @@ function Result({ items, shop, jobName, onBack, onNew, onScrap, onItems, jobId }
           : tab === "hardware"
             ? <HardwarePanel items={items} shop={shop} jobName={jobName} />
             : tab === "3d"
-              ? (items.some((it) => it.type === "window")
+              ? (has3D(items)
                 ? <Job3DCard items={items} />
-                : <p className="card p-4 text-sm" style={{ color: "var(--ink-3)" }}>3D is for windows. This job has none.</p>)
+                : <p className="card p-4 text-sm" style={{ color: "var(--ink-3)" }}>Is job ka 3D abhi nahi hai.</p>)
               : <QuotePanel shop={shop} items={items} jobName={jobName} jobId={jobId} onEditItems={() => leaveList(onBack)} />}
 
       {/* did it match their own sums? — what a new fabricator is checking (not asked on the quotation) */}
@@ -2651,7 +2670,8 @@ function Result({ items, shop, jobName, onBack, onNew, onScrap, onItems, jobId }
         system={[...new Set(items.map((it) => `${it.type}-${it.system}`))].join("+")}
         jobKey={String([...JSON.stringify(items)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7))} />}
 
-      <ShareAppCard />
+      {/* the banner on the material list already asks: once a page is enough */}
+      {tab !== "material" && <ShareAppCard />}
 
       {/* starting over is the last thing on the page, never one slip away at the top */}
       {/* the first list of a series asks, once looked at, whether its cuts match the shop */}
@@ -2854,7 +2874,7 @@ function MaterialPanel({ list, shop, items, jobName, onItems }: {
           <div>
             <div className="text-[11px] font-semibold" style={{ color: "var(--ink-3)" }}>Keep for next job</div>
             <div className="text-sm font-bold tabnum" style={{ color: "var(--good)" }}>
-              {t.keepPieces ? `${plural(t.keepPieces, "piece")} · ${t.keepFt} ft` : "—"}
+              {t.keepPieces ? `${plural(t.keepPieces, "piece")} · ${t.keepFt} ft` : "Nothing left"}
             </div>
           </div>
           <div className="text-right">
@@ -2970,12 +2990,7 @@ function panelRows(list: MaterialList) {
 }
 
 /** Deterministic checks worth reading before anyone cuts. */
-const SEVERITY_ICON: Record<ReviewFinding["severity"], { icon: string; tint: string }> = {
-  blocker: { icon: "⛔", tint: "var(--bad)" },
-  warning: { icon: "⚠️", tint: "var(--warn)" },
-  suggestion: { icon: "💡", tint: "var(--ink-2)" },
-  ok: { icon: "✓", tint: "var(--good)" },
-};
+const SEVERITY_TINT: Record<ReviewFinding["severity"], string> = { blocker: "var(--bad)", warning: "var(--warn)", suggestion: "var(--ink-2)", ok: "var(--good)" };
 
 function BeforeYouCut({ items, list }: { items: JobItem[]; list: MaterialList }) {
   const review = useMemo(() => reviewEstimate(items, list), [items, list]);
@@ -2993,8 +3008,8 @@ function BeforeYouCut({ items, list }: { items: JobItem[]; list: MaterialList })
       <div className="flex flex-col gap-2">
         {worth.map((f, i) => (
           <div key={i} className="flex gap-2 text-[13px] leading-relaxed">
-            <span aria-hidden>{SEVERITY_ICON[f.severity].icon}</span>
-            <span style={{ color: SEVERITY_ICON[f.severity].tint }}>{f.message}</span>
+            <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={SEVERITY_TINT[f.severity]} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0"><circle cx="12" cy="12" r="9" /><path d={f.severity === "suggestion" ? "M12 11v5M12 8h.01" : "M12 8v5M12 16h.01"} /></svg>
+            <span style={{ color: SEVERITY_TINT[f.severity] }}>{f.message}</span>
           </div>
         ))}
       </div>
@@ -3042,8 +3057,6 @@ function packLine(pieces: CutPiece[]) {
     .join("  +  ");
 }
 
-/** Sliding-window sections — the only ones the parts guide describes. */
-const SLIDING_PARTS = new Set(["handle_std", "interlock", "bearing", "handle_60", "interlock_60", "bearing_60"]);
 
 function CuttingPanel({ list, shop, items, jobName, onItems }: {
   list: MaterialList; shop: ShopProfile; items: JobItem[]; jobName: string; onItems: (next: JobItem[]) => void;
@@ -3083,18 +3096,6 @@ function CuttingPanel({ list, shop, items, jobName, onItems }: {
     return [...map.values()];
   }, [items]);
 
-  // The parts guide explains sliding windows only — showing it on a
-  // partition or Z-section sheet described parts that job does not have.
-  const hasNormal = list.sections.some((s) => SLIDING_PARTS.has(s.sectionId));
-  const hasDomal = list.sections.some((s) => s.sectionId.startsWith("domal_"));
-  /** The parts guide draws a window of this job: its shutters, and its fixed
-   *  top when one has it (a window with a fixed top is preferred, so the SP
-   *  frame and glazing clip in the list are explained too). */
-  const guideOf = (sys: "normal" | "domal") => {
-    const ws = items.filter((it) => it.type === "window" && (sys === "domal" ? it.system === "domal" : it.system !== "domal" && it.system !== "z_section"));
-    const it = ws.find((w) => w.meta.domalFix === "yes") ?? ws[0];
-    return it ? { panes: it.meta.mix || undefined, fixTop: it.meta.domalFix === "yes", sash45: cornerOf(it, "sash") === "45" } : {};
-  };
   const totalPieces = list.bars.reduce((a, b) => a + b.pieces.length, 0);
   const groups = barGroups(list.sections);
   const date = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
@@ -3213,13 +3214,6 @@ function CuttingPanel({ list, shop, items, jobName, onItems }: {
           </div>
         );
       })}
-
-      {(hasNormal || hasDomal) && (
-        <div className="flex flex-col gap-3">
-          {hasNormal && <CuttingGuide system="normal" {...guideOf("normal")} />}
-          {hasDomal && <CuttingGuide system="domal" {...guideOf("domal")} />}
-        </div>
-      )}
 
       <div className="px-1 pt-2 text-sm font-bold">Drawings</div>
       {drawingGroups.map((g) => (

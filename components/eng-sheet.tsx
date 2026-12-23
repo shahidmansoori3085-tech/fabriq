@@ -246,7 +246,7 @@ export function EngineeringSheet({ item, others, list, shop }: { item: JobItem; 
     normal_2t: "Normal Sliding 2-Track", normal_3t: "Normal Sliding 3-Track", domal: "Domal",
     z_section: "Z-Section", door_single: "Door", partition: "Partition",
   };
-  const systemName = SYS_NAME[item.system] ?? item.system;
+  const systemName = (item.system === "studio" ? systemOfItem(item)?.name : undefined) ?? SYS_NAME[item.system] ?? "Window";
 
   const label = item.type === "window" ? "WINDOW" : item.type === "door" ? "DOOR" : "PARTITION";
 
@@ -261,9 +261,9 @@ export function EngineeringSheet({ item, others, list, shop }: { item: JobItem; 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline",
         padding: "10px 16px", borderBottom: `1px solid ${LINE}`, background: "#f6f8fa" }}>
         <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: "0.04em" }}>
-          {groupIds} — {label} <span style={{ color: DIM, fontWeight: 600 }}>ELEVATION &amp; SECTIONS</span>
+          {groupIds} · {label}
         </div>
-        <div style={{ fontSize: 11, color: DIM, fontVariantNumeric: "tabular-nums" }}>
+        <div style={{ fontSize: 11, color: DIM, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
           {formatFtInSut(item.width)} × {formatFtInSut(item.height)} · ×{totalQty}
         </div>
       </div>
@@ -276,7 +276,7 @@ export function EngineeringSheet({ item, others, list, shop }: { item: JobItem; 
       {/* sections */}
       {sectionIds.length > 0 && (
         <div data-pdf-break style={{ padding: "6px 16px 12px" }}>
-          <div style={{ fontSize: 10.5, letterSpacing: "0.12em", textTransform: "uppercase", color: DIM, marginBottom: 8 }}>Section Details (cut-through)</div>
+          <div style={{ fontSize: 10.5, letterSpacing: "0.12em", textTransform: "uppercase", color: DIM, marginBottom: 8 }}>Sections</div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 10 }}>
             {sectionIds.map((id) => (
               <div key={id} style={{ padding: 6, background: "#fff" }}>
@@ -290,7 +290,7 @@ export function EngineeringSheet({ item, others, list, shop }: { item: JobItem; 
       {/* parts schedule */}
       {/* a PDF page may start here, so the heading travels with its table */}
       <div data-pdf-break style={{ padding: "0 16px 14px" }}>
-        <div style={{ fontSize: 10.5, letterSpacing: "0.12em", textTransform: "uppercase", color: DIM, margin: "6px 0 8px" }}>Parts Schedule (per unit)</div>
+        <div style={{ fontSize: 10.5, letterSpacing: "0.12em", textTransform: "uppercase", color: DIM, margin: "6px 0 8px" }}>Cuts for 1 {label.toLowerCase()}</div>
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
             <thead>
@@ -339,7 +339,7 @@ export function EngineeringSheet({ item, others, list, shop }: { item: JobItem; 
 
       {/* title block */}
       <div style={{ display: "flex", borderTop: `1px solid ${LINE}`, fontSize: 10.5 }}>
-        {[["Drawn by", shop?.name || "FabriQ"], ["Type", `${label} · ${systemName || item.system}`], ["Scale", "NTS"], ["Unit", "mm / ft-in"]].map(([k, v], i) => (
+        {[["Drawn by", shop?.name || "FabriQ"], ["Series", systemName]].map(([k, v], i) => (
           <div key={i} style={{ flex: 1, padding: "8px 12px", borderLeft: i ? `1px solid ${LINE}` : "none" }}>
             <div style={{ color: DIM, textTransform: "uppercase", letterSpacing: "0.06em", fontSize: 9 }}>{k}</div>
             <div style={{ fontWeight: 700, marginTop: 2 }}>{v}</div>

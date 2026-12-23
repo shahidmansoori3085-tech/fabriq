@@ -9,6 +9,7 @@ import type {
 } from "./types";
 import { packAllSections, summarize } from "./cutting";
 import { getSection } from "./sections";
+import type { ZCut } from "../studio/z-cuts";
 import { evaluate as studioEvaluate, StudioUnknownError } from "../studio/evaluate";
 import { systemOfItem, studioJobOf, takesFixTop } from "../studio/runtime";
 
@@ -414,6 +415,25 @@ function zMakeFixed(kind: ZFixed["kind"], openW: Um, openH: Um): ZFixed {
  *                 (N sashes + mullions), the classic "upar fix, neeche khule"
  */
 export function zGeometry(item: JobItem): ZGeom {
+  const g = zStandard(item), cut = zCutOf(item);
+  if (!cut) return g;
+  return {
+    ...g,
+    sashes: g.sashes.map((s) => ({ ...s, glassW: s.glassW + cut.glassW, glassH: s.glassH + cut.glassH })),
+    fixed: g.fixed.map((f) => ({ ...f, glassW: f.glassW + cut.fixedW, glassH: f.glassH + cut.fixedH })),
+  };
+}
+
+/** The shop's own Z cuts, kept with the window when it was made (lib/studio/z-cuts). */
+function zCutOf(item: JobItem): ZCut | undefined {
+  if (!item.meta.zCut) return undefined;
+  // fixed in the middle: half the shutters stand on each side
+  const n = item.meta.zLayout === "combo" && item.meta.zComboDir === "center" ? Math.round(item.shutters.length / 2) : item.shutters.length;
+  try { return (JSON.parse(item.meta.zCut) as ZCut[])[Math.min(4, Math.max(1, n)) - 1]; } catch { return undefined; }
+}
+
+/** FabriQ's own Z geometry. */
+function zStandard(item: JobItem): ZGeom {
   const family = zSizeFamily(item);
   const { outer, pipe, center } = zSectionIds(family);
   const isDoor = item.meta.zDoor === "yes";
@@ -970,6 +990,13 @@ function expandPartitionItem(item: JobItem): CutPiece[] {
  */
 function expandZSectionItem(item: JobItem): CutPiece[] {
   const pieces: CutPiece[] = [];
+  const cut = zCutOf(item);
+  /** how much longer or shorter the shop cuts this piece: "S1 Shutter Top" → its "Shutter Top" */
+  const own = (role: string): Um => {
+    if (!cut) return 0;
+    const name = role.replace(/^(S|Fix)\d*\s+/, "").replace(/\s*\(.*\)$/, "").replace(/^Mullion \d+$/, "Mullion");
+    return (/^Fix/.test(role) ? cut.fixedClip : cut.piece)[name] ?? 0;
+  };
   const g = zGeometry(item);
 
   for (let q = 0; q < item.qty; q++) {
@@ -977,7 +1004,7 @@ function expandZSectionItem(item: JobItem): CutPiece[] {
     const sizeLabel = `${formatFtInSut(item.width)}×${formatFtInSut(item.height)}`;
     const push = (sectionId: string, length: Um, role: string) =>
       pieces.push({
-        sectionId, length, itemId: wId, role,
+        sectionId, length: length + own(role), itemId: wId, role,
         label: `${wId} ${sizeLabel} — ${role}`,
       });
     // Clip = 4 sides of a glass pocket (glass panels only).

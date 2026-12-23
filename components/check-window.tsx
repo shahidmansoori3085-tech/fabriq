@@ -19,9 +19,7 @@ import { shopProfile } from "@/lib/studio/runtime";
 import { shopName } from "@/lib/studio/format";
 import { inches } from "@/lib/engine/units";
 import { pipeLabels } from "@/components/studio/window-parts";
-import { SectionPicker } from "@/components/studio/pickers";
 import SectionSketch from "@/components/section-sketch";
-import { Sheet } from "@/components/studio-ui";
 import { FixToggle } from "@/components/fix-toggle";
 
 // v2 (2026-11-25): Ask again became the default, so every phone starts fresh and is asked again
@@ -49,12 +47,9 @@ export const checkFixed = (base: string, g: Group): boolean => readMemo(base)?.[
 export function clearCheck(base: string) {
   try { const all = JSON.parse(localStorage.getItem(KEY) ?? "{}"); delete all[base]; localStorage.setItem(KEY, JSON.stringify(all)); } catch { /* fine */ }
 }
-/** The questions a window of this layout meets. */
-const groupsOf = (mix: string): Group[] => ["frame", ...(/[^J]/.test(mix) ? ["glass" as const] : []), ...(mix.includes("J") ? ["mesh" as const] : [])];
-/** Do the check pages come for this window: a question not answered yet, or one set to ask every time. */
-export function checkNeeded(base: string, mix: string): boolean {
-  const m = readMemo(base);
-  return !m || groupsOf(mix).some((g) => m[g] === undefined || m[g] === "ask");
+/** Do the check pages come for this window: a question of it is not fixed (`all`: it has one at all). */
+export function checkNeeded(sys: StudioSystem, base: string, job: { tracks: number; mix: string; switches?: Record<string, string> }, all = false): boolean {
+  return checkQuestions(sys, base, loadLibrary(), { id: "C", W: inches(60), H: inches(48), qty: 1, ...job }).some((q) => all || !checkFixed(base, q.group));
 }
 
 /** The case of a piece's section list that this window uses. */
@@ -157,24 +152,25 @@ export function checkQuestions(sys: StudioSystem, base: string, lib: StudioLibra
   });
 }
 
-export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutter, all, only, onQuestion, onDone }: {
+export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutter, once, only, onQuestion, onDone }: {
   /** just this one question, opened from Settings */
   only?: Group;
   /** the question this page asks, for the page heading (founder 2026-11-25) */
   onQuestion?: (q: string) => void;
   /** each shutter's own picks (a small slim interlock on one shutter, a big one on the next) */
   perShutter?: Record<string, string>[];
-  /** every page, also the questions already answered for good ("Check this window's pipes") */
-  all?: boolean;
+  /** "Change" on the size page: every question again, and the answers are for this window alone */
+  once?: boolean;
   /** the series as the shop has it now (its own copy, or the built-in) */
   sys: StudioSystem;
   /** the built-in it comes from: "normal-18", "domal-27"… */
   base: string;
   tracks: number; mix: string; switches: Record<string, string>;
-  /** finished: the system to use now ("studio:<id>" when the shop changed something) */
-  onDone: (sysId: string | null) => void;
+  /** finished: the shop's copy to use from now on when a fixed answer changed it, and this window's
+   *  own version of the series when its answers are not (all) fixed */
+  onDone: (sysId: string | null, own: StudioSystem | null) => void;
 }) {
-  const [lib, setLib] = useState<StudioLibrary>(() => loadLibrary());
+  const [lib] = useState<StudioLibrary>(() => loadLibrary());
   const [draft, setDraft] = useState<StudioSystem>(() => withJoint(structuredClone(start)));
   const [page, setPage] = useState(0);
   const [memo] = useState<Memo | undefined>(() => readMemo(base));
@@ -183,8 +179,6 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
     // Ask again unless the shop chose to remember (founder 2026-11-25)
     frame: memo?.frame === "saved" ? "saved" : "ask", glass: memo?.glass === "saved" ? "saved" : "ask", mesh: memo?.mesh === "saved" ? "saved" : "ask",
   }));
-  const [changing, setChanging] = useState<string[] | null>(null);
-  const [picking, setPicking] = useState<PartDef | null>(null);
   const tpl = useMemo(() => { const t = TEMPLATES.find((x) => x.id === base); return t ? withJoint(t) : undefined; }, [base]);
 
   // a sample window of this layout, to draw it (the sizes come on the next step)
@@ -206,23 +200,19 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
   const firstGlass = [...mix].findIndex((k) => k !== "J");
   /** the question a page carries: the frame's, the first glass shutter's, a mesh shutter's */
   const groupOf = (p: Page): Group | null => p.kind === "frame" ? "frame" : isMesh(p.index) ? "mesh" : p.index === firstGlass ? "glass" : null;
+  const variantsFor = (p: Page, of = draft) => variantsOf({ draft: of, tpl, lib, job, mix, perShutter }, p);
   const every: Page[] = [{ kind: "frame" }, ...[...mix].map((_, i) => ({ kind: "shutter" as const, index: i }))];
-  // the first time every page; after that only the questions set to ask every time (or new ones)
-  const open = (g: Group | null) => !!g && (memo?.[g] === undefined || memo[g] === "ask");
-  const shown = all || !memo ? every : every.filter((p) => open(groupOf(p)));
-  const pages = only ? every.filter((p) => groupOf(p) === only).slice(0, 1) : shown.length ? shown : every;
+  // only pages that ask something, and only what is not fixed (founder 2026-12-23: a page with
+  // nothing to choose, one per shutter, was only in the way)
+  const asking = every.filter((p) => { const g = groupOf(p); return !!g && variantsFor(p).length > 0 && (only ? g === only : once || memo?.[g] !== "saved"); });
+  const pages = asking.length ? asking : every.slice(0, 1);
   const at = pages[Math.min(page, pages.length - 1)];
   const last = page >= pages.length - 1;
 
-  const variantsFor = (p: Page) => variantsOf({ draft, tpl, lib, job, mix, perShutter }, p);
   const variants = variantsFor(at);
   const question = questionOf(variants, at, mix);
   useEffect(() => { onQuestion?.(question); }, [question, onQuestion]);
-  /** the go-on button says what this page settled (founder 2026-11-25: "page ke hisaab se likho") */
-  const next = only ? "Save" : last ? "Sahi hai, ab naap daaliye"
-    : variants.length ? "Correct, next"
-    : at.kind === "frame" ? "Frame sahi hai, aage"
-    : `Shutter ${at.index + 1} sahi hai, aage`;
+  const next = only ? "Save" : last ? "Next: naap daaliye" : "Next";
   const group = groupOf(at);
 
   /** the pieces drawn on this page */
@@ -240,32 +230,28 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
     return key && v[key] ? v[key] === "45" : p.angle === 45;
   };
 
-  /** a new section for one piece: the case this window uses (a mesh shutter: its mesh section) */
-  const swap = (p: PartDef, id: string) => {
-    setDraft((s) => ({ ...s, parts: s.parts.map((q) => {
-      if (q.id !== p.id) return q;
-      if (at.kind === "shutter" && isMesh(at.index) && q.scope === "shutter") return { ...q, meshProfile: id };
-      const k = caseOf(q, pageVars(s, at));
-      return { ...q, profile: q.profile.map((c, j) => (j === k ? { ...c, id } : c)) };
-    }) }));
-    setPicking(null); setChanging(null);
-  };
-
   const finish = () => {
-    // each question seen: keep its answer or ask again; a page with no question: nothing to ask
     const next: Memo = { ...(memo ?? {}) };
+    // a fixed answer goes into the series; one asked every time is this window's alone
+    let shop = withJoint(structuredClone(start));
     for (const p of pages) {
-      const g = groupOf(p);
-      if (g) next[g] = variantsFor(p).length ? asks[g] ?? "ask" : "none";
+      const g = groupOf(p), v = variantsFor(p).find((x) => x.on(draft));
+      if (!g || !variantsFor(p).length || once) continue;
+      next[g] = asks[g] ?? "ask";
+      if (next[g] === "saved" && v) shop = variantsFor(p, shop).find((x) => x.key === v.key)?.apply(shop) ?? shop;
     }
-    writeMemo(base, next);
-    if (JSON.stringify(draft) === JSON.stringify(withJoint(structuredClone(start)))) { onDone(null); return; }
-    const fresh = loadLibrary();
-    const own = fresh.systems.some((x) => x.id === draft.id);
-    const keep: StudioSystem = own ? { ...draft, version: (draft.version ?? 1) + 1 }
-      : { ...structuredClone(draft), id: newId("sys"), basedOn: { id: base, version: tpl?.version ?? 1 }, version: 1, jobs: [], status: draft.status === "verified" ? "checked" : draft.status };
-    saveLibrary({ ...fresh, systems: own ? fresh.systems.map((x) => (x.id === keep.id ? keep : x)) : [...fresh.systems, keep] });
-    onDone(`studio:${keep.id}`);
+    if (!once) writeMemo(base, next);
+    const text = (s: StudioSystem) => JSON.stringify(s);
+    let use = shop, sysId: string | null = null;
+    if (text(shop) !== text(withJoint(structuredClone(start)))) {
+      const fresh = loadLibrary();
+      const own = fresh.systems.some((x) => x.id === shop.id);
+      use = own ? { ...shop, version: (shop.version ?? 1) + 1 }
+        : { ...shop, id: newId("sys"), basedOn: { id: base, version: tpl?.version ?? 1 }, version: 1, jobs: [], status: shop.status === "verified" ? "checked" : shop.status };
+      saveLibrary({ ...fresh, systems: own ? fresh.systems.map((x) => (x.id === use.id ? use : x)) : [...fresh.systems, use] });
+      sysId = `studio:${use.id}`;
+    }
+    onDone(sysId, text(draft) === text(shop) ? null : { ...draft, id: use.id, basedOn: use.basedOn });
   };
 
   const title = at.kind === "frame" ? (draft.family === "casement" ? "Frame" : `Frame · ${tracks}-track`)
@@ -276,13 +262,6 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
     return { id, prof: findProfile(lib, id) };
   };
   const nameOf = (p: PartDef, s: StudioSystem) => { const { id, prof } = profOf(p, s); return shopName(prof?.name ?? id); };
-  // the section's own drawing beside its name (founder 2026-11-24: "kaise pata chalega kahan kya lagega")
-  const pic = (p: PartDef, s: StudioSystem) => (
-    <span className="h-11 w-14 shrink-0 overflow-hidden [&_.bg-white]:!bg-transparent [&_img]:mix-blend-multiply">
-      <SectionSketch p={profOf(p, s).prof} tracks={tracks} plain />
-    </span>
-  );
-
   /** The frame or the shutter drawn as it is built — aluminium pipes, their 45° or 90° joints,
    *  the glass or mesh in it — with each side's section placed beside that side. */
   const uid = useId().replace(/:/g, "");
@@ -376,9 +355,10 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
 
   return (
     <div className="flex flex-col gap-3">
+      {once && <p className="px-1 text-[13px]" style={{ color: "var(--ink-3)" }}>Sirf is window ke liye</p>}
       {!only && <div className="flex items-baseline justify-between">
         <h2 className="text-[19px] font-bold">{title}</h2>
-        <span className="text-xs font-semibold" style={{ color: "var(--ink-3)" }}>{page + 1} of {pages.length}</span>
+        {pages.length > 1 && <span className="text-xs font-semibold" style={{ color: "var(--ink-3)" }}>{page + 1} of {pages.length}</span>}
       </div>}
       {variants.length > 0 && (
         <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={title}>
@@ -411,58 +391,15 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
         </div>
       )}
       {/* this question's own "next time" (founder 2026-11-24: "har sawal me vo sawal poochhna tha") */}
-      {variants.length > 0 && group && (
+      {variants.length > 0 && group && !once && (
         <FixToggle fix={(asks[group] ?? "ask") === "saved"} onChange={(v) => setAsks((x) => ({ ...x, [group]: v ? "saved" : "ask" }))} />
       )}
-      {!only && [0].map(() => {
-        const on = true;
-        return (
-          <div key="board" className="card overflow-hidden">
-            {/* two ways: the cards above are the drawing, so no second one here */}
-            {!variants.length && <Board s={draft} />}
-            {on && (
-              <div className={variants.length ? "px-4 py-2" : "border-t px-4 py-2"} style={{ borderColor: "var(--line)" }}>
-                <button type="button" onClick={() => setChanging(pieces(draft).map((p) => p.id))}
-                  className="flex w-full items-center justify-between py-1.5 text-sm font-semibold" style={{ color: "var(--ink-2)" }}>
-                  Change a section
-                  <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
-                </button>
-              </div>
-            )}
-          </div>
-        );
-      })}
-
       <div className="flex gap-2">
         {page > 0 && <button type="button" className="btn-ghost px-4 py-3.5 text-sm" onClick={() => setPage((p) => p - 1)}>Back</button>}
         <button type="button" className="btn-primary flex-1 py-3.5 text-base" onClick={() => (last ? finish() : setPage((p) => p + 1))}>
           {next}
         </button>
       </div>
-
-      {changing && !picking && (
-        <Sheet title={`Change a section · ${title}`} sub="Tap the side you want to change." onClose={() => setChanging(null)}>
-          <div className="flex flex-col">
-            {pieces(draft).filter((p) => changing.includes(p.id)).map((p, i) => (
-              <button key={p.id} type="button" onClick={() => setPicking(p)} className="flex items-center justify-between gap-3 py-3 text-left" style={i ? { borderTop: "1px solid var(--line)" } : undefined}>
-                {pic(p, draft)}
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-semibold">{nameOf(p, draft)}</span>
-                  <span className="block text-xs" style={{ color: "var(--ink-3)" }}>{WHERE[p.place ?? ""] ?? p.role.replace(/\{[a-z]+\}/g, "").trim()}</span>
-                </span>
-                <span className="shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold" style={{ background: "var(--surface-2)", border: "1px solid var(--line)", color: "var(--ink-2)" }}>Change</span>
-              </button>
-            ))}
-          </div>
-        </Sheet>
-      )}
-      {picking && (
-        <SectionPicker lib={lib} kind={findProfile(lib, picking.profile[caseOf(picking, vars)]?.id ?? "")?.kind}
-          title={`Section for ${nameOf(picking, draft)}`}
-          onPick={(id) => swap(picking, id)}
-          onAdd={(prof) => { const next = { ...lib, profiles: [...lib.profiles, prof] }; saveLibrary(next); setLib(next); swap(picking, prof.id); }}
-          onClose={() => setPicking(null)} />
-      )}
     </div>
   );
 }
