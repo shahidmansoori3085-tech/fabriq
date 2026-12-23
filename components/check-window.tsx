@@ -11,7 +11,7 @@
  */
 import { useEffect, useId, useMemo, useState } from "react";
 import type { PartDef, StudioSystem } from "@/lib/studio/model";
-import { computeSizes, jobVars, matches } from "@/lib/studio/evaluate";
+import { computeSizes, jobVars, matches, type StudioJob } from "@/lib/studio/evaluate";
 import { windowGeometry } from "@/lib/studio/geometry";
 import { findProfile, loadLibrary, newId, saveLibrary, type StudioLibrary } from "@/lib/studio/store";
 import { BUILT_IN_PROFILES, TEMPLATES, withJoint } from "@/lib/studio/templates";
@@ -22,12 +22,13 @@ import { pipeLabels } from "@/components/studio/window-parts";
 import { SectionPicker } from "@/components/studio/pickers";
 import SectionSketch from "@/components/section-sketch";
 import { Sheet } from "@/components/studio-ui";
+import { FixToggle } from "@/components/fix-toggle";
 
 // v2 (2026-11-25): Ask again became the default, so every phone starts fresh and is asked again
 const KEY = "fabriq.checkSeries.v2";
 type Mode = "saved" | "ask";
 /** A series' questions: the frame's, the glass shutter's and the mesh shutter's. */
-type Group = "frame" | "glass" | "mesh";
+export type Group = "frame" | "glass" | "mesh";
 /** For each question of a series: keep the answer ("saved"), ask every time, or no question
  *  there ("none"). Founder 2026-11-24: each question asks this for itself, not one for all. */
 type Memo = Partial<Record<Group, Mode | "none">>;
@@ -41,6 +42,12 @@ function readMemo(base: string): Memo | undefined {
 }
 function writeMemo(base: string, memo: Memo) {
   try { localStorage.setItem(KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(KEY) ?? "{}"), [base]: memo })); } catch { /* fine */ }
+}
+/** Is this question's answer fixed for every job? */
+export const checkFixed = (base: string, g: Group): boolean => readMemo(base)?.[g] === "saved";
+/** Ask this series' questions again, as on a new phone. */
+export function clearCheck(base: string) {
+  try { const all = JSON.parse(localStorage.getItem(KEY) ?? "{}"); delete all[base]; localStorage.setItem(KEY, JSON.stringify(all)); } catch { /* fine */ }
 }
 /** The questions a window of this layout meets. */
 const groupsOf = (mix: string): Group[] => ["frame", ...(/[^J]/.test(mix) ? ["glass" as const] : []), ...(mix.includes("J") ? ["mesh" as const] : [])];
@@ -62,7 +69,97 @@ interface Variant { key: string; title: string; apply: (s: StudioSystem) => Stud
 
 type Page = { kind: "frame" } | { kind: "shutter"; index: number };
 
-export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutter, all, onQuestion, onDone }: {
+/** What a page's choices are worked out from. */
+interface Ctx { draft: StudioSystem; tpl?: StudioSystem; lib: StudioLibrary; job: StudioJob; mix: string; perShutter?: Record<string, string>[] }
+
+/** The two ways shops differ on a page, if any. */
+function variantsOf({ draft, tpl, lib, job, mix, perShutter }: Ctx, at: Page): Variant[] {
+  const vars = jobVars(draft, job);
+  const isMesh = (i: number) => mix[i] === "J";
+  const firstGlass = [...mix].findIndex((k) => k !== "J");
+  const meetVars = { ...vars, ...(at.kind === "shutter" ? perShutter?.[at.index] ?? {} : {}) };
+  const top = placeOf(draft, "frame-top"), bottom = placeOf(draft, "frame-bottom");
+  const tplTop = tpl && placeOf(tpl, "frame-top");
+  const lock = placeOf(draft, "sash-lock"), meet = placeOf(draft, "sash-meet"), bTop = placeOf(draft, "sash-top");
+  const tplBTop = tpl && placeOf(tpl, "sash-top");
+  const kind = (p?: PartDef) => (p ? findProfile(lib, p.profile[caseOf(p, vars)]?.id ?? "")?.kind : undefined);
+  const lockId = lock?.profile[caseOf(lock, vars)]?.id;
+  const set = (s: StudioSystem, id: string, patch: Partial<PartDef>) => ({ ...s, parts: s.parts.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
+  const bombay = kind(lock) === "handle" && kind(meet) === "interlock";
+  if (at.kind === "frame") {
+    // Normal: some shops put the bottom section on top as well (the sides stay the top section)
+    if (draft.family === "sliding" && top && bottom && tplTop && kind(top) === "track" && JSON.stringify(tplTop.profile) !== JSON.stringify(bottom.profile)) return [
+      { key: "top", title: "Top section on top and sides", apply: (s) => set(s, top.id, { profile: tplTop.profile }), on: (s) => JSON.stringify(placeOf(s, "frame-top")?.profile) !== JSON.stringify(placeOf(s, "frame-bottom")?.profile) },
+      { key: "bottom", title: "Bottom section on top and bottom", apply: (s) => set(s, top.id, { profile: bottom.profile }), on: (s) => JSON.stringify(placeOf(s, "frame-top")?.profile) === JSON.stringify(placeOf(s, "frame-bottom")?.profile) },
+    ];
+    return [];
+  }
+  const i = at.index;
+  if (isMesh(i)) {
+    // Normal: the mesh shutter's meeting side — the interlock, or a second handle
+    if (bombay && meet && lockId) return [
+      { key: "interlock", title: "Handle and interlock", apply: (s) => set(s, meet.id, { meshProfile: undefined }), on: (s) => placeOf(s, "sash-meet")?.meshProfile !== lockId },
+      { key: "handle", title: "Handle on both sides", apply: (s) => set(s, meet.id, { meshProfile: lockId }), on: (s) => placeOf(s, "sash-meet")?.meshProfile === lockId },
+    ];
+    // a slim interlock series: the mesh shutter is its mesh section all round, or some shops put the
+    // slim interlock on its meeting side too (founder 2026-11-24: "slim me bhi aise hi, 2 drawing")
+    const slimId = meet?.profile[caseOf(meet, meetVars)]?.id;
+    if (meet && slimId && kind(meet) === "slim-interlock") {
+      const plainMesh = tpl ? placeOf(tpl, "sash-meet")?.meshProfile : undefined;
+      const isSlim = (s: StudioSystem) => { const m = placeOf(s, "sash-meet")?.meshProfile; return !!m && findProfile(lib, m)?.kind === "slim-interlock"; };
+      return [
+        { key: "noslim", title: "Without slim interlock", apply: (s) => set(s, meet.id, { meshProfile: plainMesh }), on: (s) => !isSlim(s) },
+        { key: "slim", title: "With slim interlock", apply: (s) => set(s, meet.id, { meshProfile: slimId }), on: isSlim },
+      ];
+    }
+    // a clip series: some shops clip the mesh shutter too
+    const clip = draft.parts.find((p) => p.scope === "meeting" && p.enabled !== false && matches(p.when, vars));
+    if (clip) return [
+      { key: "noclip", title: "Without interlock clip", apply: (s) => set(s, clip.id, { onMesh: undefined }), on: (s) => !s.parts.find((p) => p.id === clip.id)?.onMesh },
+      { key: "clip", title: "With interlock clip", apply: (s) => set(s, clip.id, { onMesh: true }), on: (s) => !!s.parts.find((p) => p.id === clip.id)?.onMesh },
+    ];
+    return [];
+  }
+  // Normal: some shops put a handle on top instead of the bearing, on every shutter
+  if (i === firstGlass && bombay && bTop && tplBTop && lockId && kind(bTop) === "bearing" || (i === firstGlass && bombay && bTop && tplBTop && lockId && bTop.profile.every((c) => c.id === lockId))) return [
+    { key: "bearing", title: "Bearing on top", apply: (s) => set(s, bTop!.id, { profile: tplBTop!.profile }), on: (s) => placeOf(s, "sash-top")?.profile.some((c) => c.id !== lockId) ?? true },
+    { key: "handle", title: "Handle on top", apply: (s) => set(s, bTop!.id, { profile: [{ id: lockId! }] }), on: (s) => !!placeOf(s, "sash-top")?.profile.every((c) => c.id === lockId) },
+  ];
+  return [];
+}
+
+/** What a page asks, plainly: its own question where shops differ, else "are these right?" */
+function questionOf(variants: Variant[], at: Page, mix: string): string {
+  const keys = variants.map((v) => v.key).join(",");
+  if (at.kind === "frame") return keys ? "Frame ke upar kaunsa section lagta hai?" : "Frame me yahi section lagte hain?";
+  const n = at.index + 1;
+  if (mix[at.index] === "J") {
+    if (keys.includes("interlock")) return "Jali shutter ki interlock wali side me kya lagta hai?";
+    if (keys.includes("noclip")) return "Jali shutter par interlock patti lagti hai?";
+    if (keys.includes("noslim")) return "Jali shutter par slim interlock lagta hai?";
+    return `Shutter ${n} (jali) me yahi section lagte hain?`;
+  }
+  if (keys.includes("bearing")) return "Shutter ke upar bearing lagta hai ya handle?";
+  return `Shutter ${n} (${mix[at.index] === "S" ? "sheet" : "glass"}) me yahi section lagte hain?`;
+}
+
+/** Every question this series really asks on this window, with the shop's answer: for Settings. */
+export function checkQuestions(sys: StudioSystem, base: string, lib: StudioLibrary, job: StudioJob): { group: Group; question: string; answer: string }[] {
+  const t = TEMPLATES.find((x) => x.id === base);
+  const ctx: Ctx = { draft: withJoint(structuredClone(sys)), tpl: t && withJoint(t), lib, job, mix: job.mix, perShutter: job.perShutter };
+  const glass = [...job.mix].findIndex((k) => k !== "J"), mesh = job.mix.indexOf("J");
+  const pages: [Group, Page][] = [["frame", { kind: "frame" }]];
+  if (glass >= 0) pages.push(["glass", { kind: "shutter", index: glass }]);
+  if (mesh >= 0) pages.push(["mesh", { kind: "shutter", index: mesh }]);
+  return pages.flatMap(([group, at]) => {
+    const vs = variantsOf(ctx, at);
+    return vs.length ? [{ group, question: questionOf(vs, at, job.mix), answer: (vs.find((v) => v.on(ctx.draft)) ?? vs[0]).title }] : [];
+  });
+}
+
+export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutter, all, only, onQuestion, onDone }: {
+  /** just this one question, opened from Settings */
+  only?: Group;
   /** the question this page asks, for the page heading (founder 2026-11-25) */
   onQuestion?: (q: string) => void;
   /** each shutter's own picks (a small slim interlock on one shutter, a big one on the next) */
@@ -113,79 +210,16 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
   // the first time every page; after that only the questions set to ask every time (or new ones)
   const open = (g: Group | null) => !!g && (memo?.[g] === undefined || memo[g] === "ask");
   const shown = all || !memo ? every : every.filter((p) => open(groupOf(p)));
-  const pages = shown.length ? shown : every;
+  const pages = only ? every.filter((p) => groupOf(p) === only).slice(0, 1) : shown.length ? shown : every;
   const at = pages[Math.min(page, pages.length - 1)];
   const last = page >= pages.length - 1;
 
-  /** the two ways shops differ on a page, if any */
-  const variantsFor = (at: Page): Variant[] => {
-    const top = placeOf(draft, "frame-top"), bottom = placeOf(draft, "frame-bottom");
-    const tplTop = tpl && placeOf(tpl, "frame-top");
-    const lock = placeOf(draft, "sash-lock"), meet = placeOf(draft, "sash-meet"), bTop = placeOf(draft, "sash-top");
-    const tplBTop = tpl && placeOf(tpl, "sash-top");
-    const kind = (p?: PartDef) => (p ? findProfile(lib, p.profile[caseOf(p, vars)]?.id ?? "")?.kind : undefined);
-    const lockId = lock?.profile[caseOf(lock, vars)]?.id;
-    const set = (s: StudioSystem, id: string, patch: Partial<PartDef>) => ({ ...s, parts: s.parts.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
-    const bombay = kind(lock) === "handle" && kind(meet) === "interlock";
-    if (at.kind === "frame") {
-      // Normal: some shops put the bottom section on top as well (the sides stay the top section)
-      if (draft.family === "sliding" && top && bottom && tplTop && kind(top) === "track" && JSON.stringify(tplTop.profile) !== JSON.stringify(bottom.profile)) return [
-        { key: "top", title: "Top section on top and sides", apply: (s) => set(s, top.id, { profile: tplTop.profile }), on: (s) => JSON.stringify(placeOf(s, "frame-top")?.profile) !== JSON.stringify(placeOf(s, "frame-bottom")?.profile) },
-        { key: "bottom", title: "Bottom section on top and bottom", apply: (s) => set(s, top.id, { profile: bottom.profile }), on: (s) => JSON.stringify(placeOf(s, "frame-top")?.profile) === JSON.stringify(placeOf(s, "frame-bottom")?.profile) },
-      ];
-      return [];
-    }
-    const i = at.index;
-    if (isMesh(i)) {
-      // Normal: the mesh shutter's meeting side — the interlock, or a second handle
-      if (bombay && meet && lockId) return [
-        { key: "interlock", title: "Handle and interlock", apply: (s) => set(s, meet.id, { meshProfile: undefined }), on: (s) => placeOf(s, "sash-meet")?.meshProfile !== lockId },
-        { key: "handle", title: "Handle on both sides", apply: (s) => set(s, meet.id, { meshProfile: lockId }), on: (s) => placeOf(s, "sash-meet")?.meshProfile === lockId },
-      ];
-      // a slim interlock series: the mesh shutter is its mesh section all round, or some shops put the
-      // slim interlock on its meeting side too (founder 2026-11-24: "slim me bhi aise hi, 2 drawing")
-      const slimId = meet?.profile[caseOf(meet, pageVars(draft, at))]?.id;
-      if (meet && slimId && kind(meet) === "slim-interlock") {
-        const plainMesh = tpl ? placeOf(tpl, "sash-meet")?.meshProfile : undefined;
-        const isSlim = (s: StudioSystem) => { const m = placeOf(s, "sash-meet")?.meshProfile; return !!m && findProfile(lib, m)?.kind === "slim-interlock"; };
-        return [
-          { key: "noslim", title: "Without slim interlock", apply: (s) => set(s, meet.id, { meshProfile: plainMesh }), on: (s) => !isSlim(s) },
-          { key: "slim", title: "With slim interlock", apply: (s) => set(s, meet.id, { meshProfile: slimId }), on: isSlim },
-        ];
-      }
-      // a clip series: some shops clip the mesh shutter too
-      const clip = draft.parts.find((p) => p.scope === "meeting" && p.enabled !== false && matches(p.when, vars));
-      if (clip) return [
-        { key: "noclip", title: "Without interlock clip", apply: (s) => set(s, clip.id, { onMesh: undefined }), on: (s) => !s.parts.find((p) => p.id === clip.id)?.onMesh },
-        { key: "clip", title: "With interlock clip", apply: (s) => set(s, clip.id, { onMesh: true }), on: (s) => !!s.parts.find((p) => p.id === clip.id)?.onMesh },
-      ];
-      return [];
-    }
-    // Normal: some shops put a handle on top instead of the bearing, on every shutter
-    if (i === firstGlass && bombay && bTop && tplBTop && lockId && kind(bTop) === "bearing" || (i === firstGlass && bombay && bTop && tplBTop && lockId && bTop.profile.every((c) => c.id === lockId))) return [
-      { key: "bearing", title: "Bearing on top", apply: (s) => set(s, bTop!.id, { profile: tplBTop!.profile }), on: (s) => placeOf(s, "sash-top")?.profile.some((c) => c.id !== lockId) ?? true },
-      { key: "handle", title: "Handle on top", apply: (s) => set(s, bTop!.id, { profile: [{ id: lockId! }] }), on: (s) => !!placeOf(s, "sash-top")?.profile.every((c) => c.id === lockId) },
-    ];
-    return [];
-  };
+  const variantsFor = (p: Page) => variantsOf({ draft, tpl, lib, job, mix, perShutter }, p);
   const variants = variantsFor(at);
-  /** what this page asks, plainly: its own question where shops differ, else "are these right?" */
-  const question = ((): string => {
-    const keys = variants.map((v) => v.key).join(",");
-    if (at.kind === "frame") return keys ? "Frame ke upar kaunsa section lagta hai?" : "Frame me yahi section lagte hain?";
-    const n = at.index + 1;
-    if (isMesh(at.index)) {
-      if (keys.includes("interlock")) return "Jali shutter ki interlock wali side me kya lagta hai?";
-      if (keys.includes("noclip")) return "Jali shutter par interlock patti lagti hai?";
-      if (keys.includes("noslim")) return "Jali shutter par slim interlock lagta hai?";
-      return `Shutter ${n} (jali) me yahi section lagte hain?`;
-    }
-    if (keys.includes("bearing")) return "Shutter ke upar bearing lagta hai ya handle?";
-    return `Shutter ${n} (${mix[at.index] === "S" ? "sheet" : "glass"}) me yahi section lagte hain?`;
-  })();
+  const question = questionOf(variants, at, mix);
   useEffect(() => { onQuestion?.(question); }, [question, onQuestion]);
   /** the go-on button says what this page settled (founder 2026-11-25: "page ke hisaab se likho") */
-  const next = last ? "Sahi hai, ab naap daaliye"
+  const next = only ? "Save" : last ? "Sahi hai, ab naap daaliye"
     : variants.length ? "Correct, next"
     : at.kind === "frame" ? "Frame sahi hai, aage"
     : `Shutter ${at.index + 1} sahi hai, aage`;
@@ -342,16 +376,20 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-baseline justify-between">
+      {!only && <div className="flex items-baseline justify-between">
         <h2 className="text-[19px] font-bold">{title}</h2>
         <span className="text-xs font-semibold" style={{ color: "var(--ink-3)" }}>{page + 1} of {pages.length}</span>
-      </div>
+      </div>}
       {variants.length > 0 && (
         <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={title}>
           {variants.map((v) => {
             const on = v.on(draft);
             return (
-              <button key={v.key} type="button" role="radio" aria-checked={on} onClick={() => setDraft(v.apply(draft))}
+              <button key={v.key} type="button" role="radio" aria-checked={on} onClick={() => {
+                setDraft(v.apply(draft));
+                // in Settings an answer is picked to be fixed
+                if (only) setAsks((x) => ({ ...x, [only]: "saved" }));
+              }}
                 className="card flex flex-col items-center gap-1.5 px-1 pb-2.5 pt-2 text-center"
                 style={on ? { borderColor: "var(--accent)", boxShadow: "0 0 0 1px var(--accent)", background: "var(--accent-soft)" } : undefined}>
                 {/* the whole drawing, the section this way has that the other does not in colour */}
@@ -374,23 +412,9 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
       )}
       {/* this question's own "next time" (founder 2026-11-24: "har sawal me vo sawal poochhna tha") */}
       {variants.length > 0 && group && (
-        <div className="flex items-center justify-between gap-3 px-1">
-          <span className="text-sm font-semibold" style={{ color: "var(--ink-2)" }}>Next time</span>
-          <div className="flex rounded-full p-0.5" style={{ background: "var(--line)" }} role="radiogroup" aria-label="Next time">
-            {([["saved", "Remember this"], ["ask", "Ask again"]] as const).map(([v, label]) => {
-              const on = (asks[group] ?? "ask") === v;
-              return (
-                <button key={v} type="button" role="radio" aria-checked={on} onClick={() => setAsks((a) => ({ ...a, [group]: v }))}
-                  className="rounded-full px-3 py-1.5 text-[13px] font-semibold"
-                  style={on ? { background: "var(--card, #fff)", color: "var(--ink)", boxShadow: "0 1px 2px rgba(15,23,42,.12)" } : { color: "var(--ink-3)" }}>
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <FixToggle fix={(asks[group] ?? "ask") === "saved"} onChange={(v) => setAsks((x) => ({ ...x, [group]: v ? "saved" : "ask" }))} />
       )}
-      {[0].map(() => {
+      {!only && [0].map(() => {
         const on = true;
         return (
           <div key="board" className="card overflow-hidden">

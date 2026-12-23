@@ -160,7 +160,7 @@ export function SystemSheet({ sys, title, onClose, onEdit }: { sys: StudioSystem
         ))}
       </>}
 
-      <button className="btn-primary mt-5 w-full py-3" onClick={onEdit}>Edit this system</button>
+      <button className="btn-primary mt-5 w-full py-3" onClick={onEdit}>Settings</button>
     </Sheet>
   );
 }

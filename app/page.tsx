@@ -29,6 +29,11 @@ import { layoutLabel, mixText as studioMixText } from "@/lib/studio/format";
 import StudioThumb, { MiniSection } from "@/components/studio-thumb";
 import { CloudCard } from "@/components/cloud";
 import { CheckWindow, checkNeeded } from "@/components/check-window";
+import { FixToggle } from "@/components/fix-toggle";
+import { SizeNote } from "@/components/size-note";
+import { SIZE_EXAMPLE, sizeWords } from "@/lib/engine/size-words";
+import OpeningPic from "@/components/opening-pic";
+import { NORMAL, canShare, fixedChoices, fixedWay, glassOf, meetChoices, meetFor, otherSwitches, parseSw, setWay } from "@/lib/studio/ways";
 import { shapeOf } from "@/lib/studio/shapes";
 import { BUILT_IN_PROFILES } from "@/lib/studio/templates";
 import { evaluate } from "@/lib/studio/evaluate";
@@ -111,7 +116,7 @@ interface Opts {
   partBayFt: string;
   partRowFt: string;
   partSheetFt: string;
-  /** "1": show the check-your-window pages again, though the shop saved its choices */
+  /** "1": ask every question about how it is made again for this window, though the shop fixed its answers */
   checkAgain: string;
 }
 
@@ -214,7 +219,7 @@ function metaFor(type: OpeningType, o: Opts): Record<string, string> {
  * until then. */
 const PINS_KEY = "fabriq.pinnedSystems";
 const KINDS: [string, string][] = [["bombay", "Normal"], ["domal", "Domal"], ["euro", "Euro"], ["gulf", "Gulf"], ["casement", "Casement (Z)"], ["mine", "My own"]];
-interface WinChoice { sys: WinSys; title: string; sub: string; pic: StudioSystem | undefined }
+interface WinChoice { base?: string; sys: WinSys; title: string; sub: string; pic: StudioSystem | undefined }
 /** Normal 18 comes in two shutter sections (founder): the choice is named by its section. */
 const SHUTTER_SECTION: Record<string, [string, string]> = {
   "normal-18": ["1½″ × ¾″", "Handle, interlock and bearing 40 × 18 mm"],
@@ -231,7 +236,7 @@ function windowChoices(kind: string): WinChoice[] {
     const draft = draftOf(w.id);
     const sub = draft ? (changed ? "Your new change is a draft · using your last finished cuts" : "Your change is a draft · using FabriQ's cuts")
       : changed ? "Customised by you" : sec?.[1] ?? "";
-    out.push({ sys: changed ? `studio:${sys!.id}` : w.engine ?? `studio:${w.id}`, title: sec?.[0] ?? sys?.name ?? w.id, sub, pic: sys });
+    out.push({ base: w.id, sys: changed ? `studio:${sys!.id}` : w.engine ?? `studio:${w.id}`, title: sec?.[0] ?? sys?.name ?? w.id, sub, pic: sys });
   }
   // the shop's own systems that are not one of the above: under their kind, or under "My own"
   const offered = new Set(WINDOW_SYSTEMS.map((w) => w.id));
@@ -258,6 +263,11 @@ function kindOfSys(sys: WinSys): string {
   const t = s?.basedOn ? WINDOW_SYSTEMS.find((w) => w.id === s.basedOn!.id) : WINDOW_SYSTEMS.find((w) => w.id === s?.id);
   return t?.kind ?? (s?.series && s.series.type !== "other" ? s.series.type : "mine");
 }
+/** Normal 18's shutter pipe when the shop fixed it for every job. */
+function fixedNormal(): WinChoice | undefined {
+  const base = fixedWay(NORMAL, "section");
+  return base ? windowChoices("bombay").find((c) => c.base === base) : undefined;
+}
 /** The choices a picked system sets: its first layout for a Studio system. */
 function sysPatch(sys: WinSys): Partial<Opts> {
   if (sys.startsWith("studio:")) {
@@ -271,54 +281,6 @@ function sysPatch(sys: WinSys): Partial<Opts> {
   return { sys, tracks: t, mix: MIXES[t][0][0] };
 }
 
-/* —— a Studio system's own questions: the meeting side, then any other choice ——
- * Slim interlock (both the same, or one small and one big) or the shutter
- * itself with an interlock clip — a slim never takes a clip. Only choices
- * the system can actually cut are offered. */
-interface MeetChoice { key: string; title: string; sw: Record<string, string>; per: Record<string, string>[]; pics: string[] }
-const PICK_MEET = "pick_shutterMeet";
-function meetChoices(s: StudioSystem, tracks: string, mix: string, sw: Record<string, string>): MeetChoice[] {
-  const meet = s.switches.find((x) => x.id === "meet");
-  const pick = s.switches.find((x) => x.id === PICK_MEET);
-  if (!meet && (!pick || pick.options.length < 2)) return [];
-  // "Gulf 25 Slim Interlock — big (reinforcement)" → "big"
-  const short = (id: string) => {
-    const n = s.profiles.find((p) => p.id === id)?.name ?? id;
-    return (n.split(" — ")[1] ?? n.replace(/^\d+ mm /, "")).replace(/\s*\(.*?\)/g, "");
-  };
-  const out: MeetChoice[] = [];
-  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-  const slim: Record<string, string> = meet ? { meet: "slim" } : {};
-  // only glass shutters carry a slim interlock: with one glass shutter it is just "small", "big"…
-  const glass = [...mix].filter((k) => k !== "J").length;
-  if (meet) out.push({ key: "clip", title: glass >= 2 ? "Interlock clip" : "Shutter section", sw: { meet: "clip" }, per: [], pics: [] });
-  if (pick) {
-    // a big slim goes with a small one, never two big (founder 2026-11-16)
-    for (const op of pick.options) if (!(glass >= 2 && /^big/i.test(short(op.value)))) out.push({ key: `both-${op.value}`, title: glass >= 2 ? `${cap(short(op.value))} slim on both shutters` : `${cap(short(op.value))} slim`, sw: { ...slim, [PICK_MEET]: op.value }, per: [], pics: [] });
-    if (pick.options.length >= 2 && glass >= 2) {
-      const [a, b] = pick.options;
-      out.push({ key: "mixed", title: `${cap(short(a.value))} slim + ${short(b.value)} slim`, sw: { ...slim, [PICK_MEET]: a.value }, per: [{ [PICK_MEET]: a.value }, { [PICK_MEET]: b.value }], pics: [] });
-    }
-  } else if (meet) out.push({ key: "slim", title: "Slim interlock", sw: slim, per: [], pics: [] });
-  // keep what can be cut; the picture is the real meeting section(s)
-  return out.filter((c) => {
-    const r = evaluate(s, { id: "Q", W: 1524000, H: 1219200, qty: 1, tracks: parseInt(tracks, 10) || 2, mix, switches: { ...sw, ...c.sw }, perShutter: c.per.length ? c.per : undefined }, { allowUnknown: true });
-    if (r.missing.length) return false;
-    // a mesh shutter has no interlock (its own mesh section all round): its pieces are not the meeting picture
-    // (Domal 27 keeps its own names: "Shutter Right" on the meeting side, "Interlock 1" for the patti)
-    c.pics = [...new Set(r.pieces.filter((p) => /Interlock Side|Meeting Side|Interlock Clip|Shutter Right|Interlock \d/.test(p.role) && !p.role.includes("(Mesh)")).map((p) => p.sectionId))].slice(0, 2);
-    return true;
-  });
-}
-/** The other choices a system asks (its track, its shutter…), not the meeting side. */
-const glassOf = (mix: string) => [...mix].filter((k) => k !== "J").length;
-/** the system has its own share-the-width cut (else every shutter is half the window) */
-const canShare = (s: StudioSystem) => !!s.sizes.find((x) => x.id === "shutterW")?.cases.some((k) => k.when?.mode === "equal");
-function otherSwitches(s: StudioSystem) {
-  // not asked here: the meeting side, shutter width (its own step) and the frame joint (on the cutting sheet)
-  return s.switches.filter((x) => x.id !== "meet" && x.id !== "mode" && x.id !== "joint" && x.id !== "sash" && !x.id.startsWith("pick_") && x.options.length > 1);
-}
-const parseSw = (j: string): Record<string, string> => { try { return JSON.parse(j); } catch { return {}; } };
 /** The shutter mixes of a track count this system can cut with these choices (a 4-track with no frame section is not offered). */
 function cutMixes(s: StudioSystem, tracks: number, sw: Record<string, string>): string[] {
   const lay = s.layouts.find((l) => l.tracks === tracks);
@@ -415,11 +377,6 @@ function typeLabel(it: JobItem): string {
 /** Panel / glass size the way the workshop writes it — inches + sut. */
 function sizeText(it: { width: Um; height: Um }): string {
   return `${formatFtInSut(it.width)} × ${formatFtInSut(it.height)}`;
-}
-
-/** The size read back under the boxes, sut spelled out: 4'6" 2 sut. */
-function sutEcho(um: Um): string {
-  return formatFtIn(um).replace(/"(\d)s$/, '" $1 sut');
 }
 
 function openingText(it: { width: Um; height: Um }): string {
@@ -856,12 +813,14 @@ function allSteps(type: OpeningType, o: Opts): StepId[] {
     return ["type", "partSys", ...kind, "size", "partBays", "partRows"];
   }
   // Window, then one list of every window system (Normal 18 mm first, then Domal 20 mm…)
-  const head: StepId[] = ["type", "system", ...(o.kind === "bombay" && windowChoices("bombay").length > 1 ? ["normalSection" as const] : [])];
+  const head: StepId[] = ["type", "system", ...(o.kind === "bombay" && windowChoices("bombay").length > 1 && (o.checkAgain === "1" || !fixedNormal()) ? ["normalSection" as const] : [])];
   if (o.sys.startsWith("studio:")) {
     const st = studioSystem(o.sys.slice(7));
-    const opts: StepId[] = st && otherSwitches(st).length ? ["studioOpts"] : [];
-    const meet: StepId[] = st && meetChoices(st, o.tracks, o.mix, parseSw(o.studioSw)).length > 1 ? ["meet"] : [];
-    const opening: StepId[] = st && glassOf(o.mix) >= 3 && canShare(st) && openingOpen(o) ? ["opening"] : [];
+    const opts: StepId[] = st && otherSwitches(st).some((x) => !fixedFor(o, `opt:${x.id}`)) ? ["studioOpts"] : [];
+    const sides = st ? meetChoices(st, o.tracks, o.mix, parseSw(o.studioSw)) : [];
+    // a fixed answer this window cannot take is asked after all
+    const meet: StepId[] = sides.length > 1 && !meetFor(sides, fixedFor(o, "meet")) ? ["meet"] : [];
+    const opening: StepId[] = st && glassOf(o.mix) >= 3 && canShare(st) && !fixedFor(o, "opening") ? ["opening"] : [];
     return [...head, ...opts, "tracks", "mix", ...opening, ...meet, ...(takesFixTop(st) ? ["domalFix" as const] : []), ...checkStep(o), "size"];
   }
   if (o.sys === "z_section") {
@@ -870,14 +829,14 @@ function allSteps(type: OpeningType, o: Opts): StepId[] {
       ...(o.zType === "combo" ? ["zDir" as const] : []),
       ...(o.zType === "openable" || o.zType === "combo" ? ["zSash" as const] : []),
       // a Z door is always the big section — nothing to ask
-      ...(o.zType !== "door" ? ["zProfile" as const] : []),
+      ...(o.zType !== "door" && !fixedFor(o, "zProfile") ? ["zProfile" as const] : []),
       "size",
     ];
   }
   // Normal sliding: glass or mesh uses the same aluminium, so it is not
   // asked — each track count takes its usual set (3 track = 2 glass + 1 mesh).
   const mixStep: StepId[] = o.sys === "domal" || o.tracks === "3" ? ["mix"] : [];
-  const opening: StepId[] = mixStep.length && glassOf(o.mix) >= 3 && openingOpen(o) ? ["opening"] : [];
+  const opening: StepId[] = mixStep.length && glassOf(o.mix) >= 3 && !fixedFor(o, "opening") ? ["opening"] : [];
   return [...head, "tracks", ...mixStep, ...opening, "domalFix", ...checkStep(o), "size"];
 }
 
@@ -915,56 +874,39 @@ const STEP_TITLE: Record<StepId, string> = {
   check: "Apni window check kijiye",
 };
 
-/**
- * The 50% / 66% opening question: asked every time unless the shop chose "Remember this" on it
- * (founder 2026-11-26: "Ask again default, ab sabko dikhe" — a new key, so every phone is asked).
- */
-const OPENING_KEY = "fabriq.openingAsk.v1";
-function openingMemo(): "saved" | "ask" {
-  try { return localStorage.getItem(OPENING_KEY) === "saved" ? "saved" : "ask"; } catch { return "ask"; }
-}
-const openingOpen = (o: Opts) => !o.opening || openingMemo() !== "saved";
-/** the "Next time" picked on the page, kept until a choice is made (saving it at once would drop the
- *  page from the steps while the shop is still on it) */
-const PENDING_KEY = "fabriq.openingAsk.pending";
-function holdOpeningMemo(x: "saved" | "ask") {
-  try { sessionStorage.setItem(PENDING_KEY, x); } catch { /* fine */ }
-}
-function keepOpeningMemo() {
-  try {
-    const x = sessionStorage.getItem(PENDING_KEY);
-    if (x === "saved" || x === "ask") localStorage.setItem(OPENING_KEY, x);
-    sessionStorage.removeItem(PENDING_KEY);
-  } catch { /* fine */ }
-}
-/** The question's own "Next time", as on the check pages. */
-function OpeningNextTime() {
-  const [v, setV] = useState<"saved" | "ask">(openingMemo);
-  const pick = (x: "saved" | "ask") => { setV(x); holdOpeningMemo(x); };
-  return (
-    <div className="flex items-center justify-between gap-3 px-1">
-      <span className="text-sm font-semibold" style={{ color: "var(--ink-2)" }}>Next time</span>
-      <div className="flex rounded-full p-0.5" style={{ background: "var(--line)" }} role="radiogroup" aria-label="Next time">
-        {([["saved", "Remember this"], ["ask", "Ask again"]] as const).map(([x, label]) => (
-          <button key={x} type="button" role="radio" aria-checked={v === x} onClick={() => pick(x)}
-            className="rounded-full px-3 py-1.5 text-[13px] font-semibold"
-            style={v === x ? { background: "var(--card, #fff)", color: "var(--ink)", boxShadow: "0 1px 2px rgba(15,23,42,.12)" } : { color: "var(--ink-3)" }}>
-            {label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /** The built-in series a sliding window's choice comes from ("normal-18", "domal-27"…), when its
  *  pipes can be checked before the size (founder 2026-11-24). */
-function checkBase(o: Opts): string | null {
+function wayBase(o: Opts): string | null {
   if (o.sys === "normal") return o.normalSection === "60" ? "normal-18-60" : "normal-18";
   if (o.sys === "domal") return "domal-27";
+  if (o.sys === "z_section") return "z-40";
   if (!o.sys.startsWith("studio:")) return null;
   const st = studioSystem(o.sys.slice(7));
   return st ? st.basedOn?.id ?? st.id : null;
+}
+const checkBase = (o: Opts) => (o.sys === "z_section" ? null : wayBase(o));
+/** The answer the shop fixed for this series; nothing is fixed while this window is being asked afresh. */
+function fixedFor(o: Opts, id: string): string | undefined {
+  const b = wayBase(o);
+  return b && o.checkAgain !== "1" ? fixedWay(b, id) : undefined;
+}
+/** The shop's fixed answers, put into this window's choices. */
+function withFixed(o: Opts): Opts {
+  const b = wayBase(o);
+  if (!b || o.checkAgain === "1") return o;
+  const out = { ...o, opening: fixedWay(b, "opening") ?? o.opening };
+  if (o.sys === "z_section") out.zSize = fixedWay(b, "zProfile") ?? o.zSize;
+  const st = o.sys.startsWith("studio:") ? studioSystem(o.sys.slice(7)) : undefined;
+  if (st) {
+    const c = fixedChoices(st, b, o.tracks, o.mix, parseSw(o.studioSw), o.studioPer);
+    out.studioSw = JSON.stringify(c.sw); out.studioPer = c.per;
+  }
+  return out;
+}
+/** How this window is made, already fixed by the shop: the questions it was not asked. */
+function fixedSteps(o: Opts): StepId[] {
+  const asked = new Set(allSteps("window", o));
+  return allSteps("window", { ...o, checkAgain: "1" }).filter((x) => !asked.has(x));
 }
 /** The check pages come before the size while a question of this series is open (not answered
  *  yet, or set to ask every time). */
@@ -1101,6 +1043,8 @@ function JobScreen({
   const [editDims, setEditDims] = useState<{ w: string; h: string; wu: Um; hu: Um } | null>(null);
   /** the check page's own question, for the heading */
   const [checkQ, setCheckQ] = useState<string | null>(null);
+  /** a question's "Fix for every job / Ask every time" as set on its page (else as the shop has it) */
+  const [fix, setFix] = useState<Record<string, boolean>>({});
   /** said once when a typed size switched the unit by itself */
   const [unitNote, setUnitNote] = useState<string | null>(null);
 
@@ -1157,6 +1101,15 @@ function JobScreen({
   }, [justAdded, flow]);
 
   const steps = stepsFor(type, o);
+  const isFix = (base: string, id: string) => fix[id] ?? !!fixedWay(base, id);
+  /** the toggle of a page's question; `ids`: every question on the page */
+  const fixToggle = (base: string | null, ...ids: string[]) => base && !flow?.editing && (o.checkAgain === "1"
+    // "Change" on the size page: this window alone, the shop's fixed answers stay
+    ? <p className="px-1 text-[13px]" style={{ color: "var(--ink-3)" }}>Sirf is window ke liye</p>
+    : <FixToggle fix={ids.every((id) => isFix(base, id))} onChange={(v) => setFix((f) => ({ ...f, ...Object.fromEntries(ids.map((id) => [id, v])) }))} />
+  );
+  /** keep what was answered, so the next window is made the same way or asked again */
+  const keepWay = (base: string | null, id: string, pick: string) => { if (base && !flow?.editing && o.checkAgain !== "1") setWay(base, id, { fix: isFix(base, id), pick }); };
   /** Forward to a screen — a new history entry, pushed by the tap that asked for it. */
   const go = (step: StepId, toPart: number = part) => {
     const depth = (window.history.state?.fabriq === "add" ? window.history.state.depth ?? 1 : 0) + 1;
@@ -1166,14 +1119,15 @@ function JobScreen({
   };
   /** Apply a choice; move on unless the screen has more to ask. */
   const choose = (patch: Partial<Opts>, advance = true, nextType: OpeningType = type) => {
-    const next = { ...o, ...patch };
+    // an item being changed keeps its own choices
+    const next = flow?.editing || nextType !== "window" ? { ...o, ...patch } : withFixed({ ...o, ...patch });
     setO(next);
     if (!advance || !flow) return;
     const st = stepsFor(nextType, next);
     const at = st.indexOf(flow.step);
     if (at >= 0) { go(st[Math.min(at + 1, st.length - 1)]); return; }
-    // the answer took this step out of the list (a question asked once): go on from where it was
-    const old = stepsFor(nextType, o);
+    // the answer took this step out of the list (fixed for every job): go on from where it was
+    const old = stepsFor(nextType, { ...next, checkAgain: "1" });
     const after = old.slice(old.indexOf(flow.step) + 1).find((x) => st.includes(x));
     go(after ?? st[st.length - 1]);
   };
@@ -1211,8 +1165,8 @@ function JobScreen({
     const empty = isEmptyRow(row);
     const unreadable = (row.w.trim() && wu === null) || (row.h.trim() && hu === null) || (fixLabel && row.fix.trim() && fu === null);
     const needFix = !!fixLabel && fu === null;
-    const warn = unreadable ? `Invalid size · ${UNIT_HELP[unit]}`
-      : wu !== null && hu !== null && !needFix ? problemOf(wu, hu, row) : null;
+    // a size that cannot be read is said under its own box
+    const warn = !unreadable && wu !== null && hu !== null && !needFix ? problemOf(wu, hu, row) : null;
     return { wu, hu, fu, empty, warn, ready: wu !== null && hu !== null && !needFix && !warn };
   }), [rows, type, o, unit]); // eslint-disable-line react-hooks/exhaustive-deps
   const filled = parsed.filter((p) => !p.empty);
@@ -1303,6 +1257,7 @@ function JobScreen({
 
   const startAdd = (step: StepId) => {
     setAnswered(new Set());
+    setO((x) => ({ ...x, checkAgain: "" })); setFix({});
     setRows([emptyRow()]); setEditDims(null); setUnitNote(null);
     openFlow(step);
   };
@@ -1319,13 +1274,14 @@ function JobScreen({
     carryKey.current = g.key;
     const series = g.series.trim().toLowerCase();
     const isZ = /^z/.test(series);
-    let next: Opts = o;
+    let next: Opts = { ...o, checkAgain: "" };
+    setFix({});
     const skip = new Set<StepId>();
     if (g.type === "window") {
       // the series names the family; one system in it is that system, more are shown alone
       const kind = isZ ? "casement" : series.startsWith("domal") ? "domal" : series.startsWith("euro") ? "euro" : series.startsWith("gulf") ? "gulf" : series.startsWith("normal") ? "bombay" : "";
       const choices = kind ? windowChoices(kind) : [];
-      if (choices.length === 1) { next = { ...next, kind, ...sysPatch(choices[0].sys) }; skip.add("system"); }
+      if (choices.length === 1) { next = { ...next, kind, ...sysPatch(choices[0].sys) }; skip.add("system"); next = withFixed(next); }
       else if (kind && choices.length) setSysTab(kind);
       if (g.tracks && MIXES[String(g.tracks)]) {
         const t = String(g.tracks);
@@ -1546,7 +1502,7 @@ function JobScreen({
                           {pic && <div className="absolute inset-y-0 right-1.5 flex items-center">
                             <DotsMenu label={`${title} options`} items={[
                               { label: "View details", onClick: () => setSysView({ sys: pic, title }) },
-                              { label: "Edit", onClick: edit(pic) },
+                              { label: "Settings", onClick: edit(pic) },
                               { label: pinned ? "Unpin" : "Pin to top", onClick: () => togglePin(key) },
                             ]} />
                           </div>}
@@ -1557,8 +1513,8 @@ function JobScreen({
                   const rows = kinds.flatMap((k) => {
                     if (k === "bombay") {
                       if (!normal.length) return [];
-                      return [row("bombay", "Normal 18 mm", normal.length > 1 ? "Shutter 1½″ or 2½″" : "", o.kind === "bombay",
-                        () => choose({ kind: "bombay", ...sysPatch(normal.some((c) => c.sys === o.sys) ? o.sys : normal[0].sys) }), normal[0].pic)];
+                      return [row("bombay", "Normal 18 mm", fixedNormal() ? `Shutter ${fixedNormal()!.title}` : normal.length > 1 ? "Shutter 1½″ or 2½″" : "", o.kind === "bombay",
+                        () => choose({ kind: "bombay", ...sysPatch(fixedNormal()?.sys ?? (normal.some((c) => c.sys === o.sys) ? o.sys : normal[0].sys)) }), fixedNormal()?.pic ?? normal[0].pic)];
                     }
                     return windowChoices(k).map((c) => {
                       // a system with sections or cuts still missing cannot cut yet — send the shop to finish it in Settings
@@ -1627,7 +1583,11 @@ function JobScreen({
                   </div>
                 </div>
               ))}
-              <button className="btn-primary w-full py-3.5" onClick={() => choose({})}>Next</button>
+              {fixToggle(wayBase(o), ...(st ? otherSwitches(st) : []).map((x) => `opt:${x.id}`))}
+              <button className="btn-primary w-full py-3.5" onClick={() => {
+                for (const x of st ? otherSwitches(st) : []) keepWay(wayBase(o), `opt:${x.id}`, sw[x.id] ?? x.default);
+                choose({});
+              }}>Next</button>
             </div>
           );
         })()}
@@ -1639,9 +1599,10 @@ function JobScreen({
           const cur = list.find((c) => c.per.length ? o.studioPer === JSON.stringify(c.per) : o.studioPer === "[]" && Object.entries(c.sw).every(([k, v]) => (sw[k] ?? st?.switches.find((x) => x.id === k)?.default) === v));
           return (
             <div className="flex flex-col gap-2">
+              {fixToggle(wayBase(o), "meet")}
               {list.map((c) => (
                 <Choice key={c.key} wide selected={cur?.key === c.key}
-                  onClick={() => choose({ studioSw: JSON.stringify({ ...sw, ...c.sw }), studioPer: JSON.stringify(c.per) })}
+                  onClick={() => { keepWay(wayBase(o), "meet", c.key); choose({ studioSw: JSON.stringify({ ...sw, ...c.sw }), studioPer: JSON.stringify(c.per) }); }}
                   // the section drawings and the name answer it; no line under (founder 2026-11-25)
                   title={c.title}
                   picture={<span className="flex h-14 w-24 items-center justify-center gap-1">{c.pics.map((id) => { const sh = shapeOf(BUILT_IN_PROFILES.find((p) => p.id === id)); return sh ? <span key={id} className="block h-14 w-11"><MiniSection s={sh} /></span> : null; })}</span>} />
@@ -1677,8 +1638,9 @@ function JobScreen({
 
         {flow.step === "normalSection" && (
           <div className="flex flex-col gap-2">
+            {fixToggle(NORMAL, "section")}
             {windowChoices("bombay").map((c) => (
-              <Choice wide key={c.sys} selected={o.sys === c.sys} onClick={() => choose({ kind: "bombay", ...sysPatch(c.sys) })}
+              <Choice wide key={c.sys} selected={o.sys === c.sys} onClick={() => { if (c.base) keepWay(NORMAL, "section", c.base); choose({ kind: "bombay", ...sysPatch(c.sys) }); }}
                 title={c.title} sub={c.sub}
                 picture={c.pic ? <span className="block w-24"><StudioThumb sys={c.pic} withTrack /></span> : undefined} />
             ))}
@@ -1697,9 +1659,9 @@ function JobScreen({
         {flow.step === "opening" && (
           <div className="flex flex-col gap-2">
             {/* above the choices: a choice moves on at once */}
-            <OpeningNextTime />
+            {fixToggle(wayBase(o), "opening")}
             {([["50", "50% opening", "Har shutter = window ka ½"], ["66", "66% opening", "Har shutter = window ka ⅓"]] as const).map(([v, title, sub]) => (
-              <Choice key={v} wide selected={o.opening === v} onClick={() => { choose({ opening: v }); setTimeout(keepOpeningMemo, 50); }} title={title} sub={sub}
+              <Choice key={v} wide selected={o.opening === v} onClick={() => { keepWay(wayBase(o), "opening", v); choose({ opening: v }); }} title={title} sub={sub}
                 picture={<OpeningPic share={v === "66"} />} />
             ))}
           </div>
@@ -1755,8 +1717,9 @@ function JobScreen({
 
         {flow.step === "zProfile" && (
           <div className="flex flex-col gap-2">
+            {type === "window" && fixToggle("z-40", "zProfile")}
             {Z_SIZE.map(([v, label]) => (
-              <Choice wide key={v} selected={o.zSize === v} onClick={() => choose({ zSize: v })} title={label}
+              <Choice wide key={v} selected={o.zSize === v} onClick={() => { if (type === "window") keepWay("z-40", "zProfile", v); choose({ zSize: v }); }} title={label}
                 label={v === "heavy" ? (type === "partition" ? "For Big Partitions" : "For Big Windows") : (type === "partition" ? "For Normal Partitions" : "For Normal Windows")}
                 picture={<SectionProfile sectionId={v === "heavy" ? "z_outer_55" : "z_outer_40"} w={72} h={56} />} />
             ))}
@@ -1906,7 +1869,7 @@ function JobScreen({
               perShutter={o.sys.startsWith("studio:") ? (() => { try { return JSON.parse(o.studioPer) as Record<string, string>[]; } catch { return []; } })() : []}
               onDone={(sysId) => {
                 // straight on to the size: the steps may have just dropped "check" (choices saved)
-                choose({ ...(sysId ? { sys: sysId as WinSys, studioSw: o.sys.startsWith("studio:") ? o.studioSw : "{}" } : {}), checkAgain: "" }, false);
+                choose({ ...(sysId ? { sys: sysId as WinSys, studioSw: o.sys.startsWith("studio:") ? o.studioSw : "{}" } : {}) }, false);
                 go("size");
               }} />
           );
@@ -1914,10 +1877,6 @@ function JobScreen({
 
         {flow.step === "size" && (
           <div className="flex flex-col gap-2.5">
-            {type === "window" && checkBase(o) && !checkNeeded(checkBase(o)!, o.mix) && !flow.editing && (
-              <button type="button" className="self-start text-sm font-semibold underline" style={{ color: "var(--ink-3)" }}
-                onClick={() => { setO({ ...o, checkAgain: "1" }); go("check"); }}>Check this window&apos;s pipes</button>
-            )}
             <UnitPicker unit={unit} onChange={changeUnit} note={unitNote} />
             {rows.map((row, r) => {
               const p = parsed[r];
@@ -1945,21 +1904,26 @@ function JobScreen({
                   </div>
                   <div className="flex gap-2">
                     {keys.map(([k, label]) => (
-                      <SizeInput key={k} label={label} unit={UNIT_TAG[unit]} value={row[k]}
+                      <SizeInput key={k} label={label} unit={unit} value={row[k]} feetBelow={k === "fix" ? undefined : feetBelow}
+                        // the way to type it is said once, on the first line
+                        example={k === "h" && !fixLabel ? 1 : 0} quiet={r > 0}
                         bad={!!p.warn} last={!!flow.editing && k === keys[keys.length - 1][0]}
                         inputRef={(el) => { boxes.current[`${r}-${k}`] = el; }}
                         onChange={(v) => setBox(r, k, v)} onNext={() => focusNext(r, k)} onBlur={() => guessUnit(r, k)} />
                     ))}
                   </div>
-                  <div className="mt-1 min-h-[18px] text-xs font-semibold tabnum"
-                    style={{ color: p.warn ? "var(--bad)" : p.ready ? "var(--good)" : "var(--ink-3)" }}>
-                    {p.warn ?? (p.ready
-                      ? `${sutEcho(p.wu!)} × ${sutEcho(p.hu!)}${p.fu ? ` · ${fixLabel!.toLowerCase()} ${sutEcho(p.fu)}` : ""}`
-                      : "")}
-                  </div>
+                  {p.warn && <div role="status" className="px-1 pb-1 pt-0.5 text-xs font-semibold" style={{ color: "var(--bad)" }}>{p.warn}</div>}
                 </div>
               );
             })}
+            {/* what the shop fixed was not asked: it can still be different for this one window */}
+            {type === "window" && !flow.editing && o.checkAgain !== "1" && fixedSteps(o).length > 0 && (
+              <button type="button" className="flex items-center justify-between gap-3 px-1 py-1.5 text-left text-[13px]" style={{ color: "var(--ink-3)" }}
+                onClick={() => { const first = fixedSteps(o)[0]; setO({ ...o, checkAgain: "1" }); go(first); }}>
+                <span>Ye window aapke tarike se banegi</span>
+                <span className="shrink-0 font-semibold" style={{ color: "var(--accent)" }}>Change</span>
+              </button>
+            )}
             {/* the next step sits right under the sizes, where the eye already is */}
             <button onClick={sizesDone} disabled={!allReady} className="btn-primary mt-1 w-full py-3 text-[15px]">
               {!readyCount ? "Enter width and height" : afterSize.length ? `Next — ${plural(readyPieces, "partition")} →` : `${doneLabel} →`}
@@ -2238,7 +2202,7 @@ function GapPicker({ options, value, max, count, span, exact = true, unit, onUni
     put(f);
   };
   const typed = parseSizeIn(txt, unit, 26);
-  const err = !txt.trim() ? null : typed === null ? UNIT_HELP[unit] : !valid(toFeet(typed)) ? `Between 1 ft and ${formatFtIn(feet(max))}` : null;
+  const err = !txt.trim() ? null : typed === null ? `Aise likhein: ${SIZE_EXAMPLE[unit][0]}` : !valid(toFeet(typed)) ? `Between 1 ft and ${formatFtIn(feet(max))}` : null;
   const switchUnit = (u: SizeUnit) => {
     if (typed !== null) setTxt(formatSizeIn(typed, u));
     onUnit(u);
@@ -2287,7 +2251,7 @@ function GapPicker({ options, value, max, count, span, exact = true, unit, onUni
             <button onClick={() => stepGap(1)} aria-label="One inch more" className="btn-ghost w-14 shrink-0 text-base">+1&quot;</button>
           </div>
           <div className="min-h-[16px] text-xs font-semibold" style={{ color: err ? "var(--bad)" : "var(--ink-3)" }}>
-            {err ?? (typed !== null ? `= ${sutEcho(typed)}` : "")}
+            {err ?? (typed !== null ? sizeWords(typed, unit) : SIZE_EXAMPLE[unit][0])}
           </div>
         </div>
       )}
@@ -2349,58 +2313,54 @@ function DoorSizeStep({ o, unit, onUnit, onChange, onNext }: {
       <UnitPicker unit={unit} onChange={switchUnit} />
       <div className="card p-3">
         <div className="flex gap-2">
-          <SizeInput label="Door width" unit={UNIT_TAG[unit]} value={w} bad={!!w.trim() && !okW}
+          <SizeInput label="Door width" unit={unit} value={w} bad={!!w.trim() && !okW}
             inputRef={() => {}} onNext={() => hBox.current?.focus()}
             onChange={(v) => { const t = v.replace(/[^\d.]/g, "").slice(0, 8); setW(t); put(t, h); }} />
-          <SizeInput label="Door height" unit={UNIT_TAG[unit]} value={h} bad={!!h.trim() && !okH} last
+          <SizeInput label="Door height" unit={unit} value={h} bad={!!h.trim() && !okH} last
             inputRef={(el) => { hBox.current = el; }} onNext={() => { if (okW && okH) onNext(); }}
             onChange={(v) => { const t = v.replace(/[^\d.]/g, "").slice(0, 8); setH(t); put(w, t); }} />
         </div>
-        <div className="mt-1 min-h-[18px] text-xs font-semibold tabnum"
-          style={{ color: okW && okH ? "var(--good)" : "var(--bad)" }}>
-          {okW && okH ? `${sutEcho(wu!)} × ${sutEcho(hu!)}`
-            : !okW ? "Door width: 1' 6\" to 8'" : "Door height: 5' to 10'"}
-        </div>
+        {(!!w.trim() && wu !== null && !okW) || (!!h.trim() && hu !== null && !okH) ? (
+          <div role="status" className="px-1 text-xs font-semibold" style={{ color: "var(--bad)" }}>
+            {wu !== null && !okW ? "Door width: 1 ft 6 inch se 8 ft" : "Door height: 5 ft se 10 ft"}
+          </div>
+        ) : null}
       </div>
       <button onClick={onNext} disabled={!(okW && okH)} className="btn-primary w-full py-3.5">Next</button>
     </div>
   );
 }
 
-/** One size box on the phone's own number keyboard, its name inside the box. */
-function SizeInput({ label, unit, value, placeholder, bad, last, inputRef, onChange, onNext, onBlur }: {
-  label: string; unit?: string; value: string; placeholder?: string; bad?: boolean; last?: boolean;
+/** One size box on the phone's own number keyboard, its name inside the box and, small under it,
+ *  how to type a size and then what was understood (5.5 → 5 ft 5 inch). */
+function SizeInput({ label, unit, value, feetBelow, example, quiet, bad, last, inputRef, onChange, onNext, onBlur }: {
+  label: string; unit: SizeUnit; value: string; bad?: boolean; last?: boolean;
+  feetBelow?: number; example?: 0 | 1; quiet?: boolean;
   inputRef: (el: HTMLInputElement | null) => void; onChange: (v: string) => void; onNext: () => void;
   /** the box is left: its size is typed in full */
   onBlur?: () => void;
 }) {
+  const wrong = bad || (!!value.trim() && parseSizeIn(value, unit, feetBelow) === null);
   return (
-    <label className="dim-input flex min-w-0 flex-1 flex-col px-3 pb-1 pt-1.5 focus-within:border-[color:var(--accent)]"
-      style={bad ? { borderColor: "var(--bad)" } : undefined}>
-      <span className="flex items-baseline justify-between gap-1 text-[11px] font-semibold" style={{ color: "var(--ink-3)" }}>
-        <span className="truncate">{label}</span>
-        {unit && <span className="shrink-0 rounded px-1 text-[10px] font-bold" style={{ background: "var(--surface-3)", color: "var(--ink-2)" }}>{unit}</span>}
-      </span>
-      <input ref={inputRef} value={value} aria-label={label}
-        // how to type it, inside the empty box (founder 2026-11-24: "45.4 = 45 inch 4 sut")
-        placeholder={placeholder ?? (unit === "inch" ? "45.4 = 45 inch 4 sut" : unit === "ft" ? "4.6 = 4 ft 6 inch" : undefined)}
-        type="text" inputMode="decimal" enterKeyHint={last ? "done" : "next"} autoComplete="off"
-        onChange={(e) => onChange(e.target.value)} onBlur={onBlur}
-        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onNext(); } }}
-        className="w-full min-w-0 bg-transparent text-2xl font-semibold tabnum outline-none placeholder:text-[13px] max-[360px]:placeholder:text-[11px] placeholder:font-medium placeholder:text-[#9aa1ab]" />
-    </label>
+    <div className="min-w-0 flex-1">
+      <label className="dim-input flex flex-col px-3 pb-1 pt-1.5 focus-within:border-[color:var(--accent)]"
+        style={wrong ? { borderColor: "var(--bad)" } : undefined}>
+        <span className="flex items-baseline justify-between gap-1 text-[11px] font-semibold" style={{ color: "var(--ink-3)" }}>
+          <span className="truncate">{label}</span>
+          <span className="shrink-0 rounded px-1 text-[10px] font-bold" style={{ background: "var(--surface-3)", color: "var(--ink-2)" }}>{UNIT_TAG[unit]}</span>
+        </span>
+        <input ref={inputRef} value={value} aria-label={label}
+          type="text" inputMode="decimal" enterKeyHint={last ? "done" : "next"} autoComplete="off"
+          onChange={(e) => onChange(e.target.value)} onBlur={onBlur}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onNext(); } }}
+          className="w-full min-w-0 bg-transparent text-2xl font-semibold tabnum outline-none" />
+      </label>
+      <SizeNote raw={value} unit={unit} feetBelow={feetBelow} example={example} quiet={quiet} />
+    </div>
   );
 }
 
 const UNIT_TAG: Record<SizeUnit, string> = { ft: "ft", in: "inch", mm: "mm" };
-/** How to type a size in each unit — said once, above the boxes. */
-const UNIT_HELP: Record<SizeUnit, string> = {
-  ft: "4.6 = 4 ft 6 inch · 4.6.2 = 4 ft 6 inch 2 sut",
-  // founder 2026-11-24: "45.4 = 45 inch 4 sut"
-  in: "45 = 45 inch · 45.4 = 45 inch 4 sut",
-  mm: "1372 = 1372 mm",
-};
-
 /** Feet · Inch · MM — the unit the sizes are typed in. */
 function UnitPicker({ unit, onChange, note }: { unit: SizeUnit; onChange: (u: SizeUnit) => void; note?: string | null }) {
   const opts: [SizeUnit, string][] = [["ft", "Feet"], ["in", "Inch"], ["mm", "MM"]];
@@ -2420,36 +2380,7 @@ function UnitPicker({ unit, onChange, note }: { unit: SizeUnit; onChange: (u: Si
         </div>
       </div>
       {note && <div className="text-xs font-bold tabnum" style={{ color: "var(--accent)" }} role="status">{note}</div>}
-      <div className="text-xs font-semibold tabnum" style={{ color: "var(--ink-2)" }}>{UNIT_HELP[unit]}</div>
     </div>
-  );
-}
-
-/**
- * The 50% / 66% opening drawn (founder 2026-11-25: "drawing ke saath pucho"): the window open as
- * far as it goes, its three glass shutters slid together to one side. 50%: each is half the window,
- * so half opens. 66%: each is a third (with its overlap), so two thirds open.
- */
-function OpeningPic({ share }: { share: boolean }) {
-  // the window open as far as it goes: its three shutters stacked on the right, the open part green
-  const W = 120, H = 70, x0 = 2, y0 = 2, f = 5;
-  const inner = W - 2 * f;
-  const sw = share ? inner / 3 + 3 : inner / 2;
-  const openW = inner - sw;
-  const top = y0 + f, h = H - 2 * f;
-  return (
-    <svg viewBox={`0 0 ${W + 4} ${H + 4}`} width={96} height={57} role="img" aria-label={share ? "66% opening" : "50% opening"}>
-      <rect x={x0} y={y0} width={W} height={H} rx={2} fill="#cbd5e1" stroke="#475569" strokeWidth={1.4} />
-      <rect x={x0 + f} y={top} width={openW} height={h} fill="#dcfce7" stroke="#16a34a" strokeWidth={1} strokeDasharray="3 2" />
-      <text x={x0 + f + openW / 2} y={top + h / 2 + 2} textAnchor="middle" fontSize={15} fontWeight={800} fill="#15803d">{share ? "66%" : "50%"}</text>
-      <text x={x0 + f + openW / 2} y={top + h / 2 + 14} textAnchor="middle" fontSize={9} fontWeight={700} fill="#15803d">khula</text>
-      {[2, 1, 0].map((k) => (
-        <g key={k}>
-          <rect x={x0 + f + openW + k * 0} y={top} width={sw} height={h} fill={["#93c5fd", "#bfdbfe", "#dbeafe"][k]} stroke="#1d4ed8" strokeWidth={1} opacity={k ? 0.9 : 1} transform={`translate(${-k * 3} 0)`} />
-        </g>
-      ))}
-      <text x={x0 + f + openW + sw / 2} y={top + h / 2 + 3} textAnchor="middle" fontSize={8} fontWeight={700} fill="#1e3a8a">3 shutter</text>
-    </svg>
   );
 }
 
@@ -3481,20 +3412,17 @@ function SettingsModal({ shop, onSave, onClose }: {
           <h2 className="text-lg font-bold">Settings</h2>
           <button onClick={onClose} aria-label="Close" className="text-2xl leading-none" style={{ color: "var(--ink-3)" }}>×</button>
         </div>
-        {/* the shop's window series and sections: the two things a fabricator opens here most */}
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          {([["/studio", "Window series", "Every system, its cuts", "M3 4h18v16H3z M12 4v16 M3 12h9"], ["/studio?view=sections", "Sections", "Every pipe, its size", "M5 9h5v11H5z M14 6h5v14h-5z M5 9l2-3h5l-2 3 M14 6l2-3h4"]] as const).map(([href, title, sub, d]) => (
-            <a key={href} href={href} className="card flex flex-col gap-2 p-3">
-              <span aria-hidden className="grid h-10 w-10 place-items-center rounded-xl" style={{ background: "var(--surface-2)", color: "var(--accent)" }}>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
-              </span>
-              <span>
-                <span className="block text-sm font-bold">{title}</span>
-                <span className="block text-xs" style={{ color: "var(--ink-3)" }}>{sub}</span>
-              </span>
-            </a>
-          ))}
-        </div>
+        {/* one door to how the shop makes its windows (founder 2026-12-23: no section changing here) */}
+        <a href="/studio" className="card mt-4 flex items-center gap-3 p-3">
+          <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 4h18v16H3z M12 4v16 M3 12h9" /></svg>
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-bold">Window settings</span>
+            <span className="block text-xs" style={{ color: "var(--ink-3)" }}>Banane ka tarika aur cut sizes</span>
+          </span>
+          <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
+        </a>
 
         <h3 className="mt-5 text-sm font-bold">Your business</h3>
         <p className="mt-0.5 text-xs" style={{ color: "var(--ink-3)" }}>
