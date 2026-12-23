@@ -39,7 +39,8 @@ def title(s: str) -> str:
         if i and w in SMALL:
             out.append(w)
         else:
-            out.append("-".join(p[:1].upper() + p[1:] for p in w.split("-")))
+            # "s.a.s" stays S.A.S
+            out.append(w.upper() if "." in w.strip(".") else "-".join(p[:1].upper() + p[1:] for p in w.split("-")))
     return " ".join(out)
 
 def clean(o: str) -> str:

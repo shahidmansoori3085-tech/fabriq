@@ -219,11 +219,17 @@ h1, h2, h3, .display { font-family: var(--font-display); letter-spacing: -0.01em
   .lg-field span { top:15px }
 }
 
-/* the city box on the login (components/city-input.tsx): the places of that name, above the box so the keyboard never hides them */
-.city-list { position:absolute; left:0; right:0; bottom:calc(100% + 6px); z-index:5; max-height:min(300px,46vh); overflow-y:auto; overscroll-behavior:contain; border-radius:16px; background:#fff; border:1px solid #e4e7ec; box-shadow:0 18px 44px rgba(17,24,39,.18); padding:6px; animation:lg-up .18s ease-out both }
+/* the city box on the login (components/city-input.tsx): the places of that name under the box (the box rises to the top of the screen, clear of the keyboard) */
+.city-list { margin-top:6px; max-height:min(320px,44vh); overflow-y:auto; overscroll-behavior:contain; border-radius:16px; background:#fff; border:1px solid #e4e7ec; box-shadow:0 14px 36px rgba(17,24,39,.14); padding:6px; animation:lg-up .18s ease-out both }
 .city-list button { display:flex; width:100%; align-items:center; gap:12px; border-radius:11px; padding:10px 12px; text-align:left; color:var(--ink-3) }
 .city-list button.on, .city-list button:active { background:#f2f4f7 }
 .city-list b { display:block; font-size:16px; font-weight:700; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .city-list small { display:block; font-size:13px; color:var(--ink-3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .city-here { margin-top:8px; display:inline-flex; align-items:center; gap:6px; font-size:13.5px; font-weight:700; color:var(--accent); padding:4px 2px }
 .city-here:disabled { color:var(--ink-3) }
+.city-ask { margin-top:8px; border-radius:16px; border:1px solid #e4e7ec; background:#fff; box-shadow:0 14px 36px rgba(17,24,39,.14); padding:14px; animation:lg-up .2s ease-out both }
+.city-ask b { display:block; font-size:16px; font-weight:800; color:var(--ink) }
+.city-ask p { font-size:13.5px; color:var(--ink-3); margin-top:1px }
+.city-ask-pin { display:grid; place-items:center; width:38px; height:38px; flex:none; border-radius:12px; background:#fff1e8; color:var(--accent) }
+.city-ask-yes { flex:1; height:44px; border-radius:12px; background:var(--accent); color:#fff; font-size:15px; font-weight:700 }
+.city-ask-no { height:44px; padding:0 14px; border-radius:12px; background:#f2f4f7; color:var(--ink-2); font-size:15px; font-weight:700 }
