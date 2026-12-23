@@ -226,20 +226,20 @@ export function CityInput({ label, value, onChange }: { label: string; value: st
 
   const locate = () => {
     setAsked();
-    if (!("geolocation" in navigator)) { setOffer(false); setNote("Is phone mein location nahi hai. Shehar ka naam likhiye."); return; }
+    if (!("geolocation" in navigator)) { setOffer(false); setNote("Is phone mein location nahi hai. City ka naam likhiye."); return; }
     setLocating(true); setNote("");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         void nearest(pos.coords.latitude, pos.coords.longitude)
-          .then((p) => { if (p) pick(p); else setNote("Aas-paas koi shehar nahi mila. Naam likhiye."); })
-          .catch(() => setNote("Internet nahi mila. Shehar ka naam likhiye."))
+          .then((p) => { if (p) pick(p); else setNote("Aas-paas koi city nahi mili. Naam likhiye."); })
+          .catch(() => setNote("Internet nahi mila. City ka naam likhiye."))
           .finally(() => { setLocating(false); setOffer(false); });
       },
       (err) => {
         setLocating(false); setOffer(false);
         setNote(err.code === err.PERMISSION_DENIED
-          ? "Location band hai. Phone ki settings mein on karein, ya shehar ka naam likhiye."
-          : "Location nahi mili. Shehar ka naam likhiye.");
+          ? "Location band hai. Phone ki settings mein on karein, ya city ka naam likhiye."
+          : "Location nahi mili. City ka naam likhiye.");
       },
       { enableHighAccuracy: false, timeout: 15000, maximumAge: 10 * 60 * 1000 },
     );
@@ -326,11 +326,11 @@ function LocationSheet({ busy, onYes, onNo }: { busy: boolean; onYes: () => void
             <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7.5 7.5 0 0 0-7.5 7.5c0 5.6 6.4 11.5 6.7 11.8a1.2 1.2 0 0 0 1.6 0c.3-.3 6.7-6.2 6.7-11.8A7.5 7.5 0 0 0 12 2Zm0 10.3a2.8 2.8 0 1 1 0-5.6 2.8 2.8 0 0 1 0 5.6Z" /></svg>
           </span>
         </div>
-        <h2 id="loc-title" className="loc-title">Apna shehar location se bhariye</h2>
-        <p id="loc-text" className="loc-text">Aapka shehar apne aap bhar jayega</p>
+        <h2 id="loc-title" className="loc-title">Apni city location se bhariye</h2>
+        <p id="loc-text" className="loc-text">Aapki city apne aap bhar jayegi</p>
         <button ref={yes} type="button" className="lg-btn loc-yes" onClick={onYes} disabled={busy}>
           {busy
-            ? <><span aria-hidden className="lg-spin inline-block h-[18px] w-[18px] rounded-full border-2 border-white/35 border-t-white" /> Shehar dhoondh rahe hain</>
+            ? <><span aria-hidden className="lg-spin inline-block h-[18px] w-[18px] rounded-full border-2 border-white/35 border-t-white" /> City dhoondh rahe hain</>
             : <><svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="12" cy="12" r="3.5" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="8" /></svg> Location on karein</>}
         </button>
         <button type="button" className="loc-no" onClick={onNo} disabled={busy}>Nahi, main khud likhunga</button>
