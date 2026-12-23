@@ -63,7 +63,7 @@ import {
 } from "@/lib/projects";
 import { loadShop, saveShop, type ShopProfile } from "@/lib/shop";
 import { InstallButton } from "@/components/install";
-import { ShareAppBanner, ShareAppCard, ShareHomeBanner } from "@/components/share-app";
+import { ShareAppBanner, ShareAppCard } from "@/components/share-app";
 import { FeedbackCard } from "@/components/feedback";
 import { QuoteForm } from "@/components/quote-form";
 import { readCarry, clearCarry, takeOpenJob, patchQuote, loadQuotes, quickPricing, quoteTotals, inr, stageOf, STAGE_NAME, type QuoteCarry, type CarryGroup } from "@/lib/quote";
@@ -2141,9 +2141,6 @@ function JobScreen({
           </div>
         </>
       )}
-
-      {/* from a phone's second opening on: pass FabriQ on */}
-      {items.length === 0 && <ShareHomeBanner />}
 
       {/* earlier jobs — only when nothing is being entered, so it never competes */}
       {items.length === 0 && recent.length > 0 && (
