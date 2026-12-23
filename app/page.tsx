@@ -63,7 +63,6 @@ import {
 } from "@/lib/projects";
 import { loadShop, saveShop, type ShopProfile } from "@/lib/shop";
 import { InstallButton } from "@/components/install";
-import { ShareAppBanner, ShareAppCard } from "@/components/share-app";
 import { FeedbackCard } from "@/components/feedback";
 import { QuoteForm } from "@/components/quote-form";
 import { readCarry, clearCarry, takeOpenJob, patchQuote, loadQuotes, quickPricing, quoteTotals, inr, stageOf, STAGE_NAME, type QuoteCarry, type CarryGroup } from "@/lib/quote";
@@ -2648,8 +2647,6 @@ function Result({ items, shop, jobName, onBack, onNew, onScrap, onItems, jobId }
         </div>
       )}
 
-      {tab === "material" && <ShareAppBanner />}
-
       {tab === "material"
         ? <MaterialPanel list={list} shop={shop} items={items} jobName={jobName} onItems={onItems} />
         : tab === "cutting"
@@ -2666,9 +2663,6 @@ function Result({ items, shop, jobName, onBack, onNew, onScrap, onItems, jobId }
       {(tab === "material" || tab === "cutting") && <FeedbackCard fix={fixLink}
         system={[...new Set(items.map((it) => `${it.type}-${it.system}`))].join("+")}
         jobKey={String([...JSON.stringify(items)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7))} />}
-
-      {/* the banner on the material list already asks: once a page is enough */}
-      {tab !== "material" && <ShareAppCard />}
 
       {/* starting over is the last thing on the page, never one slip away at the top */}
       {/* the first list of a series asks, once looked at, whether its cuts match the shop */}
