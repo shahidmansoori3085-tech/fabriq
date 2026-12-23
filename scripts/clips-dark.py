@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image
 
 INK = np.array([0x12, 0x16, 0x1D], float)   # the login's background (components/login-gate.tsx)
-CARD = INK                                  # a white card: the same ink, so the app sits in the page (founder 2026-12-23)
+CARD = np.array([0x1D, 0x23, 0x2D], float)  # a white card, a step lighter than the ink (founder 2026-12-23: the first look)
 TEXT = np.array([0xEE, 0xF2, 0xF7], float)  # black text, on the ink
 L_BG = 0.955                                 # the app's page colour and lighter: page / card
 
@@ -34,5 +34,5 @@ for src in sorted(glob.glob(os.path.join(here, "*.webp"))):
     # what is all but the ink is the ink exactly, so no edge shows against the page
     near = np.abs(out - INK).max(-1, keepdims=True) <= 4
     out = np.where(near, INK, out)
-    Image.fromarray(np.clip(np.round(out), 0, 255).astype(np.uint8)).save(src[:-5] + "-d.webp", lossless=True, method=6)
+    Image.fromarray(np.clip(np.round(out), 0, 255).astype(np.uint8)).save(src[:-5] + "-d.webp", quality=90, method=6)
     print("dark:", os.path.basename(src))
