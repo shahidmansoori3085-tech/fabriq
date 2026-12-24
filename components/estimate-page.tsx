@@ -24,9 +24,10 @@ const round = (n: number, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
 const names = (n: string[]) => (n.length <= 3 ? n.join(", ") : `${n.slice(0, 3).join(", ")} + ${n.length - 3} more`);
 
 /** The four things money goes on, in the colours the bar shows them. */
-const PARTS = [["aluTotal", "Aluminium", "#7fb2ff"], ["panelTotal", "Glass", "#d6e6ff"], ["hwTotal", "Hardware", "#ff8a4c"], ["extraTotal", "Your costs", "#8b95a5"]] as const;
+const PARTS = [["aluTotal", "Aluminium", "#7fb2ff"], ["panelTotal", "Glass", "#d6e6ff"], ["hwTotal", "Hardware", "#ff8a4c"], ["extraTotal", "", "#8b95a5"]] as const;
 /** Costs a shop adds by name, and how each is usually counted. */
-const ADD: [string, ExtraBy][] = [["Labour", "sqft"], ["Fitting", "sqft"], ["Powder coating", "kg"], ["Transport", "job"]];
+const LABOUR = "Labour charge";
+const ADD: [string, ExtraBy][] = [[LABOUR, "sqft"], ["Fitting", "sqft"], ["Powder coating", "kg"], ["Transport", "job"]];
 const BY: [ExtraBy, string][] = [["sqft", "Per sq ft"], ["kg", "Per kg"], ["job", "Whole job"]];
 
 /** The job's cost, kept with the job; what is typed is also the start of the next one. */
@@ -164,7 +165,10 @@ function Chevron({ color = "var(--ink-3)" }: { color?: string }) {
 
 /** Where the money goes: one bar, and each part's amount. */
 function Split({ cost }: { cost: JobCost }) {
-  const parts = PARTS.map(([k, name, color]) => ({ name, color, v: cost[k] })).filter((p) => p.v > 0);
+  // named for what the shop really added: labour alone, or labour with transport and the like
+  const own = cost.extras.filter((e) => e.amount);
+  const ownName = own.length === 1 ? own[0].name : own.some((e) => e.name === LABOUR) ? "Labour + other" : "Other costs";
+  const parts = PARTS.map(([k, name, color]) => ({ name: name || ownName, color, v: cost[k] })).filter((p) => p.v > 0);
   if (parts.length < 2) return null;
   const all = parts.reduce((a, p) => a + p.v, 0);
   return (
@@ -305,10 +309,10 @@ const Done = ({ onClick, label = "Done" }: { onClick: () => void; label?: string
 /** The first time: the few rates that price a whole job, on one sheet. */
 function Rates({ cost: c, sheet, onSave, onClose }: { cost: JobCost; sheet: CostSheet; onSave: (p: Partial<CostSheet>) => void; onClose: () => void }) {
   const [d, setD] = useState<Partial<CostSheet>>({ alu: sheet.alu, glass: sheet.glass, mesh: sheet.mesh, sheet: sheet.sheet, hwEach: sheet.hwEach });
-  const labour = sheet.extras?.find((e) => e.name === "Labour");
+  const labour = sheet.extras?.find((e) => e.name === LABOUR);
   const [lab, setLab] = useState<number | undefined>(labour?.rate);
   const save = () => {
-    const extras = lab ? [...(sheet.extras ?? []).filter((e) => e.name !== "Labour"), { id: labour?.id ?? "labour", name: "Labour", by: labour?.by ?? "sqft" as const, rate: lab }] : undefined;
+    const extras = lab ? [...(sheet.extras ?? []).filter((e) => e.name !== LABOUR), { id: labour?.id ?? "labour", name: LABOUR, by: labour?.by ?? "sqft" as const, rate: lab }] : undefined;
     onSave({ ...d, ...(extras ? { extras } : {}) });
   };
   return (
@@ -317,7 +321,7 @@ function Rates({ cost: c, sheet, onSave, onClose }: { cost: JobCost; sheet: Cost
         <Field label="Aluminium"><NumberBox auto value={d.alu} label="Aluminium, rupees per kg" before="₹" after="per kg" onChange={(v) => setD({ ...d, alu: v })} /></Field>
         {c.panels.map((r) => <Field key={r.key} label={r.name}><NumberBox value={d[r.key as "glass"]} label={`${r.name}, rupees per sq ft`} before="₹" after="per sq ft" onChange={(v) => setD({ ...d, [r.key]: v })} /></Field>)}
         {c.hardware.length > 0 && <Field label="Hardware"><NumberBox value={d.hwEach} label="Hardware, rupees for one piece" before="₹" after="per window or door" onChange={(v) => setD({ ...d, hwEach: v })} /></Field>}
-        <Field label="Labour"><NumberBox value={lab} label="Labour, rupees per sq ft" before="₹" after="per sq ft" onChange={setLab} /></Field>
+        <Field label={LABOUR}><NumberBox value={lab} label="Labour, rupees per sq ft" before="₹" after="per sq ft" onChange={setLab} /></Field>
       </div>
       <Done onClick={save} label="Show my cost" />
     </Sheet>
