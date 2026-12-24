@@ -13,6 +13,8 @@ import { loadProjects, patchProject, totalSqft } from "@/lib/projects";
 import { inr as rupees, quotedForJob } from "@/lib/quote";
 import { markStep } from "@/lib/track";
 import { Sheet, Toggle } from "@/components/studio-ui";
+import { PipeLength } from "@/components/pipe-length";
+import { usualBarFt } from "@/lib/engine/sections";
 import { hasImage, SectionProfile } from "@/components/section-profiles";
 import { shapeOf } from "@/lib/studio/shapes";
 import { shopProfile } from "@/lib/studio/runtime";
@@ -67,7 +69,7 @@ export function EstimateLink({ list, items, jobId, onOpen }: { list: MaterialLis
   );
 }
 
-export function EstimatePage({ list, items, jobName, jobId, onQuote }: { list: MaterialList; items: JobItem[]; jobName: string; jobId: () => string | null; onQuote: () => void }) {
+export function EstimatePage({ list, items, jobName, jobId, onQuote, onPipe }: { /** another pipe length for a section, in this job */ onPipe: (id: string, ft: number) => string | null; list: MaterialList; items: JobItem[]; jobName: string; jobId: () => string | null; onQuote: () => void }) {
   const { sheet, cost: c, area, pcs, change, keep } = useCost(list, items, jobId);
   /** the line open for changing; "rates" = all the main rates at once, the first time */
   const [open, setOpen] = useState<string | null>(null);
@@ -144,7 +146,7 @@ export function EstimatePage({ list, items, jobName, jobId, onQuote }: { list: M
 
       {open === "rates" && <Rates cost={c} sheet={sheet} onSave={(p) => { change(p); setOpen(null); window.scrollTo({ top: 0, behavior: "smooth" }); }} onClose={() => setOpen(null)} />}
       {open === "add" && <AddCost sheet={sheet} onAdd={(e) => { change({ extras: [...(sheet.extras ?? []), e] }); setOpen(null); }} onClose={() => setOpen(null)} />}
-      {open === "pipes" && <Pipes cost={c} sheet={sheet} change={change} onRate={() => setOpen("alu")} onClose={() => setOpen(null)} />}
+      {open === "pipes" && <Pipes onPipe={onPipe} cost={c} sheet={sheet} change={change} onRate={() => setOpen("alu")} onClose={() => setOpen(null)} />}
       {cur && <EditLine row={cur} cost={c} sheet={sheet} change={change} keep={keep} onPipes={() => setOpen("pipes")} onClose={() => setOpen(null)} />}
     </div>
   );
@@ -436,7 +438,7 @@ function SectionShape({ id }: { id: string }) {
  * emptied box goes back to the catalogue), or
  * gives the kilos on the dealer's bill once and all its pipes follow.
  */
-function Pipes({ cost: c, sheet, change, onRate, onClose }: { cost: JobCost; sheet: CostSheet; change: (p: Partial<CostSheet>) => void; onRate: () => void; onClose: () => void }) {
+function Pipes({ cost: c, sheet, change, onPipe, onRate, onClose }: { onPipe: (id: string, ft: number) => string | null; cost: JobCost; sheet: CostSheet; change: (p: Partial<CostSheet>) => void; onRate: () => void; onClose: () => void }) {
   /** the ones waiting for a figure when this opened: on top, and they stay there while typed */
   const [first] = useState(() => new Set(c.unknown.map((s) => s.id)));
   const [bill, setBill] = useState<number>();
@@ -454,7 +456,7 @@ function Pipes({ cost: c, sheet, change, onRate, onClose }: { cost: JobCost; she
           : <button type="button" onClick={onRate} className="text-sm font-bold" style={{ color: "#ff8a4c" }}>Add rate</button>)}
       </div>
       <div className="flex items-center justify-between gap-3 pb-1.5 pt-2 text-[13px] font-medium" style={{ color: "var(--ink-3)", borderBottom: "1px solid var(--line)" }}>
-        <span>Section</span><span>Weight per section</span>
+        <span>Section</span><span>Weight and length</span>
       </div>
       {[...c.sections].sort((a, b) => Number(first.has(b.id)) - Number(first.has(a.id))).map((s, i) => {
         const one = s.kgPerFt ? s.kgPerFt * s.pipeFt : undefined;
@@ -466,8 +468,9 @@ function Pipes({ cost: c, sheet, change, onRate, onClose }: { cost: JobCost; she
               <span className="mt-0.5 block text-[13px] tabnum" style={{ color: "var(--ink-3)" }}>{buys(s)}</span>
               {s.kg !== null && <span className="mt-0.5 block text-[13px] font-medium tabnum">{show(s.kg)} kg{sheet.alu ? ` · ${inr(s.kg * sheet.alu)}` : ""}</span>}
             </span>
-            <span className="flex w-[112px] shrink-0">
+            <span className="flex w-[112px] shrink-0 flex-col gap-2 [&>label]:flex-none">
               <NumberBox value={one ? round(one, 2) : undefined} label={`${s.name}, kg in one ${s.pipeFt} ft pipe`} after="kg" onChange={(v) => setKg(s.id, s.pipeFt, v)} />
+              <PipeLength name={s.name} ft={s.pipeFt} usual={usualBarFt(s.id)} onSet={(ft) => onPipe(s.id, ft)} />
             </span>
           </div>
         );

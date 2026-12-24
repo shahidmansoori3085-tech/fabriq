@@ -2715,7 +2715,7 @@ function Result({ items, shop, jobName, onBack, onNew, onScrap, onItems, jobId }
           : tab === "hardware"
             ? <HardwarePanel items={items} shop={shop} jobName={jobName} />
             : tab === "estimate"
-              ? <EstimatePage list={list} items={items} jobName={jobName} jobId={jobId} onQuote={() => showTab("quote")} />
+              ? <EstimatePage list={list} items={items} jobName={jobName} jobId={jobId} onQuote={() => showTab("quote")} onPipe={(sid, ft) => changePipe(items, sid, ft, onItems)} />
             : tab === "3d"
               ? (items.some((it) => it.type === "window")
                 ? <Job3DCard items={items} />
@@ -2819,6 +2819,20 @@ const groupsWord = (groups: BarGroup[]) =>
 
 /* —— material list —— */
 
+/** Another pipe length for one section of the job; the reason comes back when a piece does not fit in it. */
+function changePipe(items: JobItem[], sid: string, ft: number, onItems: (next: JobItem[]) => void): string | null {
+  const next = withPipe(items, sid, ft);
+  // a piece longer than the pipe cannot be cut: say so and keep the job as it is
+  try { setJobBarLengths(jobBarLengths(next)); estimate(next); }
+  catch (e) {
+    setJobBarLengths(jobBarLengths(items));
+    if (e instanceof PieceTooLongError) return `One piece is ${formatFtInSut(e.piece.length)}. It needs a longer pipe.`;
+    throw e;
+  }
+  onItems(next);
+  return null;
+}
+
 function MaterialPanel({ list, shop, items, jobName, onItems, estimate: estimateLink }: {
   /** the way to what it all costs, right under the pipes to buy */
   estimate: React.ReactNode;
@@ -2826,18 +2840,7 @@ function MaterialPanel({ list, shop, items, jobName, onItems, estimate: estimate
 }) {
   /** the ⋮ sheet: another section for one section of this job */
   const [secSwap, setSecSwap] = useState<string | null>(null);
-  const setPipe = (sid: string, ft: number): string | null => {
-    const next = withPipe(items, sid, ft);
-    // a piece longer than the pipe cannot be cut: say so and keep the job as it is
-    try { setJobBarLengths(jobBarLengths(next)); estimate(next); }
-    catch (e) {
-      setJobBarLengths(jobBarLengths(items));
-      if (e instanceof PieceTooLongError) return `One piece is ${formatFtInSut(e.piece.length)}. It needs a longer pipe.`;
-      throw e;
-    }
-    onItems(next);
-    return null;
-  };
+  const setPipe = (sid: string, ft: number) => changePipe(items, sid, ft, onItems);
   /** the job with one section changed for another, in every window that offers both */
   const swapped = (sid: string, to: string) => items.map((it) => {
       const sys = it.system === "studio" ? systemOfItem(it) : undefined;

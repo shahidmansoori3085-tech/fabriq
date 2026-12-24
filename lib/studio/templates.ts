@@ -204,7 +204,8 @@ export const DOMAL_27: StudioSystem = {
   switches: [MODE_SWITCH],
   profiles: [
     prof("domal_frame_2t", "Domal 2-Track Frame", "frame", { omeo: "2051" }, "45×45", { value: 3.2, perFt: 15 }, CATALOGUE("OMEO 2051")),
-    prof("domal_frame", "Domal 3-Track Frame 80×45", "frame", { omeo: "2062" }, "80.5×45.4", { value: 4.968, perFt: 16 }, CATALOGUE("OMEO 2062")),
+    // 5.6 kg for 16 ft as the market sells it (founder 2026-12-24); the catalogue prints 4.968
+    prof("domal_frame", "Domal 3-Track Frame 80×45", "frame", { omeo: "2062" }, "80.5×45.4", { value: 5.6, perFt: 16 }, CATALOGUE("OMEO 2062")),
     prof("domal_glass_shutter", "Domal Glass Shutter", "shutter", { omeo: "2046/2047" }, "65×27", { value: 3.2, perFt: 15 }, CATALOGUE("OMEO 2046")),
     prof("domal_jali_shutter", "Domal Mesh Shutter", "mesh-shutter", { omeo: "2081/2082" }, "65.3×27.3", { value: 3.226, perFt: 12 }, CATALOGUE("OMEO 2081")),
     prof("domal_interlock", "Domal Interlock Patti 39×28", "interlock-patti", { omeo: "2091" }, "39.4×28", { value: 0.88, perFt: 12 }, CATALOGUE("OMEO 2091"), { faceMm: 10 }),
