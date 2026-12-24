@@ -7,7 +7,7 @@
  * It is on no order and no quotation. The arithmetic is lib/costing.ts.
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { jobCost, weightsFromBill, loadUsual, profit, saveUsual, usualOf, type CostRow, type CostSheet, type ExtraBy, type JobCost, type SectionCost } from "@/lib/costing";
+import { jobCost, loadUsual, profit, saveUsual, usualOf, type CostRow, type CostSheet, type ExtraBy, type JobCost, type SectionCost } from "@/lib/costing";
 import { hwGroups, hwLines, savedSet, standardSet } from "@/lib/hardware";
 import { loadProjects, patchProject, totalSqft } from "@/lib/projects";
 import { inr as rupees, quotedForJob } from "@/lib/quote";
@@ -435,18 +435,13 @@ function SectionShape({ id }: { id: string }) {
 /**
  * Every pipe of the job: how many, what one weighs, what they come to. The weight is
  * already filled in from the catalogue; a shop whose pipe is lighter or heavier types over it (an
- * emptied box goes back to the catalogue), or
- * gives the kilos on the dealer's bill once and all its pipes follow.
+ * emptied box goes back to the catalogue). The pipe's length is changed here too.
  */
 function Pipes({ cost: c, sheet, change, onPipe, onRate, onClose }: { onPipe: (id: string, ft: number) => string | null; cost: JobCost; sheet: CostSheet; change: (p: Partial<CostSheet>) => void; onRate: () => void; onClose: () => void }) {
   /** the ones waiting for a figure when this opened: on top, and they stay there while typed */
   const [first] = useState(() => new Set(c.unknown.map((s) => s.id)));
-  const [bill, setBill] = useState<number>();
-  const [learned, setLearned] = useState(false);
   const total = c.sections.reduce((a, s) => a + (s.kg ?? 0), 0);
-  const fromBill = bill ? weightsFromBill(c.sections, bill) : null;
-  const diff = bill && total ? Math.round((bill / total - 1) * 100) : 0;
-  const setKg = (id: string, perFt: number, v: number | undefined) => { const kg = { ...sheet.kg }; if (v) kg[id] = { value: v, perFt }; else delete kg[id]; setLearned(false); change({ kg }); };
+  const setKg = (id: string, perFt: number, v: number | undefined) => { const kg = { ...sheet.kg }; if (v) kg[id] = { value: v, perFt }; else delete kg[id]; change({ kg }); };
   return (
     <Sheet title="Section weight" onClose={onClose}>
       <div className="-mt-1 mb-2 flex items-end justify-between gap-3 rounded-2xl px-4 py-3.5 text-white" style={{ background: INK }}>
@@ -475,19 +470,6 @@ function Pipes({ cost: c, sheet, change, onPipe, onRate, onClose }: { onPipe: (i
           </div>
         );
       })}
-      {c.unknown.length === 0 && (
-        <div className="mt-2 rounded-2xl p-4" style={{ background: "var(--surface-2)", border: "1px solid var(--line)" }}>
-          <div className="text-[15px] font-semibold">Weight on the dealer&apos;s bill</div>
-          <p className="mt-0.5 text-[13px]" style={{ color: "var(--ink-3)" }}>For these same pipes. All weights above will match it, in every job.</p>
-          <div className="mt-3 flex gap-2">
-            <NumberBox value={bill} label="Kilos on the dealer's bill for these pipes" after="kg" onChange={(v) => { setBill(v); setLearned(false); }} />
-            <button type="button" disabled={!fromBill || learned} onClick={() => { const qty = { ...sheet.qty }; delete qty.alu; change({ kg: { ...sheet.kg, ...fromBill! }, qty }); setLearned(true); }} className="btn-dark h-12 shrink-0 px-5 text-sm disabled:opacity-40" style={{ borderRadius: 12 }}>{learned ? "Matched" : "Match"}</button>
-          </div>
-          {bill && !learned && (fromBill
-            ? diff !== 0 && <p className="mt-2 text-[13px] font-semibold tabnum" style={{ color: "var(--ink-2)" }}>Your pipes are {Math.abs(diff)}% {diff > 0 ? "heavier" : "lighter"} than shown here.</p>
-            : <p className="mt-2 text-[13px] font-semibold" style={{ color: "var(--warn)" }}>Too far from {show(total)} kg. Check that the bill is for these pipes only.</p>)}
-        </div>
-      )}
       <Done onClick={onClose} />
     </Sheet>
   );

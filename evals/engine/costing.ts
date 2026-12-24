@@ -5,7 +5,7 @@
 import { buildJobItem } from "../../lib/engine/quick-item";
 import { estimate } from "../../lib/engine/estimator";
 import { hwGroups, hwLines, standardSet } from "../../lib/hardware";
-import { glassArea, jobCost, profit, weightsFromBill, usualOf, type CostSheet } from "../../lib/costing";
+import { glassArea, jobCost, profit, usualOf, type CostSheet } from "../../lib/costing";
 import { totalSqft } from "../../lib/projects";
 import type { JobItem } from "../../lib/engine/types";
 
@@ -52,11 +52,7 @@ expect(cost(door, { alu: 300, qty: { alu: 20 } }).missing.every((m) => !f.unknow
 expect(g.unknown.length === 0 && near(g.alu.qty, g.sections.reduce((s, x) => s + x.boughtFt / 4, 0), 0.01), "the shop's weight is used");
 expect(near(cost(domal("GG", "2"), { kg: { domal_frame_2t: { value: 1.6, perFt: 16 } } }).sections.find((s) => s.id === "domal_frame_2t")!.kg, 8, 0.01), "the shop's weight wins");
 
-// 6b. the dealer's bill: 10% heavier than the catalogue → every pipe 10% heavier, and the same list now weighs the bill
-const bill = weightsFromBill(a.sections, kg * 1.1)!;
-expect(near(cost(domal("GG", "2"), { kg: bill }).alu.qty, kg * 1.1, 0.05), "weights learned from the bill give the bill's kilos");
-expect(weightsFromBill(a.sections, kg * 3) === null && weightsFromBill(f.sections, 50) === null, "a bill for something else, or a list with unknown weights, teaches nothing");
-// 6c. glass counted up to the next 3 inch, by hand: 6 × 4 ft Domal glass 32 × 41⅜ → 33 × 42
+// 6b. glass counted up to the next 3 inch, by hand: 6 × 4 ft Domal glass 32 × 41⅜ → 33 × 42
 const gl = estimate(domal("GG", "2")), up = (um: number, n: number) => Math.ceil(um / IN / n - 1e-6) * n;
 expect(near(glassArea(gl, 3), gl.glass.reduce((s, x) => s + (up(x.width, 3) * up(x.height, 3) * x.count) / 144, 0), 0.001) && glassArea(gl, 3) > gl.glassSqft && glassArea(gl, 0) === gl.glassSqft, "glass as billed");
 

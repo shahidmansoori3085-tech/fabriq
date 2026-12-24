@@ -95,16 +95,6 @@ export function glassArea(list: MaterialList, up = 0): number {
   return list.glass.reduce((a, g) => a + (side(g.width) * side(g.height) * g.count) / 144, 0);
 }
 
-/** Learn from the dealer's bill: the kilos he charged for this very list, shared over its pipes in the
- *  proportion the app already has. null when the two are too far apart to be the same material. */
-export function weightsFromBill(sections: SectionCost[], billKg: number): Record<string, { value: number; perFt: number }> | null {
-  const mine = sections.reduce((a, x) => a + (x.kg ?? 0), 0);
-  if (!ok(billKg) || !mine || sections.some((x) => x.kgPerFt === null)) return null;
-  const k = billKg / mine;
-  if (k < 0.6 || k > 1.6) return null;
-  return Object.fromEntries(sections.map((x) => [x.id, { value: Math.round(x.kgPerFt! * k * x.pipeFt * 1000) / 1000, perFt: x.pipeFt }]));
-}
-
 export function jobCost(list: MaterialList, hw: HwLine[], size: { pcs: number; sqft: number }, s: CostSheet): JobCost {
   const sections: SectionCost[] = list.sections.map((x) => {
     const sec = getSection(x.sectionId), k = kgPerFoot(x.sectionId, s);
