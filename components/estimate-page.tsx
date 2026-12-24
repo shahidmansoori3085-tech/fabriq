@@ -124,7 +124,7 @@ export function EstimatePage({ list, items, jobName, jobId, onQuote }: { list: M
       {/* what it is made of */}
       <section className="card overflow-hidden" style={{ borderRadius: 20 }}>
         {lines.map((r, i) => <Line key={r.key} row={r} first={!i} by={sheet.aluBy} need={r.key === "alu" && !r.off ? c.unknown.length : r.key === "hw" && !r.off && sheet.hwBy === "item" ? c.hardware.filter((h) => h.amount === null).length : 0} 
-          side={r.off ? undefined : r.key === "alu" ? { label: sheet.aluBy === "pipe" ? "Change price" : "Change weight", go: () => setOpen("pipes") } : undefined}
+          side={r.off ? undefined : r.key === "alu" ? { label: sheet.aluBy === "pipe" ? "Price" : "Weight", go: () => setOpen("pipes") } : undefined}
           onOpen={() => setOpen(r.key)} />)}
         <div className="flex items-center gap-3 px-5 py-4" style={{ borderTop: "1px solid var(--line)" }}>
           <span className="min-w-0 flex-1 text-[17px] font-bold">GST 18% <span className="text-[13px] font-medium" style={{ color: "var(--ink-3)" }}>on material</span></span>
@@ -253,7 +253,7 @@ function Line({ row, first, by, need, side, onOpen }: { row: CostRow; first: boo
             : <span className="shrink-0 text-[22px] font-extrabold leading-none tracking-[-0.02em] tabnum">{inr(row.amount)}</span>}
       </button>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-5 pb-5 pt-2.5">
-        <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 whitespace-nowrap text-left text-[17px] font-bold leading-tight tabnum" style={row.off ? { opacity: 0.45 } : undefined}>
+        <button type="button" onClick={onOpen} className="flex items-baseline gap-x-1.5 whitespace-nowrap text-left text-[17px] font-bold leading-tight tabnum" style={row.off ? { opacity: 0.45 } : undefined}>
           {row.unit === "" ? <span className={small} style={dim}>Whole job</span> : (
             <>
               <span>{show(row.qty)} <span className={small} style={dim}>{items ? "items" : row.qty === 1 ? per(row.unit) : row.unit}</span></span>
