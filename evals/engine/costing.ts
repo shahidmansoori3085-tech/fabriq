@@ -39,6 +39,11 @@ expect(near(d.extras[1].amount, 50 * 35), "coating follows the changed weight");
 const e = cost(domal("GG", "2"), { aluBy: "pipe", pipe: { domal_frame_2t: 1000, domal_glass_shutter: 1100 } });
 expect(near(e.aluTotal, 5 * 1000 + 7 * 1100) && e.missing.includes("Interlock"), "pipes × price; an unpriced section is named");
 
+// 4b. the cut piece is paid for: one 4½ × 5 ft window = track 16 + 5, shutter 16 + 14, interlock a 10 ft piece
+const one = [buildJobItem(1, "window", 54 * IN, 60 * IN, 1, { system: "domal", tracks: "2", mix: "GG", domalFix: "no" })];
+expect(near(cost(one, { alu: 480 }).aluTotal, ((21 * 3.2) / 15 + (30 * 3.2) / 15 + (10 * 0.88) / 12) * 480), "by weight, the cut piece is in the money");
+expect(near(cost(one, { aluBy: "pipe", pipe: { domal_frame_2t: 1600, domal_glass_shutter: 1600, domal_interlock: 800 } }).aluTotal, 2100 + 3000 + 500), "by the pipe, the cut piece is paid by its feet");
+
 // 5. jali: a panel when hardware is one figure per window, on the hardware list when item by item — never both
 expect(cost(domal("GGJ", "3", 1), {}).panels.some((p) => p.key === "mesh"), "jali has its own line");
 const j = cost(domal("GGJ", "3", 1), { hwBy: "item" });

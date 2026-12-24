@@ -7,7 +7,7 @@
  * It is on no order and no quotation. The arithmetic is lib/costing.ts.
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { jobCost, weightsFromBill, loadUsual, profit, saveUsual, usualOf, type CostRow, type CostSheet, type ExtraBy, type JobCost } from "@/lib/costing";
+import { jobCost, weightsFromBill, loadUsual, profit, saveUsual, usualOf, type CostRow, type CostSheet, type ExtraBy, type JobCost, type SectionCost } from "@/lib/costing";
 import { hwGroups, hwLines, savedSet, standardSet } from "@/lib/hardware";
 import { loadProjects, patchProject, totalSqft } from "@/lib/projects";
 import { inr as rupees, quotedForJob } from "@/lib/quote";
@@ -23,6 +23,13 @@ const inr = (n: number) => rupees(n).replace("₹ ", "₹");
 const show = (n: number) => n.toLocaleString("en-IN", { maximumFractionDigits: 1 });
 const per = (unit: string) => (unit === "pcs" ? "pc" : unit === "pipes" ? "pipe" : unit);
 const rateText = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+/** "2 × 16 ft + 13 ft piece": what is bought of a section, the cut piece named */
+const buys = (s: SectionCost) => s.stock.flatMap((g) => [...(g.full ? [`${g.full} × ${g.ft} ft`] : []), ...g.pieces.map((p) => `${show(p)} ft piece`)]).join(" + ");
+/** "13 pipes + 2 pieces" */
+const pipeCount = (all: SectionCost[]) => {
+  const g = all.flatMap((s) => s.stock), full = g.reduce((a, x) => a + x.full, 0), cut = g.reduce((a, x) => a + x.pieces.length, 0);
+  return [full ? `${full} pipe${full === 1 ? "" : "s"}` : "", cut ? `${cut} piece${cut === 1 ? "" : "s"}` : ""].filter(Boolean).join(" + ");
+};
 const round = (n: number, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
 const names = (n: string[]) => (n.length <= 3 ? n.join(", ") : `${n.slice(0, 3).join(", ")} + ${n.length - 3} more`);
 
@@ -125,6 +132,7 @@ export function EstimatePage({ list, items, jobName, jobId, onQuote }: { list: M
       {/* what it is made of */}
       <section className="card overflow-hidden" style={{ borderRadius: 20 }}>
         {lines.map((r, i) => <Line key={r.key} row={r} first={!i} by={sheet.aluBy} need={r.key === "alu" && !r.off ? c.unknown.length : r.key === "hw" && !r.off && sheet.hwBy === "item" ? c.hardware.filter((h) => h.amount === null).length : 0} 
+          count={r.key === "alu" ? pipeCount(c.sections) : undefined}
           side={r.off ? undefined : r.key === "alu" ? { label: sheet.aluBy === "pipe" ? "Change section price" : "Change section weight", go: () => setOpen("pipes") } : undefined}
           onOpen={() => setOpen(r.key)} />)}
         <div className="flex items-center gap-3 px-5 py-4" style={{ borderTop: "1px solid var(--line)" }}>
@@ -231,7 +239,7 @@ function Small({ label, onClick }: { label: string; onClick: () => void }) {
 }
 
 /** One material: what it comes to, and the sum behind it in figures big enough to check at a glance. */
-function Line({ row, first, by, need, side, onOpen }: { row: CostRow; first: boolean; by?: "kg" | "pipe"; /** parts of this line still to be filled */ need: number; side?: { label: string; go: () => void }; onOpen: () => void }) {
+function Line({ row, first, by, count, need, side, onOpen }: { row: CostRow; first: boolean; by?: "kg" | "pipe"; /** the pipes and cut pieces, said in words */ count?: string; /** parts of this line still to be filled */ need: number; side?: { label: string; go: () => void }; onOpen: () => void }) {
   const items = row.unit === "items", pipe = row.key === "alu" && by === "pipe";
   const dim = { color: "var(--ink-3)" };
   const small = "text-[14px] font-normal";
@@ -247,7 +255,7 @@ function Line({ row, first, by, need, side, onOpen }: { row: CostRow; first: boo
         <button type="button" onClick={onOpen} className="flex items-baseline gap-x-1.5 whitespace-nowrap text-left text-[16px] font-medium leading-tight tabnum" style={row.off ? { opacity: 0.45 } : undefined}>
           {row.unit === "" ? <span className={small} style={dim}>Whole job</span> : (
             <>
-              <span>{show(row.qty)} <span className={small} style={dim}>{items ? "items" : row.qty === 1 ? per(row.unit) : row.unit}</span></span>
+              {pipe && count ? <span>{count}</span> : <span>{show(row.qty)} <span className={small} style={dim}>{items ? "items" : row.qty === 1 ? per(row.unit) : row.unit}</span></span>}
               {row.rate !== null && !items && !pipe && <><span className="text-base font-medium" style={dim}>×</span><span>{rateText(row.rate)}<span className={small} style={dim}>/{per(row.unit)}</span></span></>}
               {!items && !pipe && !row.off && round(row.qty) !== round(row.appQty) && <span className="text-[12px] font-bold" style={{ color: "var(--accent)" }}>changed</span>}
             </>
@@ -466,7 +474,8 @@ function Pipes({ cost: c, sheet, change, onRate, onClose }: { cost: JobCost; she
             <SectionShape id={s.id} />
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-semibold leading-tight">{s.name}</span>
-              <span className="mt-0.5 block text-[13px] tabnum" style={{ color: "var(--ink-3)" }}>{show(n)} × {s.pipeFt} ft{pipe ? (price ? ` = ${inr(price * n)}` : "") : s.kg !== null ? ` = ${show(s.kg)} kg` : ""}</span>
+              <span className="mt-0.5 block text-[13px] tabnum" style={{ color: "var(--ink-3)" }}>{buys(s)}</span>
+              {(pipe ? !!price : s.kg !== null) && <span className="mt-0.5 block text-[13px] font-medium tabnum">{pipe ? inr(price! * n) : `${show(s.kg!)} kg${sheet.alu ? ` · ${inr(s.kg! * sheet.alu)}` : ""}`}</span>}
             </span>
             <span className="flex w-[112px] shrink-0">
               {pipe

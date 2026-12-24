@@ -295,11 +295,9 @@ const IMAGE_OF: Record<string, string> = {
   bh31_spine_dgu: "bh_6411",
   bh35_v2: "bh_6500",
   bh35_b2: "bh_6501",
-  bh35_patri: "bh_2559",
   door_center_60: "door_center_75",
   door_center_50: "door_center_75",
-  domal_frame_2t: "domal_frame",
-  // (25 mm Bombay, Domal 35 and Domal 20 used to borrow the 18 mm / OMEO Domal
+  // (Domal 2-track showed the 3-track, the 35 mm clip the 31 mm one; 25 mm Bombay, Domal 35 and Domal 20 used to borrow the 18 mm / OMEO Domal
   // photos here — a different section's picture. They show their own traced
   // drawing now.)
 };
@@ -318,6 +316,16 @@ export function imageSrc(sectionId: string): string {
   const mapped = IMAGE_OF[sectionId] ?? sectionId;
   const target = SECTION_IMAGES.has(mapped) ? mapped : mapped.toLowerCase().replace(/-/g, "_");
   return `/sections/${target}.png?v=${DRAWINGS_VERSION}`;
+}
+
+/** The picture for a printed order: the catalogue's, else the section's own traced shape. */
+export function orderImage(sectionId: string): string | undefined {
+  if (hasImage(sectionId)) return imageSrc(sectionId);
+  const s = shapeOf(traced(sectionId));
+  if (!s) return undefined;
+  const big = Math.max(s.w, s.h), pad = big * 0.04, w = s.w + 2 * pad, h = s.h + 2 * pad, k = 480 / Math.max(w, h);
+  const wall = big * (s.paths.length > 1 ? 0.021 : 0.012);
+  return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(w * k)}" height="${Math.round(h * k)}" viewBox="${-pad} ${-pad} ${w} ${h}"><path d="${s.paths.join(" ")}" fill="#111" fill-rule="evenodd" stroke="#111" stroke-width="${wall}" stroke-linejoin="round"/></svg>`)}`;
 }
 
 /* ————————————————— compact profile (table cells) ————————————————— */

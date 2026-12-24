@@ -12,7 +12,7 @@
  * by city and by day. A section with no known weight is named and left out, never
  * guessed; so is a line with no rate, and the total then says it is not the whole.
  */
-import type { MaterialList } from "@/lib/engine/types";
+import type { MaterialList, StockGroup } from "@/lib/engine/types";
 import { getSection } from "@/lib/engine/sections";
 import { shopProfile } from "@/lib/studio/runtime";
 import { BUILT_IN_PROFILES } from "@/lib/studio/templates";
@@ -61,7 +61,7 @@ export interface CostRow {
   amount: number | null;
   off: boolean;
 }
-export interface SectionCost { id: string; name: string; boughtFt: number; pipeFt: number; kgPerFt: number | null; kg: number | null; mine: boolean }
+export interface SectionCost { id: string; name: string; /** full pipes and the piece cut to length */ stock: StockGroup[]; boughtFt: number; pipeFt: number; kgPerFt: number | null; kg: number | null; mine: boolean }
 
 export interface JobCost {
   sections: SectionCost[];
@@ -111,7 +111,7 @@ export function weightsFromBill(sections: SectionCost[], billKg: number): Record
 export function jobCost(list: MaterialList, hw: HwLine[], size: { pcs: number; sqft: number }, s: CostSheet): JobCost {
   const sections: SectionCost[] = list.sections.map((x) => {
     const sec = getSection(x.sectionId), k = kgPerFoot(x.sectionId, s);
-    return { id: x.sectionId, name: sec.label, boughtFt: x.boughtFt, pipeFt: sec.barLengthFt ?? 16, kgPerFt: k?.v ?? null, kg: k ? k.v * x.boughtFt : null, mine: !!k?.mine };
+    return { id: x.sectionId, name: sec.label, stock: x.stock, boughtFt: x.boughtFt, pipeFt: sec.barLengthFt ?? 16, kgPerFt: k?.v ?? null, kg: k ? k.v * x.boughtFt : null, mine: !!k?.mine };
   });
   const row = (key: string, name: string, appQty: number, unit: string, rate: number | undefined): CostRow => {
     const qty = ok(s.qty?.[key]) ? s.qty![key] : appQty, off = !!s.off?.includes(key);
