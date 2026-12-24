@@ -127,7 +127,7 @@ export function EstimatePage({ list, items, jobName, jobId, onQuote }: { list: M
           side={r.off ? undefined : r.key === "alu" ? { label: sheet.aluBy === "pipe" ? "Change price" : "Change weight", go: () => setOpen("pipes") } : undefined}
           onOpen={() => setOpen(r.key)} />)}
         <div className="flex items-center gap-3 px-4 py-3.5" style={{ borderTop: "1px solid var(--line)" }}>
-          <span className="min-w-0 flex-1 text-[15px] font-semibold">GST 18% <span className="text-[13px] font-medium" style={{ color: "var(--ink-3)" }}>on material</span></span>
+          <span className="min-w-0 flex-1 text-[17px] font-bold">GST 18% <span className="text-[13px] font-medium" style={{ color: "var(--ink-3)" }}>on material</span></span>
           {sheet.gst && <span className="text-[15px] font-bold tabnum">{inr(c.gst)}</span>}
           <Toggle on={!!sheet.gst} label="Add 18% GST on material" onChange={(gst) => change({ gst })} />
         </div>
@@ -178,8 +178,8 @@ function Split({ cost }: { cost: JobCost }) {
         {parts.map((p) => (
           <div key={p.name} className="flex items-center gap-2">
             <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: p.color }} />
-            <span className="min-w-0 flex-1 truncate" style={{ color: "#c3cad5" }}>{p.name}</span>
-            <span className="font-semibold tabnum">{Math.round((p.v / all) * 100)}%</span>
+            <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{p.name}</span>
+            <span className="text-[15px] font-bold tabnum" style={{ color: DIM }}>{Math.round((p.v / all) * 100)}%</span>
           </div>
         ))}
       </div>
@@ -239,13 +239,13 @@ function Line({ row, first, by, need, side, onOpen }: { row: CostRow; first: boo
   return (
     <div style={first ? undefined : { borderTop: "1px solid var(--line)" }}>
       <button type="button" onClick={onOpen} className="flex w-full items-center justify-between gap-3 px-4 pt-4 text-left">
-        <span className="min-w-0 truncate text-[15px] font-semibold" style={{ color: "var(--ink-2)" }}>{row.name}</span>
+        <span className="min-w-0 truncate text-[20px] font-extrabold leading-tight tracking-[-0.015em]">{row.name}</span>
         {row.off ? <span className="shrink-0 text-sm font-semibold" style={dim}>Left out</span>
           : row.amount === null ? <span className="shrink-0 rounded-full px-3.5 py-1.5 text-sm font-bold" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>Add rate</span>
             : <span className="shrink-0 text-[22px] font-extrabold leading-none tracking-[-0.02em] tabnum">{inr(row.amount)}</span>}
       </button>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-4 pb-4 pt-2">
-        <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 whitespace-nowrap text-left text-[19px] font-extrabold leading-tight tracking-[-0.01em] tabnum" style={row.off ? { opacity: 0.45 } : undefined}>
+        <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 whitespace-nowrap text-left text-[17px] font-bold leading-tight tabnum" style={row.off ? { opacity: 0.45 } : undefined}>
           {row.unit === "" ? <span className={small} style={dim}>Whole job</span> : (
             <>
               <span>{show(row.qty)} <span className={small} style={dim}>{items ? "items" : row.qty === 1 ? per(row.unit) : row.unit}</span></span>
