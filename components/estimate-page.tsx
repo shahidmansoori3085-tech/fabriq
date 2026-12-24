@@ -124,7 +124,7 @@ export function EstimatePage({ list, items, jobName, jobId, onQuote }: { list: M
       {/* what it is made of */}
       <section className="card overflow-hidden" style={{ borderRadius: 20 }}>
         {lines.map((r, i) => <Line key={r.key} row={r} first={!i} by={sheet.aluBy} need={r.key === "alu" && !r.off ? c.unknown.length : r.key === "hw" && !r.off && sheet.hwBy === "item" ? c.hardware.filter((h) => h.amount === null).length : 0} 
-          side={r.off ? undefined : r.key === "alu" ? { label: sheet.aluBy === "pipe" ? "Price" : "Weight", go: () => setOpen("pipes") } : undefined}
+          side={r.off ? undefined : r.key === "alu" ? { label: sheet.aluBy === "pipe" ? "Change section price" : "Change section weight", go: () => setOpen("pipes") } : undefined}
           onOpen={() => setOpen(r.key)} />)}
         <div className="flex items-center gap-3 px-5 py-4" style={{ borderTop: "1px solid var(--line)" }}>
           <span className="min-w-0 flex-1 text-[17px] font-bold">GST 18% <span className="text-[13px] font-medium" style={{ color: "var(--ink-3)" }}>on material</span></span>
@@ -264,9 +264,9 @@ function Line({ row, first, by, need, side, onOpen }: { row: CostRow; first: boo
         </button>
         {/* quiet, all in one place at the right: small to look at, still a full finger to tap */}
         <span className="-my-2 -mr-1 ml-auto flex shrink-0">
-          {side && <Small label={side.label} onClick={side.go} />}
           {(row.amount !== null || row.off) && <Small label="Edit" onClick={onOpen} />}
         </span>
+        {side && <span className="-mb-2 -ml-1 w-full"><Small label={side.label} onClick={side.go} /></span>}
         {need > 0 && <span className="w-full text-[13px] font-semibold leading-tight" style={{ color: "var(--warn)" }}>{row.key !== "alu" || pipe ? "Rate" : "Weight"} needed for {need} more</span>}
       </div>
     </div>
@@ -384,7 +384,7 @@ function EditLine({ row, cost: c, sheet, change, keep, onPipes, onClose }: { onP
         {extra && <Pick value={extra.by} options={BY} onChange={(by) => change({ extras: sheet.extras!.map((e) => (e.id === extra.id ? { ...e, by } : e)) })} />}
 
         {pipe ? (
-          <button type="button" onClick={onPipes} className="btn-ghost flex h-12 w-full items-center justify-between px-4 text-[15px]" style={{ borderRadius: 12 }}>Pipe prices<Chevron /></button>
+          <button type="button" onClick={onPipes} className="btn-ghost flex h-12 w-full items-center justify-between px-4 text-[15px]" style={{ borderRadius: 12 }}>Change section price<Chevron /></button>
         ) : items ? (
           <div>{c.hardware.map((h) => (
             <div key={h.key} className="grid items-center gap-3 py-2" style={{ gridTemplateColumns: two }}>
@@ -403,7 +403,7 @@ function EditLine({ row, cost: c, sheet, change, keep, onPipes, onClose }: { onP
           </>
         )}
 
-        {isAlu && !pipe && <button type="button" onClick={onPipes} className="btn-ghost flex h-12 w-full items-center justify-between px-4 text-[15px]" style={{ borderRadius: 12 }}>Pipe weights<Chevron /></button>}
+        {isAlu && !pipe && <button type="button" onClick={onPipes} className="btn-ghost flex h-12 w-full items-center justify-between px-4 text-[15px]" style={{ borderRadius: 12 }}>Change section weight<Chevron /></button>}
         {row.key === "glass" && (
           <Field label="Glass shop counts the size">
             <div className="flex-1"><Pick value={String(sheet.glassUp ?? 0)} options={[["0", "Exact"], ["1", "Next 1″"], ["3", "Next 3″"], ["6", "Next 6″"]]} onChange={(v) => change({ glassUp: Number(v) || undefined })} /></div>
@@ -442,7 +442,7 @@ function Pipes({ cost: c, sheet, change, onRate, onClose }: { cost: JobCost; she
   const setKg = (id: string, perFt: number, v: number | undefined) => { const kg = { ...sheet.kg }; if (v) kg[id] = { value: v, perFt }; else delete kg[id]; setLearned(false); change({ kg }); };
   const setPrice = (id: string, v: number | undefined) => { const p = { ...sheet.pipe }; if (v) p[id] = v; else delete p[id]; change({ pipe: p }); };
   return (
-    <Sheet title={pipe ? "Pipe prices" : "Pipe weights"} onClose={onClose}>
+    <Sheet title={pipe ? "Section price" : "Section weight"} onClose={onClose}>
       <div className="-mt-1 mb-2 flex items-end justify-between gap-3 rounded-2xl px-4 py-3.5 text-white" style={{ background: INK }}>
         <span className="text-[26px] font-bold leading-none tracking-[-0.03em] tabnum">{pipe ? inr(c.aluTotal) : <>{show(total)} <span className="text-base font-semibold" style={{ color: DIM }}>kg</span></>}</span>
         {!pipe && (sheet.alu
