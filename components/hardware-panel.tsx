@@ -20,7 +20,7 @@ const fmt = (n: number, unit: string) => `${n.toLocaleString("en-IN", { maximumF
 const kinds = (g: HwGroup) => `${g.m.each} ${g.kind}${g.m.each === 1 ? "" : "s"}`;
 /** what the job holds, said for what it is: shutters and jali, panels, or doors in it */
 function holds(g: HwGroup): string {
-  const bits = g.kind === "window" ? [g.m.shutter && `${g.m.shutter} shutters`, g.m.jaliShutter && `${g.m.jaliShutter} jali`]
+  const bits = g.kind === "window" ? [g.m.shutter && `${g.m.shutter} shutters`, g.m.jaliShutter && `${g.m.jaliShutter} wire mesh`]
     : g.kind === "door" ? [g.m.panel && `${g.m.panel} panels`]
       : [g.m.partDoor && `${g.m.partDoor} door${g.m.partDoor === 1 ? "" : "s"} in it`, g.m.glassPanel && `${g.m.glassPanel} glass panels`];
   return [kinds(g), ...bits.filter(Boolean)].join(" · ");

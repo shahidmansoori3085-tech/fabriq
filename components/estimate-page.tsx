@@ -21,15 +21,10 @@ import type { JobItem, MaterialList } from "@/lib/engine/types";
 
 const inr = (n: number) => rupees(n).replace("₹ ", "₹");
 const show = (n: number) => n.toLocaleString("en-IN", { maximumFractionDigits: 1 });
-const per = (unit: string) => (unit === "pcs" ? "pc" : unit === "pipes" ? "pipe" : unit);
+const per = (unit: string) => (unit === "pcs" ? "pc" : unit);
 const rateText = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 /** "2 × 16 ft + 13 ft piece": what is bought of a section, the cut piece named */
 const buys = (s: SectionCost) => s.stock.flatMap((g) => [...(g.full ? [`${g.full} × ${g.ft} ft`] : []), ...g.pieces.map((p) => `${show(p)} ft piece`)]).join(" + ");
-/** "13 pipes + 2 pieces" */
-const pipeCount = (all: SectionCost[]) => {
-  const g = all.flatMap((s) => s.stock), full = g.reduce((a, x) => a + x.full, 0), cut = g.reduce((a, x) => a + x.pieces.length, 0);
-  return [full ? `${full} pipe${full === 1 ? "" : "s"}` : "", cut ? `${cut} piece${cut === 1 ? "" : "s"}` : ""].filter(Boolean).join(" + ");
-};
 const round = (n: number, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
 const names = (n: string[]) => (n.length <= 3 ? n.join(", ") : `${n.slice(0, 3).join(", ")} + ${n.length - 3} more`);
 
@@ -131,9 +126,8 @@ export function EstimatePage({ list, items, jobName, jobId, onQuote }: { list: M
 
       {/* what it is made of */}
       <section className="card overflow-hidden" style={{ borderRadius: 20 }}>
-        {lines.map((r, i) => <Line key={r.key} row={r} first={!i} by={sheet.aluBy} need={r.key === "alu" && !r.off ? c.unknown.length : r.key === "hw" && !r.off && sheet.hwBy === "item" ? c.hardware.filter((h) => h.amount === null).length : 0} 
-          count={r.key === "alu" ? pipeCount(c.sections) : undefined}
-          side={r.off ? undefined : r.key === "alu" ? { label: sheet.aluBy === "pipe" ? "Change section price" : "Change section weight", go: () => setOpen("pipes") } : undefined}
+        {lines.map((r, i) => <Line key={r.key} row={r} first={!i} need={r.key === "alu" && !r.off ? c.unknown.length : r.key === "hw" && !r.off && sheet.hwBy === "item" ? c.hardware.filter((h) => h.amount === null).length : 0} 
+          side={r.off ? undefined : r.key === "alu" ? { label: "Change section weight", go: () => setOpen("pipes") } : undefined}
           onOpen={() => setOpen(r.key)} />)}
         <div className="flex items-center gap-3 px-5 py-4" style={{ borderTop: "1px solid var(--line)" }}>
           <span className="min-w-0 flex-1 text-[16px] font-medium">GST 18% <span className="text-[13px] font-normal" style={{ color: "var(--ink-3)" }}>on material</span></span>
@@ -239,8 +233,8 @@ function Small({ label, onClick }: { label: string; onClick: () => void }) {
 }
 
 /** One material: what it comes to, and the sum behind it in figures big enough to check at a glance. */
-function Line({ row, first, by, count, need, side, onOpen }: { row: CostRow; first: boolean; by?: "kg" | "pipe"; /** the pipes and cut pieces, said in words */ count?: string; /** parts of this line still to be filled */ need: number; side?: { label: string; go: () => void }; onOpen: () => void }) {
-  const items = row.unit === "items", pipe = row.key === "alu" && by === "pipe";
+function Line({ row, first, need, side, onOpen }: { row: CostRow; first: boolean; /** parts of this line still to be filled */ need: number; side?: { label: string; go: () => void }; onOpen: () => void }) {
+  const items = row.unit === "items";
   const dim = { color: "var(--ink-3)" };
   const small = "text-[14px] font-normal";
   return (
@@ -255,9 +249,9 @@ function Line({ row, first, by, count, need, side, onOpen }: { row: CostRow; fir
         <button type="button" onClick={onOpen} className="flex items-baseline gap-x-1.5 whitespace-nowrap text-left text-[16px] font-medium leading-tight tabnum" style={row.off ? { opacity: 0.45 } : undefined}>
           {row.unit === "" ? <span className={small} style={dim}>Whole job</span> : (
             <>
-              {pipe && count ? <span>{count}</span> : <span>{show(row.qty)} <span className={small} style={dim}>{items ? "items" : row.qty === 1 ? per(row.unit) : row.unit}</span></span>}
-              {row.rate !== null && !items && !pipe && <><span className="text-base font-medium" style={dim}>×</span><span>{rateText(row.rate)}<span className={small} style={dim}>/{per(row.unit)}</span></span></>}
-              {!items && !pipe && !row.off && round(row.qty) !== round(row.appQty) && <span className="text-[12px] font-bold" style={{ color: "var(--accent)" }}>changed</span>}
+              <span>{show(row.qty)} <span className={small} style={dim}>{items ? "items" : row.qty === 1 ? per(row.unit) : row.unit}</span></span>
+              {row.rate !== null && !items && <><span className="text-base font-medium" style={dim}>×</span><span>{rateText(row.rate)}<span className={small} style={dim}>/{per(row.unit)}</span></span></>}
+              {!items && !row.off && round(row.qty) !== round(row.appQty) && <span className="text-[12px] font-bold" style={{ color: "var(--accent)" }}>changed</span>}
             </>
           )}
         </button>
@@ -266,7 +260,7 @@ function Line({ row, first, by, count, need, side, onOpen }: { row: CostRow; fir
           {(row.amount !== null || row.off) && <Small label="Edit" onClick={onOpen} />}
         </span>
         {side && <span className="-mb-2 -ml-1 w-full"><Small label={side.label} onClick={side.go} /></span>}
-        {need > 0 && <span className="w-full text-[13px] font-semibold leading-tight" style={{ color: "var(--warn)" }}>{row.key !== "alu" || pipe ? "Rate" : "Weight"} needed for {need} more</span>}
+        {need > 0 && <span className="w-full text-[13px] font-semibold leading-tight" style={{ color: "var(--warn)" }}>{row.key !== "alu" ? "Rate" : "Weight"} needed for {need} more</span>}
       </div>
     </div>
   );
@@ -365,7 +359,7 @@ function AddCost({ sheet, onAdd, onClose }: { sheet: CostSheet; onAdd: (e: { id:
 function EditLine({ row, cost: c, sheet, change, keep, onPipes, onClose }: { onPipes: () => void;  row: CostRow; cost: JobCost; sheet: CostSheet; change: (p: Partial<CostSheet>) => void; keep: (s: CostSheet) => void; onClose: () => void }) {
   const extra = row.key.startsWith("x:") ? sheet.extras?.find((e) => `x:${e.id}` === row.key) : undefined;
   const isAlu = row.key === "alu", isHw = row.key === "hw" || row.key.startsWith("hw:");
-  const pipe = isAlu && sheet.aluBy === "pipe", items = isHw && sheet.hwBy === "item";
+  const items = isHw && sheet.hwBy === "item";
   const setQty = (v: number | undefined) => { const q = { ...sheet.qty }; if (v && round(v) !== round(row.appQty)) q[row.key] = v; else delete q[row.key]; keep({ ...sheet, qty: q }); };
   const setOff = (off: boolean) => keep({ ...sheet, off: off ? [...(sheet.off ?? []), row.key] : (sheet.off ?? []).filter((k) => k !== row.key) });
   const setRate = (v: number | undefined) => {
@@ -378,13 +372,10 @@ function EditLine({ row, cost: c, sheet, change, keep, onPipes, onClose }: { onP
   return (
     <Sheet title={row.name} onClose={onClose}>
       <div className="flex flex-col gap-4">
-        {isAlu && <Pick value={sheet.aluBy ?? "kg"} options={[["kg", "I buy by weight"], ["pipe", "I buy by pipe"]]} onChange={(v) => change({ aluBy: v })} />}
         {isHw && <Pick value={sheet.hwBy ?? "each"} options={[["each", "Per window or door"], ["item", "Item by item"]]} onChange={(v) => change({ hwBy: v })} />}
         {extra && <Pick value={extra.by} options={BY} onChange={(by) => change({ extras: sheet.extras!.map((e) => (e.id === extra.id ? { ...e, by } : e)) })} />}
 
-        {pipe ? (
-          <button type="button" onClick={onPipes} className="btn-ghost flex h-12 w-full items-center justify-between px-4 text-[15px]" style={{ borderRadius: 12 }}>Change section price<Chevron /></button>
-        ) : items ? (
+        {items ? (
           <div>{c.hardware.map((h) => (
             <div key={h.key} className="grid items-center gap-3 py-2" style={{ gridTemplateColumns: two }}>
               <span className="min-w-0"><span className="block truncate text-[15px] font-semibold">{h.name}</span><span className="block text-xs tabnum" style={{ color: "var(--ink-3)" }}>{show(h.qty)} {h.unit}{h.amount ? ` · ${inr(h.amount)}` : ""}</span></span>
@@ -402,7 +393,7 @@ function EditLine({ row, cost: c, sheet, change, keep, onPipes, onClose }: { onP
           </>
         )}
 
-        {isAlu && !pipe && <button type="button" onClick={onPipes} className="btn-ghost flex h-12 w-full items-center justify-between px-4 text-[15px]" style={{ borderRadius: 12 }}>Change section weight<Chevron /></button>}
+        {isAlu && <button type="button" onClick={onPipes} className="btn-ghost flex h-12 w-full items-center justify-between px-4 text-[15px]" style={{ borderRadius: 12 }}>Change section weight<Chevron /></button>}
         {row.key === "glass" && (
           <Field label="Glass shop counts the size">
             <div className="flex-1"><Pick value={String(sheet.glassUp ?? 0)} options={[["0", "Exact"], ["1", "Next 1″"], ["3", "Next 3″"], ["6", "Next 6″"]]} onChange={(v) => change({ glassUp: Number(v) || undefined })} /></div>
@@ -440,13 +431,12 @@ function SectionShape({ id }: { id: string }) {
 }
 
 /**
- * Every pipe of the job: how many, what one weighs (or costs), what they come to. The weight is
+ * Every pipe of the job: how many, what one weighs, what they come to. The weight is
  * already filled in from the catalogue; a shop whose pipe is lighter or heavier types over it (an
  * emptied box goes back to the catalogue), or
  * gives the kilos on the dealer's bill once and all its pipes follow.
  */
 function Pipes({ cost: c, sheet, change, onRate, onClose }: { cost: JobCost; sheet: CostSheet; change: (p: Partial<CostSheet>) => void; onRate: () => void; onClose: () => void }) {
-  const pipe = sheet.aluBy === "pipe";
   /** the ones waiting for a figure when this opened: on top, and they stay there while typed */
   const [first] = useState(() => new Set(c.unknown.map((s) => s.id)));
   const [bill, setBill] = useState<number>();
@@ -455,37 +445,34 @@ function Pipes({ cost: c, sheet, change, onRate, onClose }: { cost: JobCost; she
   const fromBill = bill ? weightsFromBill(c.sections, bill) : null;
   const diff = bill && total ? Math.round((bill / total - 1) * 100) : 0;
   const setKg = (id: string, perFt: number, v: number | undefined) => { const kg = { ...sheet.kg }; if (v) kg[id] = { value: v, perFt }; else delete kg[id]; setLearned(false); change({ kg }); };
-  const setPrice = (id: string, v: number | undefined) => { const p = { ...sheet.pipe }; if (v) p[id] = v; else delete p[id]; change({ pipe: p }); };
   return (
-    <Sheet title={pipe ? "Section price" : "Section weight"} onClose={onClose}>
+    <Sheet title="Section weight" onClose={onClose}>
       <div className="-mt-1 mb-2 flex items-end justify-between gap-3 rounded-2xl px-4 py-3.5 text-white" style={{ background: INK }}>
-        <span className="text-[26px] font-bold leading-none tracking-[-0.03em] tabnum">{pipe ? inr(c.aluTotal) : <>{show(total)} <span className="text-base font-semibold" style={{ color: DIM }}>kg</span></>}</span>
-        {!pipe && (sheet.alu
+        <span className="text-[26px] font-bold leading-none tracking-[-0.03em] tabnum">{show(total)} <span className="text-base font-semibold" style={{ color: DIM }}>kg</span></span>
+        {(sheet.alu
           ? <button type="button" onClick={onRate} className="text-right text-[15px] font-semibold tabnum">{inr(total * sheet.alu)} <span className="block text-[12px] font-medium" style={{ color: DIM }}>at {rateText(sheet.alu)} per kg</span></button>
           : <button type="button" onClick={onRate} className="text-sm font-bold" style={{ color: "#ff8a4c" }}>Add rate</button>)}
       </div>
       <div className="flex items-center justify-between gap-3 pb-1.5 pt-2 text-[13px] font-medium" style={{ color: "var(--ink-3)", borderBottom: "1px solid var(--line)" }}>
-        <span>Section</span><span>{pipe ? "Price per section" : "Weight per section"}</span>
+        <span>Section</span><span>Weight per section</span>
       </div>
       {[...c.sections].sort((a, b) => Number(first.has(b.id)) - Number(first.has(a.id))).map((s, i) => {
-        const n = s.boughtFt / s.pipeFt, one = s.kgPerFt ? s.kgPerFt * s.pipeFt : undefined, price = sheet.pipe?.[s.id];
+        const one = s.kgPerFt ? s.kgPerFt * s.pipeFt : undefined;
         return (
           <div key={s.id} className="flex items-center gap-3 py-3" style={i ? { borderTop: "1px solid var(--line)" } : undefined}>
             <SectionShape id={s.id} />
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-semibold leading-tight">{s.name}</span>
               <span className="mt-0.5 block text-[13px] tabnum" style={{ color: "var(--ink-3)" }}>{buys(s)}</span>
-              {(pipe ? !!price : s.kg !== null) && <span className="mt-0.5 block text-[13px] font-medium tabnum">{pipe ? inr(price! * n) : `${show(s.kg!)} kg${sheet.alu ? ` · ${inr(s.kg! * sheet.alu)}` : ""}`}</span>}
+              {s.kg !== null && <span className="mt-0.5 block text-[13px] font-medium tabnum">{show(s.kg)} kg{sheet.alu ? ` · ${inr(s.kg * sheet.alu)}` : ""}</span>}
             </span>
             <span className="flex w-[112px] shrink-0">
-              {pipe
-                ? <NumberBox value={price} label={`${s.name}, rupees for one pipe`} before="₹" onChange={(v) => setPrice(s.id, v)} />
-                : <NumberBox value={one ? round(one, 2) : undefined} label={`${s.name}, kg in one ${s.pipeFt} ft pipe`} after="kg" onChange={(v) => setKg(s.id, s.pipeFt, v)} />}
+              <NumberBox value={one ? round(one, 2) : undefined} label={`${s.name}, kg in one ${s.pipeFt} ft pipe`} after="kg" onChange={(v) => setKg(s.id, s.pipeFt, v)} />
             </span>
           </div>
         );
       })}
-      {!pipe && c.unknown.length === 0 && (
+      {c.unknown.length === 0 && (
         <div className="mt-2 rounded-2xl p-4" style={{ background: "var(--surface-2)", border: "1px solid var(--line)" }}>
           <div className="text-[15px] font-semibold">Weight on the dealer&apos;s bill</div>
           <p className="mt-0.5 text-[13px]" style={{ color: "var(--ink-3)" }}>For these same pipes. All weights above will match it, in every job.</p>

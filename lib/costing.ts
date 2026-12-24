@@ -4,7 +4,7 @@
  * quotes ₹550; if my cost is ₹400 I quote 450 and still win").
  *
  * Aluminium is what the shop has to BUY — full pipes and the cut piece, scrap included,
- * it is paid for too — by weight (or by the pipe, for shops that buy so). Glass, jali
+ * it is paid for too — by weight. Glass, jali
  * and sheet by the square foot; hardware as one figure per window or item by item; then
  * the shop's own costs: labour, coating, transport.
  *
@@ -25,9 +25,6 @@ export interface ExtraCost { id: string; name: string; by: ExtraBy; rate?: numbe
 export interface CostSheet {
   /** ₹ per kg of aluminium */
   alu?: number;
-  aluBy?: "kg" | "pipe";
-  /** ₹ for one full pipe of a section (aluBy "pipe") */
-  pipe?: Record<string, number>;
   /** the shop's own weight of a section: kg for a pipe of `perFt` feet */
   kg?: Record<string, { value: number; perFt: number }>;
   /** ₹ per sq ft */
@@ -65,7 +62,7 @@ export interface SectionCost { id: string; name: string; /** full pipes and the 
 
 export interface JobCost {
   sections: SectionCost[];
-  /** sections the shop still has to give a weight (or a pipe price) */
+  /** sections the shop still has to give a weight */
   unknown: SectionCost[];
   alu: CostRow;
   panels: CostRow[];
@@ -118,23 +115,15 @@ export function jobCost(list: MaterialList, hw: HwLine[], size: { pcs: number; s
     return { key, name, qty, appQty, unit, rate: ok(rate) ? rate : null, amount: off ? 0 : ok(rate) ? qty * rate : null, off };
   };
 
-  const byPipe = s.aluBy === "pipe";
   // the shop typed the whole weight itself: no section is waiting for one
-  const unknown = sections.filter((x) => (byPipe ? !ok(s.pipe?.[x.id]) : x.kg === null && !ok(s.qty?.alu)));
+  const unknown = sections.filter((x) => x.kg === null && !ok(s.qty?.alu));
   const kg = sections.reduce((a, x) => a + (x.kg ?? 0), 0);
-  let alu = row("alu", "Aluminium", kg, "kg", s.alu);
-  if (byPipe) {
-    const pipes = sections.reduce((a, x) => a + x.boughtFt / x.pipeFt, 0);
-    const cost = sections.reduce((a, x) => a + (ok(s.pipe?.[x.id]) ? (x.boughtFt / x.pipeFt) * s.pipe![x.id] : 0), 0);
-    const off = !!s.off?.includes("alu");
-    alu = { key: "alu", name: "Aluminium", qty: pipes, appQty: pipes, unit: "pipes", rate: null, amount: off ? 0 : cost > 0 ? cost : null, off };
-  }
-
+  const alu = row("alu", "Aluminium", kg, "kg", s.alu);
   const panels: CostRow[] = [];
   if (list.glassSqft > 0) panels.push(row("glass", "Glass", glassArea(list, s.glassUp), "sq ft", s.glass));
   const each = s.hwBy !== "item";
   // jali cloth on the item-by-item hardware list is not paid for twice
-  if (list.mesh.sqft > 0 && (each || !hw.some((h) => h.jali))) panels.push(row("mesh", "Jali", list.mesh.sqft, "sq ft", s.mesh));
+  if (list.mesh.sqft > 0 && (each || !hw.some((h) => h.jali))) panels.push(row("mesh", "Wire mesh", list.mesh.sqft, "sq ft", s.mesh));
   if (list.sheet.sqft > 0) panels.push(row("sheet", "Sheet", list.sheet.sqft, "sq ft", s.sheet));
 
   const hardware = !hw.length ? [] : each

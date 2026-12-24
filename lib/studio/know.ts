@@ -31,7 +31,7 @@ export const KIND_KNOWLEDGE: Record<ProfileKind, string> = {
   bearing: "Top and bottom piece of a Bombay shutter, fitted between the handle and the interlock (shutter width − both uprights); the roller sits in the bottom one. An H-section joins two panels the same way.",
   shutter: "One section that goes round all 4 sides of the shutter at 45°; glass = shutter size − the glass pocket on both sides.",
   "shutter-rail": "Shutter top and bottom only (Gulf); the sides are a different section. Glass height comes from this pocket.",
-  "mesh-shutter": "Jali (mosquito net) shutter: same track channel as the glass shutter but no glass pocket; cut like the glass shutter.",
+  "mesh-shutter": "Wire mesh (mosquito net) shutter: same track channel as the glass shutter but no glass pocket; cut like the glass shutter.",
   "interlock-patti": "Strip screwed on each meeting upright so the shutters hook — two per meeting point, cut to the shutter height at 90°.",
   rail: "Small clip or rail in the bottom track that the roller runs on; cut to the clear width between the side tracks at 90°.",
   bead: "Glazing clip that holds the glass in the sash; cut to the glass pocket at 90°.",

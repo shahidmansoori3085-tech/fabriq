@@ -896,7 +896,7 @@ const STEP_TITLE: Record<StepId, string> = {
   normalSection: "Shutter kis pipe ka banega?",
   opening: "Window kitni khulegi?",
   tracks: "Frame kitne track ka hai?",
-  mix: "Kitne glass, kitne jali shutter?",
+  mix: "Kitne glass, kitne wire mesh shutter?",
   domalFix: "Upar fix glass lagega?",
   zType: "Window khulegi ya fix rahegi?",
   zDir: "Fix glass kis taraf lagega?",
@@ -3045,7 +3045,7 @@ function MaterialPanel({ list, shop, items, jobName, onItems, estimate: estimate
 function panelRows(list: MaterialList) {
   const rows: { title: string; sub: string; panels: { width: Um; height: Um; count: number }[] }[] = [];
   if (list.glass.length) rows.push({ title: "Glass", sub: `${list.glassSqft.toFixed(1)} sq ft`, panels: mergeBySize(list.glass) });
-  if (list.mesh.panels.length) rows.push({ title: "Mesh", sub: `${list.mesh.sqft.toFixed(1)} sq ft · spline ${list.mesh.splineFt} rft`, panels: mergeBySize(list.mesh.panels) });
+  if (list.mesh.panels.length) rows.push({ title: "Wire mesh", sub: `${list.mesh.sqft.toFixed(1)} sq ft · spline ${list.mesh.splineFt} rft`, panels: mergeBySize(list.mesh.panels) });
   if (list.sheet.panels.length) rows.push({ title: "Sheet", sub: `${list.sheet.sqft.toFixed(1)} sq ft`, panels: mergeBySize(list.sheet.panels) });
   return rows;
 }
@@ -3593,7 +3593,7 @@ function glassWaText(list: MaterialList, shopName?: string, jobName?: string): s
     for (const p of panels) L.push(`• ${sizeText(p)} — ${plural(p.count, "pc")}`);
   };
   block("Glass", `${list.glassSqft.toFixed(1)} sq ft`, mergeBySize(list.glass));
-  block("Mesh", `${list.mesh.sqft.toFixed(1)} sq ft + spline ${list.mesh.splineFt} rft`, mergeBySize(list.mesh.panels));
+  block("Wire mesh", `${list.mesh.sqft.toFixed(1)} sq ft + spline ${list.mesh.splineFt} rft`, mergeBySize(list.mesh.panels));
   block("Sheet", `${list.sheet.sqft.toFixed(1)} sq ft`, mergeBySize(list.sheet.panels));
   return withBrand(L).join("\n");
 }

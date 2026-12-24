@@ -409,7 +409,7 @@ Worked example: 6′×4′ (1828.8 × 1219.2 mm), 2 track, GG, meet=slim:
 ## Mini domal 22 mm
 
 - App id: `ample-22` · family: domal-type · series: domal 22 mm · status: draft
-- In short: 35 mm track (41083 / 41084), no clip; shutter 41082 on all sides; jali shutter 41085
+- In short: 35 mm track (41083 / 41084), no clip; shutter 41082 on all sides; wire mesh shutter 41085
 - Layouts: 2 track (GG, GJ); 3 track (GGJ, GGG)  (G glass, J jali/mesh)
 
 Pieces:
@@ -456,7 +456,7 @@ Worked example: 6′×4′ (1828.8 × 1219.2 mm), 2 track, GG, default choices:
 ## Euro 29 mm
 
 - App id: `ample-29` · family: domal-type · series: euro 29 mm · status: draft
-- In short: 47.7 mm U track with roller clip 914401; shutter 41055 on all sides + interlock clip 41054, or slim interlock; jali 41050
+- In short: 47.7 mm U track with roller clip 914401; shutter 41055 on all sides + interlock clip 41054, or slim interlock; wire mesh 41050
 - Layouts: 2 track (GG, GJ); 3 track (GGJ, GGG)  (G glass, J jali/mesh)
 - Choices the shop makes:
   - Interlock Side (`pick_shutterMeet`): 29 mm Slim Interlock — small (default) · 29 mm Slim Interlock — big

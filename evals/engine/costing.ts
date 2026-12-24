@@ -35,19 +35,14 @@ const d = cost(domal("GG", "2"), { ...full, qty: { alu: 50 }, off: ["glass"] });
 expect(d.aluTotal === 15000 && near(d.alu.appQty, kg, 0.01) && d.panelTotal === 0 && !d.missing.includes("Glass"), "changed quantity and a left-out line");
 expect(near(d.extras[1].amount, 50 * 35), "coating follows the changed weight");
 
-// 4. by the pipe: bought feet over the pipe's length × its price
-const e = cost(domal("GG", "2"), { aluBy: "pipe", pipe: { domal_frame_2t: 1000, domal_glass_shutter: 1100 } });
-expect(near(e.aluTotal, 5 * 1000 + 7 * 1100) && e.missing.includes("Interlock"), "pipes × price; an unpriced section is named");
-
-// 4b. the cut piece is paid for: one 4½ × 5 ft window = track 16 + 5, shutter 16 + 14, interlock a 10 ft piece
+// 4. the cut piece is paid for: one 4½ × 5 ft window = track 16 + 5, shutter 16 + 14, interlock a 10 ft piece
 const one = [buildJobItem(1, "window", 54 * IN, 60 * IN, 1, { system: "domal", tracks: "2", mix: "GG", domalFix: "no" })];
 expect(near(cost(one, { alu: 480 }).aluTotal, ((21 * 3.2) / 15 + (30 * 3.2) / 15 + (10 * 0.88) / 12) * 480), "by weight, the cut piece is in the money");
-expect(near(cost(one, { aluBy: "pipe", pipe: { domal_frame_2t: 1600, domal_glass_shutter: 1600, domal_interlock: 800 } }).aluTotal, 2100 + 3000 + 500), "by the pipe, the cut piece is paid by its feet");
 
 // 5. jali: a panel when hardware is one figure per window, on the hardware list when item by item — never both
 expect(cost(domal("GGJ", "3", 1), {}).panels.some((p) => p.key === "mesh"), "jali has its own line");
 const j = cost(domal("GGJ", "3", 1), { hwBy: "item" });
-expect(!j.panels.some((p) => p.key === "mesh") && j.hardware.some((h) => /jali cloth/i.test(h.name)), "jali is not charged twice");
+expect(!j.panels.some((p) => p.key === "mesh") && j.hardware.some((h) => /^wire mesh$/i.test(h.name)), "jali is not charged twice");
 
 // 6. a section with no weight is named, never guessed; the shop's weight brings it in, and wins over the catalogue
 const door = [buildJobItem(1, "door", 36 * IN, 84 * IN, 1, {})], f = cost(door, { alu: 300 });
@@ -71,4 +66,4 @@ const u = usualOf({ ...full, qty: { alu: 50 }, off: ["glass"], sell: 480 });
 expect(!u.qty && !u.off && !u.sell && u.extras!.length === 2 && u.alu === 300, "rates carry on; this job's quantities and one-off amounts do not");
 
 if (fails.length) { console.error("costing FAILED:\n - " + fails.join("\n - ")); process.exit(1); }
-console.log("costing: weight, pipe price, glass, hardware, own costs, changes, profit, no guessed weights or rates ✓");
+console.log("costing: weight, cut piece, glass, hardware, own costs, changes, profit, no guessed weights or rates ✓");

@@ -105,7 +105,7 @@ const PARTS: { n: string; h: string; lead: string; points: string[]; why: string
     n: "04", h: "Aapke section, aapke cut",
     lead: "Indian window systems are built in, piece by piece from their section drawings.",
     points: [
-      "Normal 18 mm (1½″ and 2½″ shutter), Domal 20, 22, 27 and 35, Euro, Gulf, Z-section and casement — 2 and 3 track, with jali.",
+      "Normal 18 mm (1½″ and 2½″ shutter), Domal 20, 22, 27 and 35, Euro, Gulf, Z-section and casement — 2 and 3 track, with wire mesh.",
       "Doors and partitions, including partitions with a door.",
       "If your section cuts differently, change that number once in your system. Every next job follows it.",
     ],
@@ -232,7 +232,7 @@ export default function FeaturesPage() {
               </svg>
               <div>
                 <div className="text-[15px] font-bold">6 × 4 ft window · Domal 27</div>
-                <div className="text-xs" style={{ color: "var(--ink-3)" }}>3 track · 2 glass + 1 jali</div>
+                <div className="text-xs" style={{ color: "var(--ink-3)" }}>3 track · 2 glass + 1 wire mesh</div>
               </div>
             </div>
             <table className="w-full text-sm">

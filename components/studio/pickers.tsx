@@ -23,7 +23,7 @@ function whereUsed(m: Match): string[] {
   return [...by].map(([sys, r]) => `${noMaker(sys)}: ${r.pieces.join(", ")} (${[...r.angles].map((a) => `${a}°`).join(" / ")})`);
 }
 const ROLE_TEXT: Record<SectionRole, string> = {
-  "glass-shutter": "a glass shutter", "double-glass-shutter": "a double-glass shutter", "mesh-shutter": "a mesh (jali) shutter",
+  "glass-shutter": "a glass shutter", "double-glass-shutter": "a double-glass shutter", "mesh-shutter": "a wire mesh shutter",
   track: "a track", "side-track": "a Gulf side track (one groove)", "slim-interlock": "a slim interlock", clip: "a track clip / rail", "interlock-clip": "an interlock clip", interlock: "a heavy interlock", bead: "a glazing clip / patti", other: "",
 };
 

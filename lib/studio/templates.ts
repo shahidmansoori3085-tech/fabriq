@@ -537,12 +537,12 @@ export const MINI_DOMAL_20: StudioSystem = base({
 /** Ample 22 mm — light domal-type: shutter on 3 sides, interlock profile on the meeting side. */
 export const AMPLE_22: StudioSystem = base({
   id: "ample-22", name: "22 mm mini domal — Ample", group: "domal", maker: "Ample",
-  blurb: "35 mm track (41083 / 41084), no clip; shutter 41082 on all sides; jali shutter 41085",
+  blurb: "35 mm track (41083 / 41084), no clip; shutter 41082 on all sides; wire mesh shutter 41085",
   profiles: [
     prof("a22_track_2t", "22 mm 2-Track", "track", { ample: "41083" }, "53.9×35", perM(0.8), CATALOGUE("Ample 22 mm p.2")),
     prof("a22_track_3t", "22 mm 3-Track", "track", { ample: "41084" }, "83.9×35", perM(1.13), CATALOGUE("Ample 22 mm p.2")),
     prof("a22_shutter", "22 mm Shutter", "shutter", { ample: "41082" }, "55.8×22", perM(0.606), CATALOGUE("Ample 22 mm p.2")),
-    prof("a22_interlock", "22 mm Mesh (Jali) Shutter", "mesh-shutter", { ample: "41085" }, "65×22", perM(0.251),
+    prof("a22_interlock", "22 mm Wire Mesh Shutter", "mesh-shutter", { ample: "41085" }, "65×22", perM(0.251),
       CATALOGUE("Ample 22 mm p.2 (the code is also printed on a 30.9×26.2 cap — confirm with dealer)")),
     prof("a22_clip", "22 mm Glazing Clip", "bead", { ample: "992134" }, "16.2×12.9", perM(0.117), CATALOGUE("Ample 22 mm p.2")),
   ],
@@ -609,7 +609,7 @@ export const AMPLE_26: StudioSystem = base({
 
 export const AMPLE_29: StudioSystem = withAlternatives(base({
   id: "ample-29", name: "29 mm sleek — Ample", group: "sleek", maker: "Ample",
-  blurb: "47.7 mm U track with roller clip 914401; shutter 41055 on all sides + interlock clip 41054, or slim interlock; jali 41050",
+  blurb: "47.7 mm U track with roller clip 914401; shutter 41055 on all sides + interlock clip 41054, or slim interlock; wire mesh 41050",
   profiles: [
     prof("a29_track_2t", "29 mm 2-Track", "track", { ample: "914400" }, "50×47.69", perM(1.1), CATALOGUE("Ample 29 mm p.2")),
     prof("a29_track_2t_b", "29 mm 2-Track (light)", "track", { ample: "914643" }, "50×47.7", perM(0.865), CATALOGUE("Ample 29 mm p.2")),
@@ -623,8 +623,8 @@ export const AMPLE_29: StudioSystem = withAlternatives(base({
     prof("a29_handle", "29 mm Shutter", "shutter", { ample: "41055" }, "65×29", perM(0.89), CATALOGUE("Ample 29 mm p.3")),
     prof("a29_shutter_b", "29 mm Shutter (light)", "shutter", { ample: "914900" }, "65×29", perM(0.705), CATALOGUE("Ample 29 mm p.3")),
     prof("a29_shutter_54", "29 mm Section 914698 (not used in shops)", "shutter", { ample: "914698" }, "54×29", perM(0.617), CATALOGUE("Ample 29 mm p.3")),
-    prof("a29_mesh", "29 mm Mesh (Jali) Shutter", "mesh-shutter", { ample: "41050" }, "65×29", perM(0.816), CATALOGUE("Ample 29 mm p.3 — jali shutter (founder)")),
-    prof("a29_interlock_b", "29 mm Jali Shutter (992325)", "mesh-shutter", { ample: "992325" }, "65×29", perM(0.865), DRAWING("Ample 29 mm p.7")),
+    prof("a29_mesh", "29 mm Wire Mesh Shutter", "mesh-shutter", { ample: "41050" }, "65×29", perM(0.816), CATALOGUE("Ample 29 mm p.3 — jali shutter (founder)")),
+    prof("a29_interlock_b", "29 mm Wire Mesh Shutter (992325)", "mesh-shutter", { ample: "992325" }, "65×29", perM(0.865), DRAWING("Ample 29 mm p.7")),
     prof("a29_slim_40", "29 mm Slim Interlock 40", "slim-interlock", { ample: "41289" }, "40×29", perM(0.672), CATALOGUE("Ample 29 mm p.5"), { faceMm: 40 }),
     // slim interlocks of the 29 mm series (Eleanor p.33): slot 29, fits the 29 mm shutter — founder 2026-11-14
     prof("el29_slim", "29 mm Slim Interlock — small", "slim-interlock", { eleanor: "2913" }, "34.3×25", { value: 2.05, perFt: 12 }, CATALOGUE("Eleanor 29 mm p.33 — small slim")),
@@ -700,7 +700,7 @@ export const ELEANOR_29: StudioSystem = base({
 
 export const AMPLE_37: StudioSystem = withAlternatives(base({
   id: "ample-37", name: "37 mm sleek — Ample", group: "sleek", maker: "Ample",
-  blurb: "Track 41015 / 41014 with round roller clip 41310; shutter 41068 on all sides; double glass 41076; jali 41074",
+  blurb: "Track 41015 / 41014 with round roller clip 41310; shutter 41068 on all sides; double glass 41076; wire mesh 41074",
   profiles: [
     prof("a37_track_2t", "37 mm 2-Track", "track", { ample: "41015" }, "90×53", perM(1.822), CATALOGUE("Ample 37 mm p.2")),
     prof("a37_track_3t", "37 mm 3-Track", "track", { ample: "41014" }, "140×53", perM(2.688), CATALOGUE("Ample 37 mm p.2")),
@@ -709,8 +709,8 @@ export const AMPLE_37: StudioSystem = withAlternatives(base({
     prof("a37_cap", "37 mm Track Cap", "rail", { ample: "41083" }, "15.77×16.49", perM(0.8), CATALOGUE("Ample 37 mm p.3"), { shapeKey: "41083-37cap" }),
     prof("a37_handle", "37 mm Shutter", "shutter", { ample: "41068" }, "82.7×37.01", perM(1.335), CATALOGUE("Ample 37 mm p.2")),
     prof("a37_handle_b", "37 mm Shutter (double glass)", "shutter", { ample: "41076" }, "82.7×37.01", perM(1.274), CATALOGUE("Ample 37 mm p.2")),
-    prof("a37_interlock", "37 mm Mesh (Jali) Shutter", "mesh-shutter", { ample: "41074" }, "82.7×37.01", perM(1.397), CATALOGUE("Ample 37 mm p.2")),
-    prof("a37_slim", "37 mm Mesh (Jali) Shutter 41310", "mesh-shutter", { ample: "41310" }, "82.7×37.01", perM(1.35), DRAWING("Ample 37 mm p.3 — jali shutter (founder)"), { shapeKey: "41310-37" }),
+    prof("a37_interlock", "37 mm Wire Mesh Shutter", "mesh-shutter", { ample: "41074" }, "82.7×37.01", perM(1.397), CATALOGUE("Ample 37 mm p.2")),
+    prof("a37_slim", "37 mm Wire Mesh Shutter 41310", "mesh-shutter", { ample: "41310" }, "82.7×37.01", perM(1.35), DRAWING("Ample 37 mm p.3 — jali shutter (founder)"), { shapeKey: "41310-37" }),
     prof("a37_spine", "37 mm Reinforcement", "interlock", { ample: "914806" }, "45×50.61", perM(1.104), CATALOGUE("Ample 29 mm p.5")),
     prof("a37_frame_a", "37 mm Section 41300", "frame", { ample: "41300" }, "52.2×57.1", perM(1.055), CATALOGUE("Ample 37 mm p.3")),
     prof("a37_frame_b", "37 mm Section 41069", "frame", { ample: "41069" }, "52.21×44.94", perM(0.689), CATALOGUE("Ample 37 mm p.3")),

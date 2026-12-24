@@ -53,10 +53,10 @@ export const RULE_TEXT = (rule: HwRule, kind: HwKind): string => ({
   glassPanel: "per glass panel",
   shutter: "per shutter",
   glassShutter: "per glass shutter",
-  jaliShutter: "per jali shutter",
+  jaliShutter: "per wire mesh shutter",
   shutterEdge: "around every shutter",
-  jaliEdge: "around every jali",
-  jaliArea: "jali area",
+  jaliEdge: "around every wire mesh",
+  jaliArea: "wire mesh area",
   job: "for the whole job",
   auto: "as the system counts",
 }[rule]);
@@ -152,10 +152,10 @@ export function standardSet(g: HwGroup): HwItem[] {
     else if (h.name === "Cleats (cast)") out.push({ id: uid(), name: "Cleats", qty: 4, rule: "each", unit: "pcs" });
     else if (h.name === "Hinges") out.push({ id: uid(), name: "Hinges", qty: 3, rule: "each", unit: "pcs" });
     else if (h.name === "Wool pile") out.push({ id: uid(), name: "Wool pile", qty: 1, rule: "shutterEdge", unit: "ft" });
-    else if (h.name === "Mesh spline / rubber") out.push({ id: uid(), name: "Jali rubber (spline)", qty: 1, rule: "jaliEdge", unit: "ft" });
+    else if (h.name === "Mesh spline / rubber") out.push({ id: uid(), name: "Wire mesh rubber (spline)", qty: 1, rule: "jaliEdge", unit: "ft" });
     else out.push({ id: uid(), name: h.name, qty: 1, rule: "auto", unit, auto: h.name });
   }
-  if (g.m.jaliArea > 0) out.push({ id: uid(), name: "Jali cloth", qty: 1, rule: "jaliArea", unit: "sq ft" });
+  if (g.m.jaliArea > 0) out.push({ id: uid(), name: "Wire mesh", qty: 1, rule: "jaliArea", unit: "sq ft" });
   // doors and partitions: the usual items named, the amount left to the shop
   const has = (n: string) => out.some((x) => x.name.toLowerCase() === n.toLowerCase());
   const ask = (name: string, rule: HwRule) => { if (!has(name)) out.push(newItem(name, rule)); };
@@ -186,8 +186,8 @@ const QUICK_ADD: { name: string; rule: HwRule }[] = [
   { name: "Cleats", rule: "each" },
   { name: "Wool pile", rule: "shutterEdge" },
   { name: "Glass rubber", rule: "shutterEdge" },
-  { name: "Jali rubber (spline)", rule: "jaliEdge" },
-  { name: "Jali cloth", rule: "jaliArea" },
+  { name: "Wire mesh rubber (spline)", rule: "jaliEdge" },
+  { name: "Wire mesh", rule: "jaliArea" },
   { name: "End cap", rule: "each" },
   { name: "Stopper", rule: "shutter" },
   { name: "Screws", rule: "job" },

@@ -175,10 +175,10 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
     if (at.kind === "frame") return keys ? "Frame ke upar kaunsa section lagta hai?" : "Frame me yahi section lagte hain?";
     const n = at.index + 1;
     if (isMesh(at.index)) {
-      if (keys.includes("interlock")) return "Jali shutter ki interlock wali side me kya lagta hai?";
-      if (keys.includes("noclip")) return "Jali shutter par interlock patti lagti hai?";
-      if (keys.includes("noslim")) return "Jali shutter par slim interlock lagta hai?";
-      return `Shutter ${n} (jali) me yahi section lagte hain?`;
+      if (keys.includes("interlock")) return "Wire mesh shutter ki interlock wali side me kya lagta hai?";
+      if (keys.includes("noclip")) return "Wire mesh shutter par interlock patti lagti hai?";
+      if (keys.includes("noslim")) return "Wire mesh shutter par slim interlock lagta hai?";
+      return `Shutter ${n} (wire mesh) me yahi section lagte hain?`;
     }
     if (keys.includes("bearing")) return "Shutter ke upar bearing lagta hai ya handle?";
     return `Shutter ${n} (${mix[at.index] === "S" ? "sheet" : "glass"}) me yahi section lagte hain?`;
