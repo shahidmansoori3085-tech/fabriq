@@ -2727,7 +2727,8 @@ function Result({ items, shop, jobName, onBack, onNew, onScrap, onItems, jobId }
         system={[...new Set(items.map((it) => `${it.type}-${it.system}`))].join("+")}
         jobKey={String([...JSON.stringify(items)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7))} />}
 
-      <ShareAppCard />
+      {/* the estimate is the shop's own money page: nothing else on it */}
+      {tab !== "estimate" && <ShareAppCard />}
 
       {/* starting over is the last thing on the page, never one slip away at the top */}
       {/* the first list of a series asks, once looked at, whether its cuts match the shop */}

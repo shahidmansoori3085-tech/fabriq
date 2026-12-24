@@ -88,7 +88,7 @@ export function EstimatePage({ list, items, jobName, jobId, onQuote }: { list: M
   const cur = open ? lines.find((r) => r.key === open) ?? rows.find((r) => r.key === open) : undefined;
 
   return (
-    <div className="no-print flex flex-col gap-3">
+    <div className="no-print flex flex-col gap-4">
       {/* my cost */}
       <section className="rounded-[20px] p-5 text-white" style={{ background: INK }}>
         <div className="flex items-baseline justify-between text-[13px]" style={{ color: DIM }}>
@@ -122,16 +122,16 @@ export function EstimatePage({ list, items, jobName, jobId, onQuote }: { list: M
       {priced && <Profit cost={c.total} area={area} sell={sheet.sell} quoted={quoted} partial={c.missing.length > 0} onSell={(v) => keep({ ...sheet, sell: v })} onQuote={onQuote} />}
 
       {/* what it is made of */}
-      <section className="card overflow-hidden">
+      <section className="card overflow-hidden" style={{ borderRadius: 20 }}>
         {lines.map((r, i) => <Line key={r.key} row={r} first={!i} by={sheet.aluBy} need={r.key === "alu" && !r.off ? c.unknown.length : r.key === "hw" && !r.off && sheet.hwBy === "item" ? c.hardware.filter((h) => h.amount === null).length : 0} 
           side={r.off ? undefined : r.key === "alu" ? { label: sheet.aluBy === "pipe" ? "Change price" : "Change weight", go: () => setOpen("pipes") } : undefined}
           onOpen={() => setOpen(r.key)} />)}
-        <div className="flex items-center gap-3 px-4 py-3.5" style={{ borderTop: "1px solid var(--line)" }}>
+        <div className="flex items-center gap-3 px-5 py-4" style={{ borderTop: "1px solid var(--line)" }}>
           <span className="min-w-0 flex-1 text-[17px] font-bold">GST 18% <span className="text-[13px] font-medium" style={{ color: "var(--ink-3)" }}>on material</span></span>
           {sheet.gst && <span className="text-[15px] font-bold tabnum">{inr(c.gst)}</span>}
           <Toggle on={!!sheet.gst} label="Add 18% GST on material" onChange={(gst) => change({ gst })} />
         </div>
-        <button type="button" onClick={() => setOpen("add")} className="flex w-full items-center gap-2 px-4 py-3.5 text-left text-[15px] font-bold" style={{ borderTop: "1px solid var(--line)", color: "var(--accent)" }}>
+        <button type="button" onClick={() => setOpen("add")} className="flex w-full items-center gap-2 px-5 py-4 text-left text-[15px] font-bold" style={{ borderTop: "1px solid var(--line)", color: "var(--accent)" }}>
           <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
           {sheet.extras?.length ? "Add another cost" : "Add labour or other cost"}
         </button>
@@ -139,7 +139,7 @@ export function EstimatePage({ list, items, jobName, jobId, onQuote }: { list: M
 
       {/* an older job keeps its prices; today's are one tap away */}
       {priced && Math.abs(latest - c.total) >= 1 && (
-        <div className="card flex items-center gap-3 px-4 py-3">
+        <div className="card flex items-center gap-3 px-5 py-4" style={{ borderRadius: 20 }}>
           <span className="min-w-0 flex-1">
             <span className="block text-[13px]" style={{ color: "var(--ink-3)" }}>At your latest rates</span>
             <span className="block text-[17px] font-extrabold tabnum">{inr(latest)}</span>
@@ -174,12 +174,12 @@ function Split({ cost }: { cost: JobCost }) {
   return (
     <div className="mt-5">
       <div aria-hidden className="flex h-2.5 gap-[3px] overflow-hidden rounded-full">{parts.map((p) => <span key={p.name} style={{ flex: `${p.v} 0 0`, minWidth: 4, background: p.color }} />)}</div>
-      <div className="mt-3 grid grid-cols-2 gap-x-5 gap-y-2 text-[13px]">
+      <div className="mt-4 grid grid-cols-[auto_auto] justify-between gap-x-3 gap-y-2.5 text-[14px] min-[375px]:text-[15px]">
         {parts.map((p) => (
           <div key={p.name} className="flex items-center gap-2">
             <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: p.color }} />
-            <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{p.name}</span>
-            <span className="text-[15px] font-bold tabnum" style={{ color: DIM }}>{Math.round((p.v / all) * 100)}%</span>
+            <span className="font-semibold">{p.name}</span>
+            <span className="font-bold tabnum" style={{ color: DIM }}>{Math.round((p.v / all) * 100)}%</span>
           </div>
         ))}
       </div>
@@ -238,13 +238,21 @@ function Line({ row, first, by, need, side, onOpen }: { row: CostRow; first: boo
   const small = "text-[14px] font-semibold";
   return (
     <div style={first ? undefined : { borderTop: "1px solid var(--line)" }}>
-      <button type="button" onClick={onOpen} className="flex w-full items-center justify-between gap-3 px-4 pt-4 text-left">
-        <span className="min-w-0 truncate text-[20px] font-extrabold leading-tight tracking-[-0.015em]">{row.name}</span>
+      <button type="button" onClick={onOpen} className="flex w-full items-center justify-between gap-3 px-5 pt-5 text-left">
+        <span className="flex min-w-0 items-center gap-2.5">
+          <span className="min-w-0 truncate text-[20px] font-extrabold leading-tight tracking-[-0.015em]">{row.name}</span>
+          {/* the whole line opens it; this says so */}
+          {(row.amount !== null || row.off) && (
+            <span className="flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[12px] font-bold" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>
+              <svg aria-hidden width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z" /></svg>Edit
+            </span>
+          )}
+        </span>
         {row.off ? <span className="shrink-0 text-sm font-semibold" style={dim}>Left out</span>
           : row.amount === null ? <span className="shrink-0 rounded-full px-3.5 py-1.5 text-sm font-bold" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>Add rate</span>
             : <span className="shrink-0 text-[22px] font-extrabold leading-none tracking-[-0.02em] tabnum">{inr(row.amount)}</span>}
       </button>
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-4 pb-4 pt-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-5 pb-5 pt-2.5">
         <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 whitespace-nowrap text-left text-[17px] font-bold leading-tight tabnum" style={row.off ? { opacity: 0.45 } : undefined}>
           {row.unit === "" ? <span className={small} style={dim}>Whole job</span> : (
             <>
