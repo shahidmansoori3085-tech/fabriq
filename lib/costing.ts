@@ -177,11 +177,6 @@ export function usualOf(s: CostSheet): CostSheet {
   void _q; void _o; void _s;
   return { ...rest, extras: rest.extras?.filter((e) => e.by !== "job") };
 }
-/** The shop's usual rates on this job, keeping what belongs to the job itself. */
-export function withUsual(job: CostSheet, usual: CostSheet): CostSheet {
-  return { ...usual, extras: [...(usual.extras ?? []), ...(job.extras ?? []).filter((e) => e.by === "job")], qty: job.qty, off: job.off, sell: job.sell };
-}
-
 export function loadUsual(): CostSheet {
   try { const v = JSON.parse(localStorage.getItem(COST_KEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; }
 }
