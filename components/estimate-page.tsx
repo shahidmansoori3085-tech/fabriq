@@ -231,6 +231,14 @@ function Profit({ cost, area, sell, quoted, partial, onSell, onQuote }: { cost: 
   );
 }
 
+function Small({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="py-2 pl-1 pr-1">
+      <span className="block rounded-full px-2.5 py-1 text-[12px] font-semibold" style={{ border: "1px solid var(--line)", color: "var(--ink-2)" }}>{label}</span>
+    </button>
+  );
+}
+
 /** One material: what it comes to, and the sum behind it in figures big enough to check at a glance. */
 function Line({ row, first, by, need, side, onOpen }: { row: CostRow; first: boolean; by?: "kg" | "pipe"; /** parts of this line still to be filled */ need: number; side?: { label: string; go: () => void }; onOpen: () => void }) {
   const items = row.unit === "items", pipe = row.key === "alu" && by === "pipe";
@@ -239,15 +247,7 @@ function Line({ row, first, by, need, side, onOpen }: { row: CostRow; first: boo
   return (
     <div style={first ? undefined : { borderTop: "1px solid var(--line)" }}>
       <button type="button" onClick={onOpen} className="flex w-full items-center justify-between gap-3 px-5 pt-5 text-left">
-        <span className="flex min-w-0 items-center gap-2.5">
-          <span className="min-w-0 truncate text-[20px] font-extrabold leading-tight tracking-[-0.015em]">{row.name}</span>
-          {/* the whole line opens it; this says so */}
-          {(row.amount !== null || row.off) && (
-            <span className="flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[12px] font-bold" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>
-              <svg aria-hidden width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z" /></svg>Edit
-            </span>
-          )}
-        </span>
+        <span className="min-w-0 truncate text-[20px] font-extrabold leading-tight tracking-[-0.015em]">{row.name}</span>
         {row.off ? <span className="shrink-0 text-sm font-semibold" style={dim}>Left out</span>
           : row.amount === null ? <span className="shrink-0 rounded-full px-3.5 py-1.5 text-sm font-bold" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>Add rate</span>
             : <span className="shrink-0 text-[22px] font-extrabold leading-none tracking-[-0.02em] tabnum">{inr(row.amount)}</span>}
@@ -262,8 +262,11 @@ function Line({ row, first, by, need, side, onOpen }: { row: CostRow; first: boo
             </>
           )}
         </button>
-        {/* small to look at, still a full finger wide to tap */}
-        {side && <button type="button" onClick={side.go} className="-my-2 -mr-1 shrink-0 py-2 pl-2 pr-1"><span className="block rounded-full px-2.5 py-1 text-[12px] font-semibold" style={{ border: "1px solid var(--line)", color: "var(--ink-2)" }}>{side.label}</span></button>}
+        {/* quiet, all in one place at the right: small to look at, still a full finger to tap */}
+        <span className="-my-2 -mr-1 ml-auto flex shrink-0">
+          {side && <Small label={side.label} onClick={side.go} />}
+          {(row.amount !== null || row.off) && <Small label="Edit" onClick={onOpen} />}
+        </span>
         {need > 0 && <span className="w-full text-[13px] font-semibold leading-tight" style={{ color: "var(--warn)" }}>{row.key !== "alu" || pipe ? "Rate" : "Weight"} needed for {need} more</span>}
       </div>
     </div>
