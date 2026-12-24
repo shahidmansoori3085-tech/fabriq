@@ -13,7 +13,7 @@ import { loadProjects, patchProject, totalSqft } from "@/lib/projects";
 import { inr as rupees, quotedForJob } from "@/lib/quote";
 import { markStep } from "@/lib/track";
 import { Sheet, Toggle } from "@/components/studio-ui";
-import { SectionProfile } from "@/components/section-profiles";
+import { hasImage, SectionProfile } from "@/components/section-profiles";
 import { shapeOf } from "@/lib/studio/shapes";
 import { shopProfile } from "@/lib/studio/runtime";
 import { BUILT_IN_PROFILES } from "@/lib/studio/templates";
@@ -430,12 +430,15 @@ function EditLine({ row, cost: c, sheet, change, keep, onPipes, onClose }: { onP
 /** The section alone — no sizes, no arrows (founder 2026-12-24) — traced from its catalogue drawing. */
 function SectionShape({ id }: { id: string }) {
   const sh = shapeOf(shopProfile(id) ?? BUILT_IN_PROFILES.find((p) => p.id === id));
-  // the few never traced keep their picture
-  if (!sh) return <span className="w-[58px] shrink-0 [&_img]:!w-full"><SectionProfile sectionId={id} w={58} h={42} /></span>;
-  const pad = Math.max(sh.w, sh.h) * 0.03;
+  // never traced: the plain drawn shape; a catalogue picture has its sizes printed on it, so none
+  if (!sh) return <span className="grid h-[46px] w-[56px] shrink-0 place-items-center">{!hasImage(id) && <SectionProfile sectionId={id} w={54} h={42} />}</span>;
+  const big = Math.max(sh.w, sh.h), pad = big * 0.04;
+  // traced as wall outlines, broken where an arrow crossed them: a stroke of about the wall's own
+  // thickness makes the walls solid and closes those breaks (a one-piece shape is solid already)
+  const wall = sh.paths.length > 1 ? big * 0.021 : big * 0.012;
   return (
     <svg aria-hidden viewBox={`${-pad} ${-pad} ${sh.w + 2 * pad} ${sh.h + 2 * pad}`} width="56" height="46" className="shrink-0">
-      <path d={sh.paths.join(" ")} fill="#1f2937" fillRule="evenodd" stroke="#1f2937" strokeWidth="0.7" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      <path d={sh.paths.join(" ")} fill="#1f2937" fillRule="evenodd" stroke="#1f2937" strokeWidth={wall} strokeLinejoin="round" />
     </svg>
   );
 }
