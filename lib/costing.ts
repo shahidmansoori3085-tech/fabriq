@@ -32,6 +32,8 @@ export interface CostSheet {
   kg?: Record<string, { value: number; perFt: number }>;
   /** ₹ per sq ft */
   glass?: number; mesh?: number; sheet?: number;
+  /** the glass shop counts each side up to the next so many inches (0 = the exact size) */
+  glassUp?: number;
   hwBy?: "each" | "item";
   /** ₹ of hardware in one window / door */
   hwEach?: number;
@@ -88,6 +90,24 @@ export function kgPerFoot(id: string, s: CostSheet): { v: number; mine: boolean 
   return k && ok(k.value) && ok(k.perFt) ? { v: k.value / k.perFt, mine: false } : null;
 }
 
+const IN = 25400;
+/** Glass in sq ft as it is billed: many glass shops count 32⅛ × 41⅜ inch as 33 × 42 (next 3 inch), or 36 × 42 (next 6). */
+export function glassArea(list: MaterialList, up = 0): number {
+  if (!up) return list.glassSqft;
+  const side = (um: number) => Math.ceil(um / IN / up - 1e-6) * up;
+  return list.glass.reduce((a, g) => a + (side(g.width) * side(g.height) * g.count) / 144, 0);
+}
+
+/** Learn from the dealer's bill: the kilos he charged for this very list, shared over its pipes in the
+ *  proportion the app already has. null when the two are too far apart to be the same material. */
+export function weightsFromBill(sections: SectionCost[], billKg: number): Record<string, { value: number; perFt: number }> | null {
+  const mine = sections.reduce((a, x) => a + (x.kg ?? 0), 0);
+  if (!ok(billKg) || !mine || sections.some((x) => x.kgPerFt === null)) return null;
+  const k = billKg / mine;
+  if (k < 0.6 || k > 1.6) return null;
+  return Object.fromEntries(sections.map((x) => [x.id, { value: Math.round(x.kgPerFt! * k * x.pipeFt * 1000) / 1000, perFt: x.pipeFt }]));
+}
+
 export function jobCost(list: MaterialList, hw: HwLine[], size: { pcs: number; sqft: number }, s: CostSheet): JobCost {
   const sections: SectionCost[] = list.sections.map((x) => {
     const sec = getSection(x.sectionId), k = kgPerFoot(x.sectionId, s);
@@ -111,7 +131,7 @@ export function jobCost(list: MaterialList, hw: HwLine[], size: { pcs: number; s
   }
 
   const panels: CostRow[] = [];
-  if (list.glassSqft > 0) panels.push(row("glass", "Glass", list.glassSqft, "sq ft", s.glass));
+  if (list.glassSqft > 0) panels.push(row("glass", "Glass", glassArea(list, s.glassUp), "sq ft", s.glass));
   const each = s.hwBy !== "item";
   // jali cloth on the item-by-item hardware list is not paid for twice
   if (list.mesh.sqft > 0 && (each || !hw.some((h) => h.jali))) panels.push(row("mesh", "Jali", list.mesh.sqft, "sq ft", s.mesh));
