@@ -428,6 +428,9 @@ function Pipes({ cost: c, sheet, change, onRate, onClose }: { cost: JobCost; she
           ? <button type="button" onClick={onRate} className="text-right text-[15px] font-semibold tabnum">{inr(total * sheet.alu)} <span className="block text-[12px] font-medium" style={{ color: DIM }}>at {rateText(sheet.alu)} per kg</span></button>
           : <button type="button" onClick={onRate} className="text-sm font-bold" style={{ color: "#ff8a4c" }}>Add rate</button>)}
       </div>
+      <div className="flex items-center justify-between gap-3 pb-1.5 pt-2 text-[13px] font-bold" style={{ color: "var(--ink-2)", borderBottom: "1px solid var(--line)" }}>
+        <span>Section</span><span>{pipe ? "Price per section" : "Weight per section"}</span>
+      </div>
       {[...c.sections].sort((a, b) => Number(first.has(b.id)) - Number(first.has(a.id))).map((s, i) => {
         const n = s.boughtFt / s.pipeFt, one = s.kgPerFt ? s.kgPerFt * s.pipeFt : undefined, price = sheet.pipe?.[s.id];
         return (
