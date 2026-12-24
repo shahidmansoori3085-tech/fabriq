@@ -28,6 +28,7 @@ import { loadLibrary } from "@/lib/studio/store";
 import { layoutLabel, mixText as studioMixText } from "@/lib/studio/format";
 import StudioThumb, { MiniSection } from "@/components/studio-thumb";
 import { CloudCard } from "@/components/cloud";
+import { EstimateLink, EstimatePage } from "@/components/estimate-page";
 import { CheckWindow, checkNeeded } from "@/components/check-window";
 import { shapeOf } from "@/lib/studio/shapes";
 import { BUILT_IN_PROFILES } from "@/lib/studio/templates";
@@ -60,7 +61,7 @@ import { InstallButton } from "@/components/install";
 import { ShareAppBanner, ShareAppCard, ShareHomeBanner } from "@/components/share-app";
 import { FeedbackCard } from "@/components/feedback";
 import { QuoteForm } from "@/components/quote-form";
-import { readCarry, clearCarry, takeOpenJob, patchQuote, loadQuotes, quickPricing, quoteTotals, inr, stageOf, STAGE_NAME, type QuoteCarry, type CarryGroup } from "@/lib/quote";
+import { jobQuoteKey, readCarry, clearCarry, takeOpenJob, patchQuote, loadQuotes, quickPricing, quoteTotals, inr, stageOf, STAGE_NAME, type QuoteCarry, type CarryGroup } from "@/lib/quote";
 import { WhatsNewQuote } from "@/components/whats-new";
 import { Job3DCard } from "@/components/job-3d";
 import { HardwarePanel } from "@/components/hardware-panel";
@@ -2505,12 +2506,12 @@ function timeAgo(ts: number): string {
 /* ————————————————— result ————————————————— */
 
 /** the result's pages: three on top, the quotation and 3D as small ones under them (founder 2026-12-01) */
-type Tab = "material" | "cutting" | "hardware" | "quote" | "3d";
-const TAB_STEP: Record<Exclude<Tab, "material">, "cutting-sheet" | "quotation" | "hardware" | "3d"> = { cutting: "cutting-sheet", quote: "quotation", hardware: "hardware", "3d": "3d" };
+type Tab = "material" | "cutting" | "hardware" | "estimate" | "quote" | "3d";
+const TAB_STEP: Record<Exclude<Tab, "material">, "cutting-sheet" | "quotation" | "hardware" | "3d" | null> = { estimate: null, cutting: "cutting-sheet", quote: "quotation", hardware: "hardware", "3d": "3d" };
 /** the open tab, as the phone's history holds it (a reload comes back to it) */
 const historyTab = (): Tab => {
   const t = typeof window !== "undefined" ? window.history.state?.tab : undefined;
-  return t === "cutting" || t === "quote" || t === "hardware" || t === "3d" ? t : "material";
+  return t === "cutting" || t === "estimate" || t === "quote" || t === "hardware" || t === "3d" ? t : "material";
 };
 
 /** The cuts that matter in a system (what moves a piece or a pane). */
@@ -2542,7 +2543,9 @@ function Result({ items, shop, jobName, onBack, onNew, onScrap, onItems, jobId }
     // the Cutting Sheet and the Quotation are one page past the Material List
     if (t === "material") { if (historyTab() !== "material") { window.history.back(); return; } }
     else {
-      markStep(TAB_STEP[t]);
+      // the Estimate counts itself, once there is a cost to see
+      const step = TAB_STEP[t];
+      if (step) markStep(step);
       if (historyTab() === "material") window.history.pushState({ fabriq: "result", tab: t }, "");
       else window.history.replaceState({ fabriq: "result", tab: t }, "");
     }
@@ -2655,7 +2658,7 @@ function Result({ items, shop, jobName, onBack, onNew, onScrap, onItems, jobId }
           Sizes
         </button>
         <div className="min-w-0 flex-1 text-center">
-          <div className="truncate text-base font-bold">{jobName || { material: "Material List", cutting: "Cutting Sheet", hardware: "Hardware", quote: "Quotation", "3d": "3D" }[tab]}</div>
+          <div className="truncate text-base font-bold">{jobName || { material: "Material List", cutting: "Cutting Sheet", hardware: "Hardware", estimate: "Estimate", quote: "Quotation", "3d": "3D" }[tab]}</div>
           <div className="text-xs" style={{ color: "var(--ink-3)" }}>{plural(openings, "pc")}</div>
         </div>
         {/* balances the back button so the title sits in the middle */}
@@ -2676,7 +2679,8 @@ function Result({ items, shop, jobName, onBack, onNew, onScrap, onItems, jobId }
         </div>
         {/* the quotation and the 3D view: smaller, under the three */}
         <div className="mt-2 flex justify-end gap-2">
-          {([["quote", "Quotation", <path key="q" d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h4" />],
+          {([["estimate", "Estimate", <path key="e" d="M7 4h10M7 9h10M7 4c7 0 7 9 0 9l7 7" />],
+            ["quote", "Quotation", <path key="q" d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h4" />],
             ["3d", "3D view", <path key="d" d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5" />]] as const).map(([v, label, icon]) => (
             <button key={v} type="button" aria-pressed={tab === v} onClick={() => showTab(v)}
               className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold"
@@ -2704,11 +2708,14 @@ function Result({ items, shop, jobName, onBack, onNew, onScrap, onItems, jobId }
       {tab === "material" && <ShareAppBanner />}
 
       {tab === "material"
-        ? <MaterialPanel list={list} shop={shop} items={items} jobName={jobName} onItems={onItems} />
+        ? <MaterialPanel list={list} shop={shop} items={items} jobName={jobName} onItems={onItems}
+            estimate={<EstimateLink list={list} items={items} jobId={jobId} onOpen={() => showTab("estimate")} />} />
         : tab === "cutting"
           ? <CuttingPanel list={list} shop={shop} items={items} jobName={jobName} onItems={onItems} />
           : tab === "hardware"
             ? <HardwarePanel items={items} shop={shop} jobName={jobName} />
+            : tab === "estimate"
+              ? <EstimatePage list={list} items={items} jobName={jobName} jobId={jobId} onQuote={() => showTab("quote")} />
             : tab === "3d"
               ? (items.some((it) => it.type === "window")
                 ? <Job3DCard items={items} />
@@ -2811,7 +2818,9 @@ const groupsWord = (groups: BarGroup[]) =>
 
 /* —— material list —— */
 
-function MaterialPanel({ list, shop, items, jobName, onItems }: {
+function MaterialPanel({ list, shop, items, jobName, onItems, estimate: estimateLink }: {
+  /** the way to what it all costs, right under the pipes to buy */
+  estimate: React.ReactNode;
   list: MaterialList; shop: ShopProfile; items: JobItem[]; jobName: string; onItems: (next: JobItem[]) => void;
 }) {
   /** the ⋮ sheet: another section for one section of this job */
@@ -2934,6 +2943,8 @@ function MaterialPanel({ list, shop, items, jobName, onItems }: {
           </div>
         </div>
       </div>
+
+      {estimateLink}
 
       {secView && <SectionSheet sectionId={secView} pieces={cutRows(list.bars.filter((b) => b.sectionId === secView))} onClose={() => setSecView(null)}
         onEdit={findStudioProfile(loadStudioLibrary(), secView) ? () => { window.location.href = `/studio?section=${encodeURIComponent(secView)}`; } : undefined} />}
@@ -3306,7 +3317,7 @@ function CuttingPanel({ list, shop, items, jobName, onItems }: {
 function QuotePanel({ shop, items, jobName, jobId, onEditItems }: { shop: ShopProfile; items: JobItem[]; jobName: string; jobId: () => string | null; onEditItems: () => void }) {
   // a job made from a quotation: that quotation is this job's quotation (no second one)
   const [linked] = useState(() => { const id = jobId(); return id ? loadQuotes().find((q) => q.jobId === id) : undefined; });
-  const key = jobName.trim() || `job-${[...JSON.stringify(items.map((it) => [it.width, it.height, it.qty]))].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)}`;
+  const key = jobQuoteKey(items, jobName);
   const [d, setD] = useState<QuoteDefaults>(loadDefaults);
   const [j, setJ] = useState<QuoteJob>(() => loadJob(key));
   useEffect(() => { saveDefaults(d); }, [d]);

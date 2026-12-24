@@ -11,6 +11,7 @@
  */
 import type { JobItem } from "@/lib/engine/types";
 import { sqft as sqftOf } from "@/lib/engine/units";
+import type { CostSheet } from "@/lib/costing";
 import { noteTrimmed } from "@/lib/trimmed";
 
 const KEY = "fabriq_projects";
@@ -30,6 +31,8 @@ export interface ProjectRec {
   /** quoted total in ₹ — 0 means "not quoted yet", which the UI shows as a pending stage */
   amount: number;
   customer?: string;
+  /** what this job costs the shop, at the rates it was worked out with (lib/costing.ts) */
+  cost?: CostSheet;
 }
 
 function isProject(v: unknown): v is ProjectRec {
@@ -64,7 +67,7 @@ export function newProjectId(): string {
 export function saveProject(p: ProjectRec): ProjectRec[] {
   const list = loadProjects();
   const prev = list.find((x) => x.id === p.id);
-  const merged: ProjectRec = { ...p, created: prev?.created ?? p.created, updated: Date.now() };
+  const merged: ProjectRec = { cost: prev?.cost, ...p, created: prev?.created ?? p.created, updated: Date.now() };
   return write([merged, ...list.filter((x) => x.id !== p.id)]);
 }
 

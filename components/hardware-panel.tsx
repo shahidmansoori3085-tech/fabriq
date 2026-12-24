@@ -9,7 +9,7 @@ import { useMemo, useRef, useState } from "react";
 import type { JobItem } from "@/lib/engine/types";
 import type { ShopProfile } from "@/lib/shop";
 import {
-  QUICK_ADD_FOR, RULES_FOR, RULE_TEXT, UNITS, hwGroups, lineTotal, newItem, ruleLine, saveSet, savedSet, standardSet,
+  QUICK_ADD_FOR, RULES_FOR, RULE_TEXT, UNITS, hwGroups, hwLines, lineTotal, newItem, ruleLine, saveSet, savedSet, standardSet,
   type HwGroup, type HwItem,
 } from "@/lib/hardware";
 import { SupplierOrderDoc } from "@/components/supplier-doc";
@@ -35,21 +35,8 @@ export function HardwarePanel({ items, shop, jobName }: { items: JobItem[]; shop
   const [editing, setEditing] = useState<string | null>(() => groups.find((g) => !savedSet(g.key))?.key ?? null);
   const docRef = useRef<HTMLDivElement>(null);
 
-  const ready = groups.filter((g) => sets[g.key]);
   /** the order: same item and unit across systems added together */
-  const order = useMemo(() => {
-    const m = new Map<string, { name: string; unit: string; total: number; rules: string[] }>();
-    for (const g of ready) for (const it of sets[g.key]!) {
-      const t = lineTotal(it, g);
-      if (!(t > 0)) continue;
-      const k = `${it.name.trim().toLowerCase()}|${it.unit}`;
-      const e = m.get(k) ?? { name: it.name.trim(), unit: it.unit, total: 0, rules: [] };
-      e.total += t;
-      e.rules.push(groups.length > 1 ? `${ruleLine(it, g.kind)} · ${g.name}` : ruleLine(it, g.kind));
-      m.set(k, e);
-    }
-    return [...m.values()];
-  }, [ready, sets, groups.length]);
+  const order = useMemo(() => hwLines(groups, (g) => sets[g.key]), [groups, sets]);
   const openings = items.reduce((a, it) => a + it.qty, 0);
   const today = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 

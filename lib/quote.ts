@@ -9,6 +9,7 @@
  */
 import { noteTrimmed } from "@/lib/trimmed";
 import type { JobItem } from "./engine/types";
+import { systemOfItem } from "@/lib/studio/runtime";
 
 const UM_PER_FT = 304800;
 
@@ -347,4 +348,19 @@ export function dropQuote(id: string): SavedQuote[] {
 /** A fresh quotation with the next number on this phone. */
 export function newQuote(): SavedQuote {
   return { id: `q${Date.now().toString(36)}`, updated: Date.now(), items: [], job: { ...loadJob(`__new-${Date.now()}`) } };
+}
+
+/** A job's quotation is kept under the customer's name, or its sizes when there is none. */
+export const jobQuoteKey = (items: JobItem[], jobName: string): string =>
+  jobName.trim() || `job-${[...JSON.stringify(items.map((it) => [it.width, it.height, it.qty]))].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)}`;
+
+/** What this job's quotation brings the shop, before GST — null until every item has a rate. */
+export function quotedForJob(items: JobItem[], jobName: string, jobId: string | null): number | null {
+  const d = loadDefaults(), linked = jobId ? loadQuotes().find((q) => q.jobId === jobId) : undefined;
+  const job = linked?.job ?? loadJob(jobQuoteKey(items, jobName));
+  const t = quoteTotals({
+    ...(linked ? quickPricing(linked.items, d.rates) : { rates: d.rates, lines: items.map((it) => ({ id: it.id, kind: rateKind(it, it.system === "studio" ? systemOfItem(it)?.name : undefined), qty: it.qty, sqft: sqftOf(it) })) }),
+    extras: job.extras, discount: job.discount, gst: false,
+  });
+  return t.missing.length || !t.taxable ? null : t.taxable;
 }

@@ -204,6 +204,24 @@ export function lineTotal(it: HwItem, g: HwGroup): number {
   return it.unit === "sq ft" ? Math.round(v * 10) / 10 : Math.ceil(v - 1e-9);
 }
 
+/** One line of the job's hardware: the same item and unit across systems added together. */
+export interface HwLine { key: string; name: string; unit: string; total: number; rules: string[]; /** jali cloth, by its area */ jali: boolean }
+
+export function hwLines(groups: HwGroup[], setOf: (g: HwGroup) => HwItem[] | null | undefined): HwLine[] {
+  const m = new Map<string, HwLine>();
+  for (const g of groups) for (const it of setOf(g) ?? []) {
+    const t = lineTotal(it, g);
+    if (!(t > 0)) continue;
+    const key = `${it.name.trim().toLowerCase()}|${it.unit}`;
+    const e = m.get(key) ?? { key, name: it.name.trim(), unit: it.unit, total: 0, rules: [], jali: false };
+    e.total += t;
+    e.jali ||= it.rule === "jaliArea";
+    e.rules.push(groups.length > 1 ? `${ruleLine(it, g.kind)} · ${g.name}` : ruleLine(it, g.kind));
+    m.set(key, e);
+  }
+  return [...m.values()];
+}
+
 /* ——— kept on this phone (and online with the shop's other prefs once logged in) ——— */
 
 export const HW_KEY = "fabriq.hardware.v1";

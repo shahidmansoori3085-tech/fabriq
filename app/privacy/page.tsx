@@ -16,8 +16,8 @@ const ROWS: { hi: string; en: string }[] = [
     en: "You log in with your mobile number to open the app. We keep your number, name, firm name (if given) and city on record.",
   },
   {
-    hi: "Aapke jobs, quotation, window series aur dukaan ki details (address, GST number agar bhara ho) online save hote hain — taaki doosre phone par bhi mile aur phone kho jaye to kaam na khoye.",
-    en: "Your jobs, quotations, window series and shop details (address, GST number if filled) are saved online — so they are on your other phone too, and safe if a phone is lost.",
+    hi: "Aapke jobs, quotation, window series, maal ke rate aur dukaan ki details (address, GST number agar bhara ho) online save hote hain — taaki doosre phone par bhi mile aur phone kho jaye to kaam na khoye.",
+    en: "Your jobs, quotations, window series, material rates and shop details (address, GST number if filled) are saved online — so they are on your other phone too, and safe if a phone is lost.",
   },
   {
     hi: "Mobile number sirf login (SMS code) aur zarurat padne par aapse sampark ke liye hai.",
