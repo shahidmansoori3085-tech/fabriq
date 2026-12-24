@@ -127,11 +127,11 @@ export function EstimatePage({ list, items, jobName, jobId, onQuote }: { list: M
           side={r.off ? undefined : r.key === "alu" ? { label: sheet.aluBy === "pipe" ? "Change section price" : "Change section weight", go: () => setOpen("pipes") } : undefined}
           onOpen={() => setOpen(r.key)} />)}
         <div className="flex items-center gap-3 px-5 py-4" style={{ borderTop: "1px solid var(--line)" }}>
-          <span className="min-w-0 flex-1 text-[17px] font-bold">GST 18% <span className="text-[13px] font-medium" style={{ color: "var(--ink-3)" }}>on material</span></span>
+          <span className="min-w-0 flex-1 text-[16px] font-medium">GST 18% <span className="text-[13px] font-normal" style={{ color: "var(--ink-3)" }}>on material</span></span>
           {sheet.gst && <span className="text-[15px] font-bold tabnum">{inr(c.gst)}</span>}
           <Toggle on={!!sheet.gst} label="Add 18% GST on material" onChange={(gst) => change({ gst })} />
         </div>
-        <button type="button" onClick={() => setOpen("add")} className="flex w-full items-center gap-2 px-5 py-4 text-left text-[15px] font-bold" style={{ borderTop: "1px solid var(--line)", color: "var(--accent)" }}>
+        <button type="button" onClick={() => setOpen("add")} className="flex w-full items-center gap-2 px-5 py-4 text-left text-[15px] font-semibold" style={{ borderTop: "1px solid var(--line)", color: "var(--accent)" }}>
           <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
           {sheet.extras?.length ? "Add another cost" : "Add labour or other cost"}
         </button>
@@ -142,7 +142,7 @@ export function EstimatePage({ list, items, jobName, jobId, onQuote }: { list: M
         <div className="card flex items-center gap-3 px-5 py-4" style={{ borderRadius: 20 }}>
           <span className="min-w-0 flex-1">
             <span className="block text-[13px]" style={{ color: "var(--ink-3)" }}>At your latest rates</span>
-            <span className="block text-[17px] font-extrabold tabnum">{inr(latest)}</span>
+            <span className="block text-[17px] font-semibold tabnum">{inr(latest)}</span>
           </span>
           <button type="button" onClick={() => keep(withUsual(sheet, usual))} className="btn-ghost shrink-0 px-4 py-2.5 text-[13px]">Update</button>
         </div>
@@ -178,8 +178,8 @@ function Split({ cost }: { cost: JobCost }) {
         {parts.map((p) => (
           <div key={p.name} className="flex items-center gap-2">
             <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: p.color }} />
-            <span className="font-semibold">{p.name}</span>
-            <span className="font-bold tabnum" style={{ color: DIM }}>{Math.round((p.v / all) * 100)}%</span>
+            <span className="font-medium">{p.name}</span>
+            <span className="font-normal tabnum" style={{ color: DIM }}>{Math.round((p.v / all) * 100)}%</span>
           </div>
         ))}
       </div>
@@ -202,7 +202,7 @@ function Profit({ cost, area, sell, quoted, partial, onSell, onQuote }: { cost: 
   return (
     <section className="card p-5" style={{ borderRadius: 20 }}>
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-[15px] font-bold">Customer&apos;s rate</h2>
+        <h2 className="text-[16px] font-semibold">Customer&apos;s rate</h2>
         {sell === undefined && quoted !== null
           ? <span className="text-xs" style={{ color: "var(--ink-3)" }}>from your quotation</span>
           : quoted !== null && <button type="button" onClick={() => onSell(undefined)} className="text-xs font-bold" style={{ color: "var(--accent)" }}>Use quotation rate</button>}
@@ -216,15 +216,15 @@ function Profit({ cost, area, sell, quoted, partial, onSell, onQuote }: { cost: 
         <div className="mt-4 flex items-end justify-between gap-3">
           <div>
             <div className="text-[13px] font-semibold" style={{ color: "var(--ink-3)" }}>{p.left >= 0 ? "You keep" : "You lose"}{partial ? ", so far" : ""}</div>
-            <div className="mt-0.5 text-[30px] font-bold leading-none tracking-[-0.03em] tabnum" style={{ color: p.left >= 0 ? "var(--good)" : "var(--bad)" }}>{inr(Math.abs(p.left))}</div>
+            <div className="mt-0.5 text-[28px] font-semibold leading-none tracking-[-0.025em] tabnum" style={{ color: p.left >= 0 ? "var(--good)" : "var(--bad)" }}>{inr(Math.abs(p.left))}</div>
           </div>
           <div className="text-right text-[13px] leading-snug tabnum" style={{ color: "var(--ink-3)" }}>
-            <b className="text-[17px]" style={{ color: "var(--ink)" }}>{Math.abs(p.pct)}%</b> of {inr(amount)}
+            <b className="text-[16px] font-semibold" style={{ color: "var(--ink)" }}>{Math.abs(p.pct)}%</b> of {inr(amount)}
           </div>
         </div>
       )}
       <p className="mt-3 border-t pt-3 text-[13px]" style={{ borderColor: "var(--line)", color: "var(--ink-2)" }}>
-        {partial ? "Add the missing rates to see the lowest you can go." : <>Your cost is <b className="tabnum">{inr(cost / area)}</b> per sq ft. Below this you lose money.</>}
+        {partial ? "Add the missing rates to see the lowest you can go." : <>Your cost is <b className="font-semibold tabnum">{inr(cost / area)}</b> per sq ft. Below this you lose money.</>}
       </p>
       <button type="button" onClick={onQuote} className="btn-ghost mt-3 w-full py-3 text-sm">{quoted !== null ? "Open quotation" : "Make quotation"}</button>
     </section>
@@ -234,7 +234,7 @@ function Profit({ cost, area, sell, quoted, partial, onSell, onQuote }: { cost: 
 function Small({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className="py-2 pl-1 pr-1">
-      <span className="block rounded-full px-2.5 py-1 text-[12px] font-semibold" style={{ border: "1px solid var(--line)", color: "var(--ink-2)" }}>{label}</span>
+      <span className="block rounded-full px-3 py-1 text-[12.5px] font-medium" style={{ border: "1px solid var(--line)", color: "var(--ink-2)" }}>{label}</span>
     </button>
   );
 }
@@ -243,17 +243,17 @@ function Small({ label, onClick }: { label: string; onClick: () => void }) {
 function Line({ row, first, by, need, side, onOpen }: { row: CostRow; first: boolean; by?: "kg" | "pipe"; /** parts of this line still to be filled */ need: number; side?: { label: string; go: () => void }; onOpen: () => void }) {
   const items = row.unit === "items", pipe = row.key === "alu" && by === "pipe";
   const dim = { color: "var(--ink-3)" };
-  const small = "text-[14px] font-semibold";
+  const small = "text-[14px] font-normal";
   return (
     <div style={first ? undefined : { borderTop: "1px solid var(--line)" }}>
       <button type="button" onClick={onOpen} className="flex w-full items-center justify-between gap-3 px-5 pt-5 text-left">
-        <span className="min-w-0 truncate text-[20px] font-extrabold leading-tight tracking-[-0.015em]">{row.name}</span>
+        <span className="min-w-0 truncate text-[18px] font-semibold leading-tight tracking-[-0.01em]">{row.name}</span>
         {row.off ? <span className="shrink-0 text-sm font-semibold" style={dim}>Left out</span>
           : row.amount === null ? <span className="shrink-0 rounded-full px-3.5 py-1.5 text-sm font-bold" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>Add rate</span>
-            : <span className="shrink-0 text-[22px] font-extrabold leading-none tracking-[-0.02em] tabnum">{inr(row.amount)}</span>}
+            : <span className="shrink-0 text-[19px] font-semibold leading-none tracking-[-0.01em] tabnum">{inr(row.amount)}</span>}
       </button>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-5 pb-5 pt-2.5">
-        <button type="button" onClick={onOpen} className="flex items-baseline gap-x-1.5 whitespace-nowrap text-left text-[17px] font-bold leading-tight tabnum" style={row.off ? { opacity: 0.45 } : undefined}>
+        <button type="button" onClick={onOpen} className="flex items-baseline gap-x-1.5 whitespace-nowrap text-left text-[16px] font-medium leading-tight tabnum" style={row.off ? { opacity: 0.45 } : undefined}>
           {row.unit === "" ? <span className={small} style={dim}>Whole job</span> : (
             <>
               <span>{show(row.qty)} <span className={small} style={dim}>{items ? "items" : row.qty === 1 ? per(row.unit) : row.unit}</span></span>
@@ -289,7 +289,7 @@ function NumberBox({ value, label, before, after, placeholder, big, auto, onChan
           const t = e.target.value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1").slice(0, 8), n = parseFloat(t);
           setText(t); onChange(Number.isFinite(n) && n > 0 ? n : undefined);
         }}
-        className={`min-w-0 flex-1 bg-transparent font-bold tabnum outline-none ${big ? "text-[22px]" : "text-[17px]"}`} />
+        className={`min-w-0 flex-1 bg-transparent font-semibold tabnum outline-none ${big ? "text-[22px]" : "text-[17px]"}`} />
       {after && <span className="shrink-0 text-[13px]" style={{ color: "var(--ink-3)" }}>{after}</span>}
     </label>
   );
@@ -449,7 +449,7 @@ function Pipes({ cost: c, sheet, change, onRate, onClose }: { cost: JobCost; she
           ? <button type="button" onClick={onRate} className="text-right text-[15px] font-semibold tabnum">{inr(total * sheet.alu)} <span className="block text-[12px] font-medium" style={{ color: DIM }}>at {rateText(sheet.alu)} per kg</span></button>
           : <button type="button" onClick={onRate} className="text-sm font-bold" style={{ color: "#ff8a4c" }}>Add rate</button>)}
       </div>
-      <div className="flex items-center justify-between gap-3 pb-1.5 pt-2 text-[13px] font-bold" style={{ color: "var(--ink-2)", borderBottom: "1px solid var(--line)" }}>
+      <div className="flex items-center justify-between gap-3 pb-1.5 pt-2 text-[13px] font-medium" style={{ color: "var(--ink-3)", borderBottom: "1px solid var(--line)" }}>
         <span>Section</span><span>{pipe ? "Price per section" : "Weight per section"}</span>
       </div>
       {[...c.sections].sort((a, b) => Number(first.has(b.id)) - Number(first.has(a.id))).map((s, i) => {
@@ -458,8 +458,8 @@ function Pipes({ cost: c, sheet, change, onRate, onClose }: { cost: JobCost; she
           <div key={s.id} className="flex items-center gap-3 py-3" style={i ? { borderTop: "1px solid var(--line)" } : undefined}>
             <span className="w-[58px] shrink-0 [&_img]:!w-full"><SectionProfile sectionId={s.id} w={58} h={42} /></span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-bold leading-tight">{s.name}</span>
-              <span className="mt-0.5 block text-[13px] font-semibold tabnum" style={{ color: "var(--ink-2)" }}>{show(n)} × {s.pipeFt} ft{pipe ? (price ? ` = ${inr(price * n)}` : "") : s.kg !== null ? ` = ${show(s.kg)} kg` : ""}</span>
+              <span className="block text-[15px] font-semibold leading-tight">{s.name}</span>
+              <span className="mt-0.5 block text-[13px] tabnum" style={{ color: "var(--ink-3)" }}>{show(n)} × {s.pipeFt} ft{pipe ? (price ? ` = ${inr(price * n)}` : "") : s.kg !== null ? ` = ${show(s.kg)} kg` : ""}</span>
             </span>
             <span className="flex w-[112px] shrink-0">
               {pipe
@@ -471,7 +471,7 @@ function Pipes({ cost: c, sheet, change, onRate, onClose }: { cost: JobCost; she
       })}
       {!pipe && c.unknown.length === 0 && (
         <div className="mt-2 rounded-2xl p-4" style={{ background: "var(--surface-2)", border: "1px solid var(--line)" }}>
-          <div className="text-[15px] font-bold">Weight on the dealer&apos;s bill</div>
+          <div className="text-[15px] font-semibold">Weight on the dealer&apos;s bill</div>
           <p className="mt-0.5 text-[13px]" style={{ color: "var(--ink-3)" }}>For these same pipes. All weights above will match it, in every job.</p>
           <div className="mt-3 flex gap-2">
             <NumberBox value={bill} label="Kilos on the dealer's bill for these pipes" after="kg" onChange={(v) => { setBill(v); setLearned(false); }} />
