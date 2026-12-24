@@ -7,7 +7,7 @@
  * It is on no order and no quotation. The arithmetic is lib/costing.ts.
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { jobCost, weightsFromBill, loadUsual, profit, sameRates, saveUsual, usualOf, withUsual, type CostRow, type CostSheet, type ExtraBy, type JobCost } from "@/lib/costing";
+import { jobCost, kgPerFoot, weightsFromBill, loadUsual, profit, sameRates, saveUsual, usualOf, withUsual, type CostRow, type CostSheet, type ExtraBy, type JobCost } from "@/lib/costing";
 import { hwGroups, hwLines, savedSet, standardSet } from "@/lib/hardware";
 import { loadProjects, patchProject, totalSqft } from "@/lib/projects";
 import { inr as rupees, quotedForJob } from "@/lib/quote";
@@ -428,14 +428,14 @@ function Pipes({ cost: c, sheet, change, onRate, onClose }: { cost: JobCost; she
           : <button type="button" onClick={onRate} className="text-sm font-bold" style={{ color: "#ff8a4c" }}>Add rate</button>)}
       </div>
       {[...c.sections].sort((a, b) => Number(first.has(b.id)) - Number(first.has(a.id))).map((s, i) => {
-        const n = s.boughtFt / s.pipeFt, one = s.kgPerFt ? s.kgPerFt * s.pipeFt : undefined, price = sheet.pipe?.[s.id];
+        const n = s.boughtFt / s.pipeFt, one = s.kgPerFt ? s.kgPerFt * s.pipeFt : undefined, usual = (kgPerFoot(s.id, {})?.v ?? 0) * s.pipeFt, price = sheet.pipe?.[s.id];
         return (
           <div key={s.id} className="flex items-center gap-3 py-3" style={i ? { borderTop: "1px solid var(--line)" } : undefined}>
             <span className="w-[58px] shrink-0 [&_img]:!w-full"><SectionProfile sectionId={s.id} w={58} h={42} /></span>
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-bold leading-tight">{s.name}</span>
               <span className="mt-0.5 block text-[13px] font-semibold tabnum" style={{ color: "var(--ink-2)" }}>{show(n)} × {s.pipeFt} ft{pipe ? (price ? ` = ${inr(price * n)}` : "") : s.kg !== null ? ` = ${show(s.kg)} kg` : ""}</span>
-              {!pipe && s.mine && <button type="button" onClick={() => setKg(s.id, s.pipeFt, undefined)} className="mt-0.5 text-xs font-bold" style={{ color: "var(--accent)" }}>Back to catalogue</button>}
+              {!pipe && s.mine && usual && <button type="button" onClick={() => setKg(s.id, s.pipeFt, undefined)} className="mt-0.5 text-xs font-bold" style={{ color: "var(--accent)" }}>Reset to {round(usual, 2)} kg</button>}
             </span>
             <span className="flex w-[112px] shrink-0">
               {pipe
