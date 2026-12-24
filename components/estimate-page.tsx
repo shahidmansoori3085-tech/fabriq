@@ -7,7 +7,7 @@
  * It is on no order and no quotation. The arithmetic is lib/costing.ts.
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { jobCost, weightsFromBill, loadUsual, profit, sameRates, saveUsual, usualOf, withUsual, type CostRow, type CostSheet, type ExtraBy, type JobCost } from "@/lib/costing";
+import { jobCost, weightsFromBill, loadUsual, profit, saveUsual, usualOf, withUsual, type CostRow, type CostSheet, type ExtraBy, type JobCost } from "@/lib/costing";
 import { hwGroups, hwLines, savedSet, standardSet } from "@/lib/hardware";
 import { loadProjects, patchProject, totalSqft } from "@/lib/projects";
 import { inr as rupees, quotedForJob } from "@/lib/quote";
@@ -43,7 +43,9 @@ function useCost(list: MaterialList, items: JobItem[], jobId: () => string | nul
     const nextUsual = usualOf({ ...usual, ...patch });
     setUsual(nextUsual); saveUsual(nextUsual);
   };
-  return { sheet, usual, cost, area, pcs, change, keep };
+  /** the same job at the shop's latest rates */
+  const latest = useMemo(() => jobCost(list, hw, { pcs, sqft: area }, withUsual(sheet, usual)).total, [list, hw, pcs, area, sheet, usual]);
+  return { sheet, usual, cost, latest, area, pcs, change, keep };
 }
 
 /** On the material list: the cost at a glance, and the way to the page. */
@@ -62,7 +64,7 @@ export function EstimateLink({ list, items, jobId, onOpen }: { list: MaterialLis
 }
 
 export function EstimatePage({ list, items, jobName, jobId, onQuote }: { list: MaterialList; items: JobItem[]; jobName: string; jobId: () => string | null; onQuote: () => void }) {
-  const { sheet, usual, cost: c, area, pcs, change, keep } = useCost(list, items, jobId);
+  const { sheet, usual, cost: c, latest, area, pcs, change, keep } = useCost(list, items, jobId);
   /** the line open for changing; "rates" = all the main rates at once, the first time */
   const [open, setOpen] = useState<string | null>(null);
   const priced = c.total > 0;
@@ -135,10 +137,13 @@ export function EstimatePage({ list, items, jobName, jobId, onQuote }: { list: M
       </section>
 
       {/* an older job keeps its prices; today's are one tap away */}
-      {priced && !sameRates(sheet, withUsual(sheet, usual)) && (
+      {priced && Math.abs(latest - c.total) >= 1 && (
         <div className="card flex items-center gap-3 px-4 py-3">
-          <span className="min-w-0 flex-1 text-[13px] leading-snug" style={{ color: "var(--ink-2)" }}>This job has its own rates.</span>
-          <button type="button" onClick={() => keep(withUsual(sheet, usual))} className="btn-ghost shrink-0 px-3 py-2 text-[13px]">Use my latest rates</button>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[13px]" style={{ color: "var(--ink-3)" }}>At your latest rates</span>
+            <span className="block text-[17px] font-extrabold tabnum">{inr(latest)}</span>
+          </span>
+          <button type="button" onClick={() => keep(withUsual(sheet, usual))} className="btn-ghost shrink-0 px-4 py-2.5 text-[13px]">Update</button>
         </div>
       )}
       <p className="px-1 text-center text-xs" style={{ color: "var(--ink-3)" }}>Not printed on any order or quotation</p>

@@ -181,11 +181,6 @@ export function usualOf(s: CostSheet): CostSheet {
 export function withUsual(job: CostSheet, usual: CostSheet): CostSheet {
   return { ...usual, extras: [...(usual.extras ?? []), ...(job.extras ?? []).filter((e) => e.by === "job")], qty: job.qty, off: job.off, sell: job.sell };
 }
-export const sameRates = (a: CostSheet, b: CostSheet): boolean => {
-  const flat = (s: CostSheet) => JSON.stringify(usualOf(s), (_k, v) => (v && typeof v === "object" && !Array.isArray(v)
-    ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined && x !== false && !(x && typeof x === "object" && !Object.keys(x).length)).sort(([p], [q]) => (p < q ? -1 : 1))) : v));
-  return flat(a) === flat(b);
-};
 
 export function loadUsual(): CostSheet {
   try { const v = JSON.parse(localStorage.getItem(COST_KEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; }

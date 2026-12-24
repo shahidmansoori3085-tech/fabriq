@@ -5,7 +5,7 @@
 import { buildJobItem } from "../../lib/engine/quick-item";
 import { estimate } from "../../lib/engine/estimator";
 import { hwGroups, hwLines, standardSet } from "../../lib/hardware";
-import { glassArea, jobCost, profit, weightsFromBill, sameRates, usualOf, withUsual, type CostSheet } from "../../lib/costing";
+import { glassArea, jobCost, profit, weightsFromBill, usualOf, withUsual, type CostSheet } from "../../lib/costing";
 import { totalSqft } from "../../lib/projects";
 import type { JobItem } from "../../lib/engine/types";
 
@@ -66,7 +66,6 @@ const u = usualOf({ ...full, qty: { alu: 50 }, off: ["glass"], sell: 480 });
 expect(!u.qty && !u.off && !u.sell && u.extras!.length === 2 && u.alu === 300, "rates carry on; this job's quantities and one-off amounts do not");
 const back = withUsual({ ...full, alu: 280, sell: 480 }, u);
 expect(back.alu === 300 && back.sell === 480 && back.extras!.length === 3, "the usual rates on an old job keep its own lines");
-expect(sameRates({ alu: 1, hw: {} }, { alu: 1, gst: false, sell: 5 }) && !sameRates({ alu: 1 }, { alu: 2 }), "same rates or not");
 
 if (fails.length) { console.error("costing FAILED:\n - " + fails.join("\n - ")); process.exit(1); }
 console.log("costing: weight, pipe price, glass, hardware, own costs, changes, profit, no guessed weights or rates ✓");
