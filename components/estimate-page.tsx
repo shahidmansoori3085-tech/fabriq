@@ -121,7 +121,7 @@ export function EstimatePage({ list, items, jobName, jobId, onQuote }: { list: M
       {/* what it is made of */}
       <section className="card overflow-hidden">
         {lines.map((r, i) => <Line key={r.key} row={r} first={!i} by={sheet.aluBy} need={r.key === "alu" && !r.off ? c.unknown.length : r.key === "hw" && !r.off && sheet.hwBy === "item" ? c.hardware.filter((h) => h.amount === null).length : 0} 
-          side={r.off ? undefined : r.key === "alu" ? { label: sheet.aluBy === "pipe" ? "Pipe prices" : "Pipe weights", go: () => setOpen("pipes") } : undefined}
+          side={r.off ? undefined : r.key === "alu" ? { label: sheet.aluBy === "pipe" ? "Change price" : "Change weight", go: () => setOpen("pipes") } : undefined}
           onOpen={() => setOpen(r.key)} />)}
         <div className="flex items-center gap-3 px-4 py-3.5" style={{ borderTop: "1px solid var(--line)" }}>
           <span className="min-w-0 flex-1 text-[15px] font-semibold">GST 18% <span className="text-[13px] font-medium" style={{ color: "var(--ink-3)" }}>on material</span></span>
@@ -235,7 +235,7 @@ function Line({ row, first, by, need, side, onOpen }: { row: CostRow; first: boo
           : row.amount === null ? <span className="shrink-0 rounded-full px-3.5 py-1.5 text-sm font-bold" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>Add rate</span>
             : <span className="shrink-0 text-[22px] font-extrabold leading-none tracking-[-0.02em] tabnum">{inr(row.amount)}</span>}
       </button>
-      <div className="flex min-h-[40px] flex-wrap items-center gap-x-2 gap-y-2 px-4 pb-4 pt-1.5">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-4 pb-4 pt-2">
         <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 whitespace-nowrap text-left text-[19px] font-extrabold leading-tight tracking-[-0.01em] tabnum" style={row.off ? { opacity: 0.45 } : undefined}>
           {row.unit === "" ? <span className={small} style={dim}>Whole job</span> : (
             <>
@@ -245,7 +245,8 @@ function Line({ row, first, by, need, side, onOpen }: { row: CostRow; first: boo
             </>
           )}
         </button>
-        {side && <button type="button" onClick={side.go} className="flex min-h-[40px] shrink-0 items-center gap-1 rounded-full pl-3.5 pr-2.5 text-[13px] font-bold" style={{ background: "var(--surface-3)" }}>{side.label}<Chevron color="var(--ink-2)" /></button>}
+        {/* small to look at, still a full finger wide to tap */}
+        {side && <button type="button" onClick={side.go} className="-my-2 -mr-1 shrink-0 py-2 pl-2 pr-1"><span className="block rounded-full px-2.5 py-1 text-[12px] font-semibold" style={{ border: "1px solid var(--line)", color: "var(--ink-2)" }}>{side.label}</span></button>}
         {need > 0 && <span className="w-full text-[13px] font-semibold leading-tight" style={{ color: "var(--warn)" }}>{row.key !== "alu" || pipe ? "Rate" : "Weight"} needed for {need} more</span>}
       </div>
     </div>
