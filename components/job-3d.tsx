@@ -29,8 +29,12 @@ function systemOf(it: JobItem): StudioSystem | undefined {
   if (it.system === "studio") return systemOfItem(it);
   if (it.system === "domal") return systemForWindow("domal-27");
   if (it.system.startsWith("normal")) return systemForWindow(it.meta.shutterSection === "60" ? "normal-18-60" : "normal-18");
+  // Casement Z: its openable windows; fixed glass has no 3D yet
+  if (it.system === "z_section" && it.meta.zLayout === "openable") return systemForWindow("z-40");
   return undefined;
 }
+/** Is there a window in this job that opens in 3D? */
+export const has3D = (items: JobItem[]) => items.some((it) => !!systemOf(it));
 
 export function Job3DCard({ items }: { items: JobItem[] }) {
   const wins = useMemo(() => items.flatMap((it) => {
@@ -62,7 +66,6 @@ export function Job3DCard({ items }: { items: JobItem[] }) {
       </div>
       )}
       <Model key={cur.it.id} it={cur.it} sys={cur.sys} />
-      <p className="mt-1 text-center text-xs" style={{ color: "var(--ink-3)" }}>Turn it with a finger</p>
     </div>
   );
 }

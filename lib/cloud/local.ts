@@ -9,7 +9,9 @@ import { keyOf, emptyState, type Row, type SyncState, type Kind } from "./sync";
 const PROJECTS = "fabriq_projects";
 const STUDIO = "fabriq_studio_v1";
 /** single values kept as one record each (kind "pref", id = the key) */
-const PREFS = ["fabriq_shop", "fabriq_offcuts", "fabriq_finish", "fabriq_brand", "fabriq.quote.defaults.v1", "fabriq.hardware.v1", "fabriq.costing.v1"];
+const PREFS = ["fabriq_shop", "fabriq_offcuts", "fabriq_finish", "fabriq_brand", "fabriq.quote.defaults.v1", "fabriq.hardware.v1", "fabriq.costing.v1",
+  // how the shop makes each series: its fixed answers go with it to a new phone
+  "fabriq.ways.v1", "fabriq.checkSeries.v2"];
 /** quotations (founder 2026-11-29: online too): the quotation maker's list, one record
  *  each, and each job's quotation details (customer, extras), id "job." + its key */
 const QUOTES = "fabriq.quotes.v1";

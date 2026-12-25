@@ -1,7 +1,7 @@
 "use client";
 /**
- * System Studio — the shop's own window systems and sections.
- * Everything here is saved on this phone only.
+ * Window settings (founder 2026-12-23): every window series, how the shop makes it and its cut
+ * sizes. A series the shop builds from nothing, its sections and the file copy are under Advanced.
  */
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -10,18 +10,22 @@ import { TEMPLATES, LIBRARY_PROFILES, WINDOW_SYSTEMS, OFFERED } from "../../lib/
 import {
   loadLibrary, saveLibrary, copyTemplate, newId, exportLibrary, importLibrary, type StudioLibrary,
 } from "../../lib/studio/store";
-import { SYSTEM_STATUS, noMaker, type StudioUnit } from "../../lib/studio/format";
+import { noMaker, type StudioUnit } from "../../lib/studio/format";
 import StudioEditor, { nextStep } from "../../components/studio-editor";
-import { Badge, SectionTitle } from "../../components/studio-ui";
+import { SectionTitle } from "../../components/studio-ui";
 import { findProfile } from "../../lib/studio/store";
 import { markSystem, markCutMoves } from "../../lib/track";
 import { cutMoves } from "../../lib/studio/cut-diff";
 import StudioThumb from "../../components/studio-thumb";
+import { SeriesPage } from "../../components/series-page";
+import { clearCheck } from "../../components/check-window";
+import { clearWays } from "../../lib/studio/ways";
 import { SectionLibrary } from "../../components/studio/section-library";
 
 const UNIT_KEY = "fabriq_studio_unit";
-type View = { kind: "home" } | { kind: "new" } | { kind: "system"; id: string; tab?: "teach" } | { kind: "sections"; open?: string };
+type View = { kind: "home" } | { kind: "series"; base: string } | { kind: "new" } | { kind: "system"; id: string; tab?: "teach" } | { kind: "sections"; open?: string };
 
+const SERIES_IDS = new Set(WINDOW_SYSTEMS.map((w) => w.id));
 
 /** A small, real drawing of a system (first layout, 5′ × 4′). */
 function Thumb({ sys, lib }: { sys: StudioSystem; lib: StudioLibrary }) {
@@ -55,9 +59,11 @@ export default function StudioPage() {
     const openSys = q.get("open"), openSec = q.get("section");
     let to: View | undefined;
     if (openSys) {
-      // a built-in system opens as the shop's own copy (the same as tapping it on the list)
       const own = l.systems.find((x) => x.id === openSys) ?? [...l.systems].reverse().find((x) => x.basedOn?.id === openSys);
-      if (own) to = { kind: "system", id: own.id };
+      const base = own?.basedOn?.id ?? openSys;
+      // a window series: its settings. Nothing is copied by only looking at it
+      if (SERIES_IDS.has(base)) to = { kind: "series", base };
+      else if (own) to = { kind: "system", id: own.id };
       else if (TEMPLATES.some((t) => t.id === openSys)) {
         const c = copyTemplate(openSys);
         l = { ...l, systems: [...l.systems, c] };
@@ -91,8 +97,9 @@ export default function StudioPage() {
     if (replace) window.history.replaceState(st, ""); else window.history.pushState(st, "");
     setView(v);
   };
-  const putSystem = (s: StudioSystem) => {
-    const was = lib.systems.find((x) => x.id === s.id);
+  /** Save a system; `from`: the built-in it was, when this change is the first one the shop makes to it. */
+  const putSystem = (s: StudioSystem, from?: StudioSystem) => {
+    const was = lib.systems.find((x) => x.id === s.id) ?? from;
     if (was) {
       // a cut, a piece or a size rule is "the cuts"; a name or a choice is a plain change
       const cuts = (x: StudioSystem) => JSON.stringify([x.parts, x.sizes]);
@@ -113,7 +120,19 @@ export default function StudioPage() {
         }, 3000);
       }
     }
-    commit({ ...lib, systems: lib.systems.map((x) => (x.id === s.id ? s : x)) });
+    commit({ ...lib, systems: from ? [...lib.systems, s] : lib.systems.map((x) => (x.id === s.id ? s : x)) });
+  };
+  /** A series changed in its settings: into the shop's own copy, made now if there is none. */
+  const putSeries = (base: string, next: StudioSystem) => {
+    if (lib.systems.some((x) => x.id === next.id)) { putSystem({ ...next, changed: undefined }); return; }
+    const c = copyTemplate(base);
+    markSystem("new", c.id, base);
+    putSystem({ ...next, id: c.id, basedOn: c.basedOn, version: c.version, jobs: [], status: c.status }, TEMPLATES.find((t) => t.id === base)!);
+  };
+  const resetSeries = (base: string) => {
+    for (const x of lib.systems) if (x.basedOn?.id === base) markSystem("deleted", x.id, base);
+    clearWays(base); clearCheck(base);
+    commit({ ...lib, systems: lib.systems.filter((x) => x.basedOn?.id !== base) });
   };
   const addProfile = (p: ProfileDef) => {
     markSystem("section-added", p.id);
@@ -122,6 +141,8 @@ export default function StudioPage() {
 
   const create = (templateId: string) => {
     const s = copyTemplate(templateId);
+    // the shop's own series stands beside the built-in one, it does not take its place
+    if (SERIES_IDS.has(templateId)) { s.name = `My ${s.name}`; delete s.basedOn; }
     markSystem("new", s.id, templateId);
     commit({ ...lib, systems: [...lib.systems, s] });
     go({ kind: "system", id: s.id }, view.kind === "new");
@@ -141,27 +162,18 @@ export default function StudioPage() {
     catch (e) { window.alert((e as Error).message); }
   };
 
-  const current = view.kind === "system" ? lib.systems.find((s) => s.id === view.id) : undefined;
-
-  // Series | Sections: the two lists of the library, side by side at the top
-  const tabs = (view.kind === "home" || view.kind === "sections") && (
-    <div className="mb-3 grid grid-cols-2 gap-1 rounded-xl p-1" style={{ background: "var(--surface-3)" }} role="tablist">
-      {([["home", "Window series"], ["sections", "Sections"]] as const).map(([k, label]) => {
-        const on = view.kind === k;
-        return (
-          <button key={k} type="button" role="tab" aria-selected={on}
-            onClick={() => { if (!on) go(k === "home" ? { kind: "home" } : { kind: "sections" }); }}
-            className="rounded-[10px] py-2.5 text-sm font-bold"
-            style={on ? { background: "var(--surface)", color: "var(--ink)", boxShadow: "0 1px 2px rgba(17, 24, 39, 0.08)" } : { color: "var(--ink-3)" }}>{label}</button>
-        );
-      })}
-    </div>
-  );
+  const viewed = view.kind === "system" ? lib.systems.find((s) => s.id === view.id) : undefined;
+  // a window series always opens as its settings, also from an older link
+  const series = view.kind === "series" ? view.base : viewed?.basedOn && SERIES_IDS.has(viewed.basedOn.id) ? viewed.basedOn.id : undefined;
+  const current = series ? undefined : viewed;
 
   return (
     <main className="mx-auto w-full max-w-xl flex-1 px-4 pb-32 pt-3">
-      {tabs}
-      {current ? (
+      {series ? (
+        <SeriesPage key={series} base={series} lib={lib} unit={unit} onUnit={changeUnit}
+          onSave={(next) => putSeries(series, next)} onReload={() => setLib(loadLibrary())}
+          onReset={() => resetSeries(series)} onBack={() => go({ kind: "home" })} />
+      ) : current ? (
         <StudioEditor key={current.id + (view.kind === "system" ? view.tab ?? "" : "")} startTab={view.kind === "system" ? view.tab : undefined} sys={current} lib={lib} unit={unit} onUnit={changeUnit} onChange={putSystem} onAddProfile={addProfile}
           onBack={() => go({ kind: "home" })}
           onDuplicate={() => {
@@ -181,7 +193,9 @@ export default function StudioPage() {
             // read the library fresh: a section saved a moment ago must not be lost
             const cur = loadLibrary();
             const own = cur.systems.find((x) => x.id === id);
-            if (own) { setLib(cur); go({ kind: "system", id, tab }); }
+            const base = own?.basedOn?.id ?? id;
+            if (SERIES_IDS.has(base)) { setLib(cur); go({ kind: "series", base }); }
+            else if (own) { setLib(cur); go({ kind: "system", id, tab }); }
             else { const c = copyTemplate(id); commit({ ...cur, systems: [...cur.systems, c] }); go({ kind: "system", id: c.id, tab }); }
             window.scrollTo({ top: 0 });
           }} />
@@ -190,10 +204,8 @@ export default function StudioPage() {
           <header className="flex items-center justify-between gap-2">
             <Link href="/" className="text-sm font-semibold" style={{ color: "var(--ink-3)" }}>← FabriQ</Link>
           </header>
-          <h1 className="mt-4 text-[28px] font-bold leading-tight tracking-tight">Window series</h1>
-          <p className="mt-1 text-sm" style={{ color: "var(--ink-3)" }}>
-            Every window system in the app. Open one to see or change its sections, cut formulas, hardware and bar lengths. Saved on this phone.
-          </p>
+          <h1 className="mt-4 text-[28px] font-bold leading-tight tracking-tight">Window settings</h1>
+          <p className="mt-1 text-sm" style={{ color: "var(--ink-3)" }}>Series kholein: banane ka tarika aur cut sizes set karein.</p>
 
           {KIND_ORDER.map(([kind, label]) => {
             const rows = WINDOW_SYSTEMS.filter((w) => w.kind === kind);
@@ -206,17 +218,13 @@ export default function StudioPage() {
                     const mine = lib.systems.filter((x) => x.basedOn?.id === w.id).at(-1);
                     const t = TEMPLATES.find((x) => x.id === w.id)!;
                     return (
-                      <button key={w.id} onClick={() => { if (mine) { go({ kind: "system", id: mine.id }); window.scrollTo({ top: 0 }); } else create(w.id); }}
+                      <button key={w.id} onClick={() => { go({ kind: "series", base: w.id }); window.scrollTo({ top: 0 }); }}
                         className="flex w-full items-center gap-3 px-3 py-2.5 text-left">
                         <span className="w-[72px] shrink-0"><Thumb sys={mine ?? t} lib={lib} /></span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-bold">{t.name}</span>
-                          <span className="mt-0.5 block truncate text-xs" style={{ color: "var(--ink-3)" }}>
-                            {mine ? "Customised by you" : "Standard · tap to open"}
-                            {mine?.jobs.length ? ` · learned from ${mine.jobs.length} window${mine.jobs.length > 1 ? "s" : ""}` : ""}
-                          </span>
+                          {mine && <span className="mt-0.5 block text-xs font-semibold" style={{ color: "var(--accent)" }}>Aapke hisaab se</span>}
                         </span>
-                        {mine && <Badge tone={SYSTEM_STATUS[mine.status].tone}>{SYSTEM_STATUS[mine.status].label}</Badge>}
                         <span aria-hidden style={{ color: "var(--ink-3)" }}>›</span>
                       </button>
                     );
@@ -230,10 +238,10 @@ export default function StudioPage() {
           {(() => {
             const offered = new Set(WINDOW_SYSTEMS.map((w) => w.id));
             const own = lib.systems.filter((x) => !x.basedOn || !offered.has(x.basedOn.id));
-            return (
+            return own.length > 0 && (
               <>
-                <SectionTitle>Custom systems</SectionTitle>
-                {own.length > 0 && (
+                <SectionTitle>My series</SectionTitle>
+                {(
                   <div className="card mb-2 divide-y overflow-hidden">
                     {own.map((x) => (
                       <button key={x.id} onClick={() => { go({ kind: "system", id: x.id }); window.scrollTo({ top: 0 }); }}
@@ -248,15 +256,19 @@ export default function StudioPage() {
                     ))}
                   </div>
                 )}
-                <button onClick={() => go({ kind: "new" })} className="btn-ghost w-full py-3 text-sm">+ Create a system</button>
               </>
             );
           })()}
 
-          <SectionTitle>Library</SectionTitle>
+          {/* rarely needed, so out of the way: nobody has to understand it to use the app */}
+          <details className="mt-8">
+            <summary className="cursor-pointer py-2 text-sm font-semibold" style={{ color: "var(--ink-3)" }}>Advanced</summary>
+            <button onClick={() => go({ kind: "new" })} className="card mb-2 mt-2 flex w-full items-center justify-between p-3 text-left font-bold">
+              Create your own series<span aria-hidden style={{ color: "var(--ink-3)" }}>›</span>
+            </button>
           <button onClick={() => go({ kind: "sections" })} className="card flex w-full items-center justify-between p-3 text-left">
             <span>
-              <span className="block font-bold">Section Library</span>
+              <span className="block font-bold">Section library</span>
               <span className="block text-xs" style={{ color: "var(--ink-3)" }}>
                 {LIBRARY_PROFILES.length} catalogue sections{lib.profiles.length ? ` · ${lib.profiles.length} added or changed by you` : ""} · drawing, size, code, where used
               </span>
@@ -264,7 +276,7 @@ export default function StudioPage() {
             <span aria-hidden style={{ color: "var(--ink-3)" }}>›</span>
           </button>
 
-          <div className="mt-6 grid grid-cols-2 gap-2">
+          <div className="mt-2 grid grid-cols-2 gap-2">
             <button className="btn-ghost py-2.5 text-sm" onClick={download} disabled={!lib.systems.length && !lib.profiles.length}>Export systems</button>
             <button className="btn-ghost py-2.5 text-sm" onClick={() => fileRef.current?.click()}>Import systems</button>
             <input ref={fileRef} type="file" accept="application/json,.json" hidden
@@ -273,6 +285,7 @@ export default function StudioPage() {
           <p className="mt-2 text-center text-xs" style={{ color: "var(--ink-3)" }}>
             Move your systems and sections to another phone with a file. Nothing is sent anywhere.
           </p>
+          </details>
         </>
       )}
     </main>

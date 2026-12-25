@@ -610,6 +610,17 @@ export default function Window3D({
         <div className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-lg bg-white/90 p-1 shadow-sm backdrop-blur-md border border-stone-200/80 [scrollbar-width:none] [&>button]:shrink-0">
           <button
             type="button"
+            onClick={() => setViewPreset("full")}
+            className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+              mode === "full"
+                ? "bg-stone-900 text-white shadow-xs"
+                : "text-stone-600 hover:text-stone-900 hover:bg-stone-100"
+            }`}
+          >
+            Full window
+          </button>
+          <button
+            type="button"
             onClick={() => setViewPreset("corner")}
             className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
               mode === "corner"
@@ -617,7 +628,7 @@ export default function Window3D({
                 : "text-stone-600 hover:text-stone-900 hover:bg-stone-100"
             }`}
           >
-            <span>📐</span> Corner Cutaway
+            Corner
           </button>
           <button
             type="button"
@@ -628,7 +639,7 @@ export default function Window3D({
                 : "text-stone-600 hover:text-stone-900 hover:bg-stone-100"
             }`}
           >
-            <span>🏗️</span> Patio Cut
+            Track
           </button>
           {meeting && (
             <button
@@ -638,7 +649,7 @@ export default function Window3D({
                 mode === "meeting" ? "bg-stone-900 text-white shadow-xs" : "text-stone-600 hover:text-stone-900 hover:bg-stone-100"
               }`}
             >
-              <span>🔗</span> Interlock
+              Interlock
             </button>
           )}
           <button
@@ -650,18 +661,7 @@ export default function Window3D({
                 : "text-stone-600 hover:text-stone-900 hover:bg-stone-100"
             }`}
           >
-            <span>🔍</span> Profile Cut
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewPreset("full")}
-            className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
-              mode === "full"
-                ? "bg-stone-900 text-white shadow-xs"
-                : "text-stone-600 hover:text-stone-900 hover:bg-stone-100"
-            }`}
-          >
-            <span>🪟</span> Full Window
+            Section
           </button>
         </div>
 
@@ -947,19 +947,18 @@ export default function Window3D({
           <div className="pointer-events-auto flex items-center gap-1.5 rounded-lg bg-white/80 px-2.5 py-1 text-[11px] text-stone-600 shadow-xs backdrop-blur-xs border border-stone-200/60">
             {assemble && mode === "full" && (
               <button type="button" onClick={() => setBuild((b) => b + 1)}
-                className="-ml-1 mr-1 rounded-md bg-orange-600 px-2 py-0.5 text-[11px] font-bold text-white">▶ Assemble</button>
+                className="-ml-1 mr-1 rounded-md bg-orange-600 px-2 py-0.5 text-[11px] font-bold text-white">Assemble</button>
             )}
-            <span className="text-stone-400">ℹ️</span>
             <span>
               {mode === "corner"
-                ? "Drag to turn any way • Right-drag or two fingers to move • Scroll or pinch to zoom"
+                ? "Ungli se ghumayein, do ungli se bada karein"
                 : mode === "meeting"
-                ? (meeting?.kind === "slim" ? "Where the shutters meet • the chosen slim interlocks hooked" : "Where the shutters meet • shutter with its interlock clip")
+                ? (meeting?.kind === "slim" ? "Dono shutter yahan milte hain: slim interlock" : "Dono shutter yahan milte hain: interlock clip")
                 : mode === "sliding"
-                ? "Patio cutaway • Sill track, runner rail, rollers & double glazing"
+                ? "Niche ka track, patri aur rollers"
                 : mode === "cutface"
-                ? "Cutface Inspection: Exposed internal extrusion chambers & hollows"
-                : g.casement ? "Tap a shutter to open it, or pull it open with a finger" : "Tap a shutter to slide it, or drag it where you want"}
+                ? "Section andar se"
+                : g.casement ? "Shutter par tap karein, khulega" : "Shutter par tap karein ya ungli se sarkayein"}
             </span>
           </div>
         )}

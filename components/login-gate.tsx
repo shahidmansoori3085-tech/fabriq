@@ -5,8 +5,8 @@
  * login is on record for the founder's list (/admin).
  *
  * How it looks: the workshop's own drawing on dark, a clean white sheet to fill.
- * On the details step the screen takes the app's own light colour and the app is
- * seen at work: a size, and all that comes out of it.
+ * The details step keeps the same dark top (founder 2026-12-23: match the first
+ * step) and the app is seen at work on it, in the same dark colours.
  *
  * It never locks a shop out for a fault that is ours: when SMS login itself is
  * down, "Continue for now" opens the app for that visit. A phone already logged
@@ -22,6 +22,7 @@ import { loadShop } from "@/lib/shop";
 import { markNews } from "@/lib/track";
 import { PhoneLogin } from "@/components/phone-login";
 import { AppClips, preloadClips } from "@/components/app-clips";
+import { CityInput } from "@/components/city-input";
 
 const GATED = new Set(["/", "/quote", "/studio"]);
 
@@ -97,10 +98,10 @@ export function LoginGate() {
   };
 
   return (
-    <div ref={root} role="dialog" aria-modal="true" aria-label="Login" className={`lg-root fixed inset-0 z-[90] overflow-y-auto ${light ? "lg-light" : ""}`} style={{ background: light ? "var(--bg)" : INK }}>
+    <div ref={root} role="dialog" aria-modal="true" aria-label="Login" className={`lg-root fixed inset-0 z-[90] overflow-y-auto ${light ? "lg-light" : ""}`} style={{ background: INK }}>
       <div className="mx-auto flex min-h-full w-full flex-col lg:max-w-none lg:flex-row">
         <div className="lg-stage relative flex min-h-[210px] flex-1 flex-col overflow-hidden px-6 pb-12 pt-6 lg:p-12">
-          <Logo dark={light} />
+          <Logo />
           <div className="relative grid flex-1 place-items-center py-5">
             {v === "phone" || v === "retry" ? <div className="lg-hero flex w-full flex-col items-center gap-6 lg:gap-12"><Drawing /><Tagline /></div> : <About />}
           </div>
@@ -124,7 +125,7 @@ export function LoginGate() {
               <div className="mt-6 flex flex-col gap-3">
                 <Line label="Your name" value={d.person} auto="name" onChange={(person) => setD({ ...d, person })} />
                 <Line label="Firm name" optional value={d.firm} auto="organization" onChange={(firm) => setD({ ...d, firm })} />
-                <Line label="City" value={d.city} auto="address-level2" onChange={(city) => setD({ ...d, city })} last />
+                <CityInput label="City" value={d.city} onChange={(city) => setD({ ...d, city })} />
               </div>
               {msg && <p role="alert" className="mt-3 text-sm font-semibold" style={{ color: "var(--bad)" }}>{msg}</p>}
               <button type="submit" disabled={!ready(d) || v === "opening"} className="lg-btn mt-6">
@@ -154,8 +155,8 @@ export function LoginGate() {
 const INK = "#12161d";
 const ready = (d: { person: string; city: string }) => d.person.trim().length >= 2 && d.city.trim().length >= 2;
 
-function Logo({ big, dark }: { big?: boolean; dark?: boolean }) {
-  return <div className={`relative font-extrabold tracking-tight ${dark ? "" : "text-white"} ${big ? "text-4xl" : "text-[22px]"}`}>Fabri<span style={{ color: "#ff7a33" }}>Q</span></div>;
+function Logo({ big }: { big?: boolean }) {
+  return <div className={`relative font-extrabold tracking-tight text-white ${big ? "text-4xl" : "text-[22px]"}`}>Fabri<span style={{ color: "#ff7a33" }}>Q</span></div>;
 }
 
 export function Spin() {
@@ -231,7 +232,7 @@ function Tagline() {
 /** Who the person is giving their details to: made for their trade, and what it does, happening right here. */
 function About() {
   return (
-    <div className="lg-about w-full max-w-[380px] lg:max-w-[600px]" style={{ color: "var(--ink)" }}>
+    <div className="lg-about w-full max-w-[380px] lg:max-w-[600px] text-white">
       <p className="lg-made text-[33px] font-bold leading-[1.1] tracking-[-0.032em] lg:text-[60px]" aria-label="Made for Indian aluminium workshops">
         <Fly lines={["Made for Indian", "aluminium workshops"]} from={100} />
       </p>

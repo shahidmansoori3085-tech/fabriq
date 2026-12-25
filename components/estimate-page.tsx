@@ -55,13 +55,21 @@ function useCost(list: MaterialList, items: JobItem[], jobId: () => string | nul
 export function EstimateLink({ list, items, jobId, onOpen }: { list: MaterialList; items: JobItem[]; jobId: () => string | null; onOpen: () => void }) {
   const { cost, area } = useCost(list, items, jobId);
   return (
-    <button type="button" onClick={onOpen} className="no-print flex w-full items-center gap-3 rounded-[var(--radius-lg)] px-4 py-3.5 text-left text-white" style={{ background: INK }}>
-      <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-bold">Estimate</span>
-        <span className="block text-xs" style={{ color: DIM }}>{cost.total > 0 ? `${inr(cost.total / area)} per sq ft` : "What this job costs you, and your profit"}</span>
+    <button type="button" onClick={onOpen} className="no-print card flex w-full items-center gap-3 px-4 py-4 text-left">
+      <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white" style={{ background: INK }}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M7 4h10M7 9h10M7 4c7 0 7 9 0 9l7 7" /></svg>
       </span>
-      {cost.total > 0 && <span className="text-xl font-extrabold tabnum">{inr(cost.total)}</span>}
-      <Chevron color={DIM} />
+      <span className="min-w-0 flex-1">
+        <span className="block text-base font-semibold leading-tight">Job Costing</span>
+        <span className="mt-1 block text-[13px] leading-tight" style={{ color: "var(--ink-3)" }}>{cost.total > 0 && cost.missing.length ? "Cost so far" : "Cost and profit"}</span>
+      </span>
+      {cost.total > 0 && (
+        <span className="shrink-0 text-right tabnum">
+          <span className="block text-lg font-semibold leading-tight">{inr(cost.total)}</span>
+          <span className="mt-1 block text-[13px] leading-tight" style={{ color: "var(--ink-3)" }}>{inr(cost.total / area)} / sq ft</span>
+        </span>
+      )}
+      <Chevron color="var(--ink-3)" />
     </button>
   );
 }

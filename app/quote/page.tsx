@@ -20,6 +20,7 @@ import {
 import { NumBox, QuoteForm, QuoteStep, QuoteView, type QuoteFormRow } from "@/components/quote-form";
 import { groupRows } from "@/components/quote-doc";
 import { Sheet } from "@/components/studio-ui";
+import { SizeNote } from "@/components/size-note";
 import { formatFtIn, parseSizeIn, formatSizeIn, type SizeUnit } from "@/lib/engine/units";
 
 type Kind = QuickItem["type"];
@@ -365,23 +366,25 @@ function ItemSheet({ start, d, onSave, onClose, onDelete }: {
                 <span>Size {i + 1}{extra ? " · optional" : ""}</span>
                 {done && <span className="tabnum" style={{ color: "var(--good)" }}>✓ {itemSize({ w: wu!, h: hu ?? 0, unit: per })}{per !== "nos" ? ` · ${sq(measureOf({ wu, hu, qty: r.qty }))} ${unitShort(per)}` : ""}</span>}
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-start gap-1.5">
                 {(needH ? (["w", "h"] as const) : (["w"] as const)).map((k) => (
-                  <label key={k} className="dim-input flex min-w-0 flex-1 flex-col px-2.5 pb-1 pt-1" style={{ background: "var(--surface)" }}>
-                    <span className="text-[10px] font-semibold" style={{ color: "var(--ink-3)" }}>{k === "h" ? "Height" : needH ? "Width" : "Length"}</span>
-                    <input value={r[k]} inputMode="decimal" autoComplete="off" aria-label={`Size ${i + 1} ${k === "w" ? "width" : "height"}`}
-                      placeholder={unit === "ft" ? "4.6 = 4 ft 6 in" : "54"}
-                      onChange={(e) => setRow(i, { [k]: e.target.value.replace(/[^\d.]/g, "").slice(0, 8) })}
-                      className="w-full min-w-0 bg-transparent text-lg font-semibold tabnum outline-none placeholder:text-[11px] placeholder:font-medium placeholder:text-[#9aa1ab]" />
-                  </label>
+                  <div key={k} className="min-w-0 flex-1">
+                    <label className="dim-input flex flex-col px-2.5 pb-1 pt-1" style={{ background: "var(--surface)" }}>
+                      <span className="text-[10px] font-semibold" style={{ color: "var(--ink-3)" }}>{k === "h" ? "Height" : needH ? "Width" : "Length"}</span>
+                      <input value={r[k]} inputMode="decimal" autoComplete="off" aria-label={`Size ${i + 1} ${k === "w" ? "width" : "height"}`}
+                        onChange={(e) => setRow(i, { [k]: e.target.value.replace(/[^\d.]/g, "").slice(0, 8) })}
+                        className="w-full min-w-0 bg-transparent text-lg font-semibold tabnum outline-none" />
+                    </label>
+                    <SizeNote raw={r[k]} unit={unit} quiet={i > 0} />
+                  </div>
                 ))}
-                <div className="flex items-center">
+                <div className="mt-2 flex items-center">
                   <button type="button" aria-label={`Size ${i + 1} fewer`} className="btn-ghost h-9 w-7 text-lg" onClick={() => setRow(i, { qty: Math.max(1, r.qty - 1) })}>−</button>
                   <span className="w-6 text-center text-base font-bold tabnum" aria-label={`Size ${i + 1} quantity`}>{r.qty}</span>
                   <button type="button" aria-label={`Size ${i + 1} more`} className="btn-ghost h-9 w-7 text-lg" onClick={() => setRow(i, { qty: Math.min(999, r.qty + 1) })}>+</button>
                 </div>
                 {i > 0 && !extra && (
-                  <button type="button" aria-label={`Remove size ${i + 1}`} className="w-6 text-xl leading-none" style={{ color: "var(--ink-3)" }} onClick={() => dropRow(i)}>×</button>
+                  <button type="button" aria-label={`Remove size ${i + 1}`} className="mt-4 w-6 text-xl leading-none" style={{ color: "var(--ink-3)" }} onClick={() => dropRow(i)}>×</button>
                 )}
               </div>
             </div>

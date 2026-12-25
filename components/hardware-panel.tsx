@@ -1,9 +1,9 @@
 "use client";
 /**
- * The job's Hardware tab (founder 2026-12-01). A system the shop has not set up yet
- * opens straight on its setup — started from the app's standard set, every total for
- * this job shown live beside each line — and once saved, the list for the job with
- * one order for the hardware shop. Set once per system; every later job uses it.
+ * The job's Hardware tab (founder 2026-12-01; the list first since 2026-12-23). A system the shop
+ * has not set up yet shows FabriQ's usual list for this job, to say yes to or change; one with
+ * nothing usual opens on its setup. Once saved, one order for the hardware shop. Set once per
+ * system, here or in Window settings; every later job uses it.
  */
 import { useMemo, useRef, useState } from "react";
 import type { JobItem } from "@/lib/engine/types";
@@ -31,8 +31,14 @@ export function HardwarePanel({ items, shop, jobName }: { items: JobItem[]; shop
   /** each system's saved set; null = not set yet */
   const [sets, setSets] = useState<Record<string, HwItem[] | null>>(() =>
     Object.fromEntries(groups.map((g) => [g.key, savedSet(g.key)])));
-  // the first system not set yet opens on its setup
-  const [editing, setEditing] = useState<string | null>(() => groups.find((g) => !savedSet(g.key))?.key ?? null);
+  /** FabriQ's usual list where it is complete: shown at once, instead of a form to fill */
+  const usual = useMemo(() => Object.fromEntries(groups.map((g) => {
+    const l = standardSet(g);
+    return [g.key, l.length && l.every((x) => x.rule === "auto" || x.qty > 0) ? l : null];
+  })) as Record<string, HwItem[] | null>, [groups]);
+  // a system with no usual list opens on its setup
+  const [editing, setEditing] = useState<string | null>(() => groups.find((g) => !savedSet(g.key) && !usual[g.key])?.key ?? null);
+  const keep = (key: string, list: HwItem[]) => { saveSet(key, list); setSets((x) => ({ ...x, [key]: list })); };
   const docRef = useRef<HTMLDivElement>(null);
 
   /** the order: same item and unit across systems added together */
@@ -43,13 +49,12 @@ export function HardwarePanel({ items, shop, jobName }: { items: JobItem[]; shop
   if (!groups.length) return null;
   const cur = groups.find((g) => g.key === editing);
   if (cur) return (
-    <Setup key={cur.key} g={cur} start={sets[cur.key] ?? standardSet(cur)} isNew={!sets[cur.key]}
-      onCancel={sets[cur.key] ? () => setEditing(null) : undefined}
+    <HardwareSetup key={cur.key} g={cur} start={sets[cur.key] ?? usual[cur.key] ?? standardSet(cur)}
+      onCancel={sets[cur.key] || usual[cur.key] ? () => setEditing(null) : undefined}
       onSave={(list) => {
-        saveSet(cur.key, list);
-        setSets((s) => ({ ...s, [cur.key]: list }));
+        keep(cur.key, list);
         // the next system still to be set, else the list
-        setEditing(groups.find((g) => g.key !== cur.key && !sets[g.key])?.key ?? null);
+        setEditing(groups.find((g) => g.key !== cur.key && !sets[g.key] && !usual[g.key])?.key ?? null);
         window.scrollTo({ top: 0 });
       }} />
   );
@@ -64,7 +69,8 @@ export function HardwarePanel({ items, shop, jobName }: { items: JobItem[]; shop
   return (
     <div className="flex flex-col gap-3">
       {groups.map((g) => {
-        const list = sets[g.key];
+        const list = sets[g.key] ?? usual[g.key];
+        const asking = !sets[g.key] && !!list;
         return (
           <div key={g.key} className="card overflow-hidden">
             <div className="flex items-center gap-2 py-2.5 pl-4 pr-2" style={{ background: "var(--surface-2)" }}>
@@ -74,9 +80,9 @@ export function HardwarePanel({ items, shop, jobName }: { items: JobItem[]; shop
                   {holds(g)}
                 </span>
               </span>
-              <button type="button" onClick={() => setEditing(g.key)} className="btn-ghost px-3 py-1.5 text-sm font-semibold" style={{ color: "var(--accent)" }}>
+              {!asking && <button type="button" onClick={() => setEditing(g.key)} className="btn-ghost px-3 py-1.5 text-sm font-semibold" style={{ color: "var(--accent)" }}>
                 {list ? "Change" : "Set hardware"}
-              </button>
+              </button>}
             </div>
             {list && !list.length && (
               <p className="px-4 py-3 text-sm" style={{ color: "var(--ink-3)", borderTop: "1px solid var(--line)" }}>No hardware for this.</p>
@@ -93,6 +99,15 @@ export function HardwarePanel({ items, shop, jobName }: { items: JobItem[]; shop
               <p className="px-4 py-3 text-sm" style={{ color: "var(--ink-3)", borderTop: "1px solid var(--line)" }}>
                 Set the hardware for {g.name} once — every job with it uses it.
               </p>
+            )}
+            {asking && (
+              <div className="px-4 pb-4 pt-3" style={{ borderTop: "1px solid var(--line)" }}>
+                <p className="text-sm font-semibold">Aap bhi itna hi hardware lagate hain?</p>
+                <div className="mt-2.5 grid grid-cols-2 gap-2">
+                  <button type="button" className="btn-ghost py-3 text-sm font-bold" onClick={() => setEditing(g.key)}>Change</button>
+                  <button type="button" className="btn-primary py-3 text-sm font-bold" onClick={() => keep(g.key, list!)}>Yes, save</button>
+                </div>
+              </div>
             )}
           </div>
         );
@@ -124,9 +139,11 @@ function pdfFile(jobName: string): string {
   return `${slug ? `${slug}-` : ""}hardware-order-${date}.pdf`;
 }
 
-/** Setting one system's hardware: rules on the left, this job's totals live on the right. */
-function Setup({ g, start, isNew, onSave, onCancel }: {
-  g: HwGroup; start: HwItem[]; isNew: boolean;
+/** Setting one system's hardware: rules on the left, this job's totals live on the right.
+ *  `example`: opened from Window settings, the totals are for this sample window. */
+export function HardwareSetup({ g, start, example, onSave, onCancel }: {
+  example?: string;
+  g: HwGroup; start: HwItem[];
   onSave: (items: HwItem[]) => void; onCancel?: () => void;
 }) {
   const [list, setList] = useState<HwItem[]>(start);
@@ -138,14 +155,11 @@ function Setup({ g, start, isNew, onSave, onCancel }: {
   const ruleChoices = (it: HwItem) => (rules.includes(it.rule) ? rules : [it.rule, ...rules]);
 
   return (
-    <div className="card p-4">
-      <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: "var(--accent)" }}>{isNew ? "Set once" : "Change hardware"}</div>
-      <div className="mt-0.5 text-lg font-extrabold leading-tight">Hardware for {g.name}</div>
-      <p className="mt-1 text-sm leading-snug" style={{ color: "var(--ink-3)" }}>
-        Every {g.name} job uses this. {isNew ? "It starts from the usual set — change any line to how your shop does it." : ""}
-      </p>
+    <div className={example ? "" : "card p-4"}>
+      {!example && <div className="text-lg font-extrabold leading-tight">Hardware for {g.name}</div>}
+      <p className="mt-1 text-sm leading-snug" style={{ color: "var(--ink-3)" }}>Ek baar set karein, har {g.name} job me yahi lagega.</p>
       <div className="mt-3 rounded-lg px-3 py-2 text-xs tabnum" style={{ background: "var(--surface-2)", color: "var(--ink-2)" }}>
-        This job: <b>{holds(g)}</b>
+        {example ?? "This job"}: <b>{holds(g)}</b>
       </div>
 
       <div className="mt-3 flex flex-col">
@@ -179,7 +193,7 @@ function Setup({ g, start, isNew, onSave, onCancel }: {
               </div>
               <div className="mt-1.5 flex justify-between text-xs">
                 <span style={{ color: "var(--bad)" }}>{bad ? "Type how many" : ""}</span>
-                <span className="font-bold tabnum" style={{ color: "var(--ink)" }}>{total > 0 ? `This job: ${fmt(total, it.unit)}` : ""}</span>
+                <span className="font-bold tabnum" style={{ color: "var(--ink)" }}>{total > 0 ? `${example ? "Is window me" : "This job"}: ${fmt(total, it.unit)}` : ""}</span>
               </div>
             </div>
           );
@@ -204,7 +218,7 @@ function Setup({ g, start, isNew, onSave, onCancel }: {
       )}
       <button type="button" disabled={missing.length > 0} onClick={() => onSave(list)}
         className="btn-primary mt-5 w-full py-3.5 text-base font-bold disabled:opacity-50">
-        {isNew ? "Save and see the list" : "Save"}
+        Save
       </button>
       <div className="mt-2 flex items-center justify-between">
         <button type="button" onClick={() => setList(standardSet(g))} className="py-2 text-xs font-semibold" style={{ color: "var(--ink-3)" }}>Start from the usual set</button>

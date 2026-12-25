@@ -56,12 +56,11 @@ export function ChangeSheet({ title, section, now, angle, unit, onSave, more, on
         <div className="mb-2 text-[15px] font-bold">New size</div>
         <input autoFocus className="field w-full px-3 py-3 text-lg font-semibold" inputMode="text" value={raw} onChange={(e) => setRaw(e.target.value)}
           // Enter saves; the key stops here, so it never reaches the page under the sheet
-          onKeyDown={(e) => { if (e.key !== "Enter") return; e.preventDefault(); e.stopPropagation(); if (changed && !bad) onSave(um, deg); }}
-          placeholder="48.7 = 48 inch 7 sut" aria-label="Your size" />
+          onKeyDown={(e) => { if (e.key !== "Enter") return; e.preventDefault(); e.stopPropagation(); if (changed && !bad) onSave(um, deg); }} aria-label="Your size" />
         <p className="mt-1.5 text-xs" style={{ color: bad ? "var(--bad)" : "var(--ink-3)" }}>
           {bad ? "Type it like 46.5 (inch.sut), 1180 mm or 3'10.5 (feet)."
             : um !== null ? <>= <b className="mono" style={{ color: "var(--ink)" }}>{fmtLen(um, "in").replace(/~/g, "")}</b> · {Math.round(um / 1000)} mm</>
-            : "Or type mm, cm or feet."}
+            : "48.7 = 48 inch 7 sut. Or type mm, cm or feet."}
         </p>
       </div>
 

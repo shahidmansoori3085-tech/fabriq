@@ -1,9 +1,9 @@
 "use client";
 /**
  * What FabriQ does, in four moments of the app itself (founder 2026-12-23: the real
- * app; few, the important ones; and part of the screen, not a video in a box). The
- * page behind has the app's own colour, so the app's cards sit straight on it and
- * their edges fade into it. The pictures in public/clips are close-ups of the real
+ * app; few, the important ones; and part of the screen, not a video in a box). They
+ * are shown in the login's dark colours, so the app's cards sit straight on the dark
+ * page and their edges fade into it. The pictures in public/clips are close-ups of the real
  * app with one sample job — Domal 27, 6 × 4 ft, 4 windows (video/login-clips).
  */
 import { useEffect, useState } from "react";
@@ -14,7 +14,8 @@ const CLIPS = [
   { name: "Cutting sheet", src: ["cut"], ms: 4800 },
   { name: "Quotation", src: ["quote"], ms: 4200 },
 ];
-const url = (s: string) => `/clips/${s}.webp`;
+// the dark copies (scripts/clips-dark.py): the login's top is dark on every step
+const url = (s: string) => `/clips/${s}-d.webp`;
 
 /** Fetch them while the person waits for the SMS, so they start at once. */
 export function preloadClips(): void {

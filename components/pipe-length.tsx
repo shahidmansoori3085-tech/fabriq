@@ -64,10 +64,9 @@ function TypeLength({ name, ft, usual, onSet, onClose }: {
         }} />
       <form onSubmit={(e) => { e.preventDefault(); if (read !== null) save(read); }}>
         <input autoFocus className="field mt-3 w-full px-3 py-3 text-lg font-semibold" inputMode="decimal"
-          value={raw} onChange={(e) => { setRaw(e.target.value); setWhy(null); }} aria-label="Pipe length"
-          placeholder={unit === "ft" ? "15.6 = 15 ft 6 inch" : "186.4 = 186 inch 4 sut"} />
+          value={raw} onChange={(e) => { setRaw(e.target.value); setWhy(null); }} aria-label="Pipe length" />
         <p role="status" className="mt-1.5 min-h-4 text-xs" style={{ color: bad || why ? "var(--bad)" : "var(--ink-3)" }}>
-          {why ?? (bad ? "Type a length from 1 to 30 ft." : read !== null ? `= ${pipeText(read)}` : `Now ${pipeText(ft)}`)}
+          {why ?? (bad ? "Type a length from 1 to 30 ft." : read !== null ? `= ${pipeText(read)}` : `${unit === "ft" ? "15.6 = 15 ft 6 inch" : "186.4 = 186 inch 4 sut"} · now ${pipeText(ft)}`)}
         </p>
         <button type="submit" className="btn-primary mt-4 w-full py-3.5 text-base" disabled={read === null}>Save</button>
       </form>
