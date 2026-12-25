@@ -24,11 +24,11 @@ import { shapeOf, type Shape } from "../lib/studio/shapes";
 import { contours, simplifyLoop } from "../lib/studio/tracer";
 
 type R = [number, number, number, number];
-const N = 1000; // px along the long side
+const N = 1200; // px along the long side
 /** every wall is drawn this thick, as a share of the picture box the section fits in (BOX wide to 1 high),
  *  so a tall section and a wide one get the same line on screen (founder 2026-12-25: thin, all equal) */
 const BOX = 1.45;
-const LINE = 0.016;
+const LINE = 0.019;
 const PDF = "../research/catalogue/new-series/BANUHASHIM READY.pdf";
 
 /** lines to wipe on a traced shape, by section id */
@@ -65,6 +65,15 @@ const PICTURES: Record<string, { at: [number, number]; wipe: R[] }> = {
 };
 const Z55: R[] = [[661, 0, 900, 440], [820, 440, 900, 700], [0, 489.5, 900, 700], [272, 300, 435, 390], [200, 365, 249, 388]];
 /** sections cut out of a catalogue page: page, crop and wipes in 110-dpi pixels */
+/** sections drawn from the founder's catalogue picture (public/sections/<file>.png): file and the thickest dimension line, px */
+const PHOTOS: Record<string, [string, number]> = {
+  "2t_top": ["2t_top", 5], "2t_bottom": ["2t_bottom", 5],
+  handle_std: ["handle_std", 5], bearing: ["bearing", 6],
+  domal_frame: ["domal_frame", 6], domal_glass_shutter: ["domal_glass_shutter", 5], domal_jali_shutter: ["domal_jali_shutter", 5],
+  z_outer_40: ["z_outer_40", 7], z_pipe_40: ["z_pipe_40", 6], z_center_55: ["z_center_55", 8], z_outer_55: ["z_outer_55", 6], z_center_70: ["z_center_70", 6], z_clip: ["z_clip", 6],
+  bh_2559: ["bh_2559", 7], bh31_clip: ["bh_2559", 7], bh_6000: ["bh_6000", 5], bh_6001: ["bh_6001", 5],
+  bh31_slim: ["bh_6408", 7], bh31_spine: ["bh_6409", 4], bh31_slim_dgu: ["bh_6410", 7], bh31_spine_dgu: ["bh_6411", 4], bh35_v2: ["bh_6500", 6], bh35_b2: ["bh_6501", 5],
+};
 const PAGES: Record<string, { page: number; crop: R; wipe: R[] }> = {
   bh27_interlock: { page: 45, crop: [540, 1122, 700, 1312], wipe: [[540, 1200, 656, 1220], [540, 1301.5, 700, 1312], [540, 1290, 551.5, 1312], [678.5, 1276, 700, 1312], [684, 1122, 700, 1200]] },
   bh27_clip: { page: 49, crop: [545, 188, 785, 392], wipe: [[640, 188, 676, 247], [643, 256, 660, 290], [540, 226, 559, 240], [540, 226, 573, 233], [761, 231, 785, 392], [540, 382.5, 785, 392], [554, 372, 558.5, 392]] },
@@ -163,21 +172,22 @@ function prune(c: Grid, min: number) {
     if (joins && path.length <= min) for (const k of path.slice(0, -1)) m[k] = 0;
   }
 }
-/** One even, thin line for every wall; a part that is really solid (a clip's head) stays solid. */
-function even(g: Grid, keepSolid = false): Grid {
+/** The section's real shape with its walls brought to one thickness: the whole metal shrinks or
+ *  grows evenly, so hooks, lips, screw ports and solid heads stay as the maker draws them
+ *  (founder 2026-12-25: a bare centre line "looks fake"). */
+function even(g: Grid): Grid {
   let x0 = g.w, x1 = 0, y0 = g.h, y1 = 0;
   for (let i = 0; i < g.m.length; i++) if (g.m[i]) { const x = i % g.w, y = (i - x) / g.w; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   const line = LINE * Math.max(x1 - x0, (y1 - y0) * BOX), c = centre(g), runs: number[] = [];
   const run = (i: number, s: number) => { let n = 1; for (let k = i + s; g.m[k]; k += s) n++; for (let k = i - s; g.m[k]; k -= s) n++; return n; };
   for (let i = 0; i < c.m.length; i++) if (c.m[i]) runs.push(Math.min(run(i, 1), run(i, g.w)));
   runs.sort((a, b) => a - b);
-  const wall = runs[runs.length >> 1] ?? line;
-  prune(c, wall * (0.9));
-  const out = grow(c, Math.max(1, Math.round(line / 2)));
-  if (!keepSolid) return out;
-  const r = Math.round(wall * 0.85);
-  const solid = erode(grow(erode(g, r), r), Math.max(0, Math.round((wall - line) / 2)));
-  for (let i = 0; i < out.m.length; i++) if (solid.m[i]) out.m[i] = 1;
+  const wall = runs[runs.length >> 1] ?? line, by = Math.round((wall - line) / 2);
+  if (by <= 0) return grow(g, -by);
+  // a wall thinner than the rest must not break: its centre line is kept
+  prune(c, wall * 0.9);
+  const out = erode(g, by), thin = grow(c, Math.max(1, Math.round(line * 0.3)));
+  for (let i = 0; i < out.m.length; i++) if (thin.m[i] && g.m[i]) out.m[i] = 1;
   return out;
 }
 /** drop specks: parts smaller than `min` px across */
@@ -213,33 +223,51 @@ async function ink(img: Sharp, dark = 128): Promise<Grid> {
 }
 
 /** too rough or broken on the catalogue page to follow: drawn over it by hand, same proportions */
-const bars = (list: R[]) => list.map(([a, b, c, d]) => `M${a} ${b}H${c}V${d}H${a}z`).join("");
 const HAND: Record<string, Clean> = {
-  z_pipe_40: { w: 1373, h: 1000, d: bars([[0, 0, 1000, 23], [0, 0, 23, 70], [120, 0, 143, 60], [977, 0, 1000, 110], [450, 0, 473, 1000], [365, 145, 473, 168], [365, 145, 388, 285], [882, 0, 905, 1000], [882, 832, 1008, 855], [985, 715, 1008, 855], [373, 977, 1373, 1000], [373, 890, 396, 1000], [1230, 940, 1253, 1000], [1350, 930, 1373, 1000]]) },
   at_clip_u: { w: 870, h: 1000, d: "M0 145H298A137 145 0 0 1 572 145H870V168H713V1000H690V300Q660 215 435 215Q210 215 180 300V1000H157V168H0z" },
   at_clip_v: { w: 797, h: 1000, d: "M0 85L399 0L797 85V120L650 105V1000H627V260Q560 160 399 160Q238 160 170 260V1000H147V105L0 120z" },
 };
 const PAD = 30;
 /** drawn in the catalogue as two lines for one wall: closed up first */
-const DOUBLE = new Set(["z_outer_40", "z_center_55", "z_clip", "z_outer_55", "domal_frame_2t", "domal_frame", "domal_glass_shutter", "domal_jali_shutter"]);
-/** the same, but the two lines are broken by an arrow: joined first, and thickened a little more */
-const OPEN = new Set(["z_clip", "z_outer_55"]);
+const DOUBLE = new Set(["domal_frame_2t"]);
+/** traced as wall outlines or in broken strokes: thickened until the wall is one, then brought back */
+const OPEN = new Set(["domal_frame_2t", "handle_60", "interlock_60", "2t_top_25", "2t_bottom_25", "handle_25", "bearing_25", "md20_track_2t_leg", "md20_track_3t_leg", "2t_top", "2t_bottom", "handle_std", "bearing", "z_outer_40", "z_center_55", "z_center_70", "z_outer_55", "domal_frame", "domal_glass_shutter", "domal_jali_shutter"]);
+/** a solid piece, drawn as it is */
+const SOLID = new Set(["a22_clip"]);
 /** a wider break than usual, by section id (share of the long side) */
 const GAP: Record<string, number> = { z_center_70: 0.07, bearing_25: 0.05 };
-async function fromShape(s: Shape, id: string, solid: boolean): Promise<Clean> {
+async function fromShape(s: Shape, id: string): Promise<Clean> {
   const big = Math.max(s.w, s.h), k = N / big;
   // some shapes reach past their printed size: leave room
   const w = Math.round(s.w * k + 18 * PAD), h = Math.round(s.h * k + 18 * PAD), o = 9 * PAD;
   const g = await ink(sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><g transform="translate(${o} ${o}) scale(${k})"><path d="${s.paths.join(" ")}" fill="#000" fill-rule="evenodd"/></g></svg>`)));
   const e = SHAPE_WIPES[id];
   if (e) { const q = k / Math.min(380 / s.w, 260 / s.h); clear(g, e.wipe.map(([a, b, c, d]) => [(a - e.at[0]) * q + o, (b - e.at[1]) * q + o, (c - e.at[0]) * q + o, (d - e.at[1]) * q + o] as R)); }
-  if (OPEN.has(id)) bridge(g, N * 0.06, N * 0.03);
-  const g2 = grow(g, Math.round(N * (OPEN.has(id) ? 0.0125 : s.paths.length > 1 ? 0.0105 : 0.006)));
+  const g2 = grow(g, Math.round(N * (OPEN.has(id) ? 0.0105 : 0.003)));
   bridge(g2, N * (GAP[id] ?? 0.035), N * 0.06);
-  // (the 3-track bottom has real rings that small)
-  if (id !== "3t_bottom") fillNarrow(g2, Math.round(N * (DOUBLE.has(id) ? 0.014 : 0.0035)));
+  if (DOUBLE.has(id)) fillNarrow(g2, Math.round(N * 0.014));
   if (e) despeck(g2, N * 0.03);
-  return toShape(even(g2, solid));
+  return toShape(SOLID.has(id) ? g2 : even(g2));
+}
+/** The largest connected part. */
+function biggest(g: Grid): Grid {
+  const seen = new Uint8Array(g.m.length), st: number[] = []; let best: number[] = [];
+  for (let i = 0; i < g.m.length; i++) {
+    if (!g.m[i] || seen[i]) continue;
+    const mem: number[] = []; st.push(i); seen[i] = 1;
+    while (st.length) { const p = st.pop()!, x = p % g.w; mem.push(p); for (const q of [x ? p - 1 : -1, x < g.w - 1 ? p + 1 : -1, p - g.w, p + g.w]) if (q >= 0 && q < g.m.length && g.m[q] && !seen[q]) { seen[q] = 1; st.push(q); } }
+    if (mem.length > best.length) best = mem;
+  }
+  const m = new Uint8Array(g.m.length); for (const i of best) m[i] = 1; return { ...g, m };
+}
+/** The founder's own catalogue picture of a section: its dimension lines are thin next to the
+ *  walls, so whatever is thinner than `thin` px of the picture goes, and the section stays whole. */
+async function fromPhoto(file: string, thin: number): Promise<Clean> {
+  const f = 3, m = await sharp(file).metadata();
+  const g = await ink(sharp(file).resize(m.width! * f, m.height! * f, { fit: "fill", kernel: "cubic" }).extend({ top: 30, bottom: 30, left: 30, right: 30, background: "#fff" }));
+  const k = Math.ceil((thin * f) / 2), core = biggest(grow(erode(g, k), k)), near = grow(core, 3);
+  for (let i = 0; i < g.m.length; i++) near.m[i] = near.m[i] && g.m[i] ? 1 : 0;
+  return toShape(even(biggest(near)));
 }
 async function fromHand(c: Clean): Promise<Clean> {
   return toShape(await ink(sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${c.w + 40}" height="${c.h + 40}"><path transform="translate(20 20)" d="${c.d}"/></svg>`))));
@@ -274,10 +302,11 @@ async function fromPage(id: string): Promise<Clean> {
   const keys = new Map<string, number>();
   for (const p of BUILT_IN_PROFILES) {
     const s = shapeOf(p); if (!s) continue;
-    const key = `${s.maker}|${s.code}`, job: (typeof jobs)[number] = [key, async () => HAND[p.id] ? fromHand(HAND[p.id]) : fromShape(s, p.id, p.kind === "rail")], at = keys.get(key);
+    const key = `${s.maker}|${s.code}`, job: (typeof jobs)[number] = [key, async () => HAND[p.id] ? fromHand(HAND[p.id]) : fromShape(s, p.id)], at = keys.get(key);
     if (at === undefined) { keys.set(key, jobs.length); jobs.push(job); } else if (SHAPE_WIPES[p.id]) jobs[at] = job;
   }
   for (const id of Object.keys(PICTURES)) if (hasImage(id)) jobs.push([id, () => fromPicture(id)]);
+  for (const [id, [file, thin]] of Object.entries(PHOTOS)) jobs.push([id, () => fromPhoto(`public/sections/${file}.png`, thin)]);
   if (existsSync(PDF)) for (const id of Object.keys(PAGES)) jobs.push([id, () => fromPage(id)]);
   const book: Record<string, Clean> = {};
   if (part) {

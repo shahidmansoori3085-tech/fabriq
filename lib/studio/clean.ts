@@ -15,7 +15,8 @@ const SAME: Record<string, string> = { door_center_60: "door_center_75", door_ce
 
 export function cleanShape(id: string, p: ProfileDef | undefined): CleanShape | undefined {
   const s = shapeOf(p);
-  const c = BOOK[s ? `${s.maker}|${s.code}` : SAME[id] ?? id];
+  // a section with the founder's own catalogue picture is drawn from it; the rest from the trace of its code
+  const c = BOOK[id] ?? BOOK[s ? `${s.maker}|${s.code}` : SAME[id] ?? id];
   if (c) return { ...c, stroke: 0 };
   if (!s) return undefined;
   // a section the shop traced from its own photo
