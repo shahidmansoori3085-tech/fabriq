@@ -46,7 +46,7 @@ import type {
   JobItem, MaterialList, OpeningType, PackedBar, CutPiece, ReviewFinding,
 } from "@/lib/engine/types";
 import { CuttingGuide, MiniElevation, PartitionGapPicture, DoorScopePicture } from "@/components/diagrams";
-import { SectionProfile, orderImage } from "@/components/section-profiles";
+import { SectionProfile, OrderPicture } from "@/components/section-profiles";
 import { DotsMenu, SystemSheet, SectionSheet } from "@/components/details";
 import { loadLibrary as loadStudioLibrary, findProfile as findStudioProfile } from "@/lib/studio/store";
 import { EngineeringSheet } from "@/components/eng-sheet";
@@ -2894,7 +2894,7 @@ function MaterialPanel({ list, shop, items, jobName, onItems, estimate: estimate
             lines={list.sections.map((s) => {
               const sec = getSection(s.sectionId);
               return {
-                image: orderImage(s.sectionId),
+                picture: <OrderPicture sectionId={s.sectionId} />,
                 label: sec.label,
                 sub: sec.size ? `${sec.size} mm` : undefined,
                 qty: pipeQty(s.stock),

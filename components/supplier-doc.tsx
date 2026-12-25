@@ -20,8 +20,8 @@ const ACCENT = "#e8590c";
 const num: React.CSSProperties = { fontVariantNumeric: "tabular-nums" };
 
 export interface SupplierOrderLine {
-  /** catalogue cross-section image URL — omitted when none exists */
-  image?: string;
+  /** the section's drawing */
+  picture?: React.ReactNode;
   label: string;
   sub?: string;
   qty: string;
@@ -46,7 +46,7 @@ export function SupplierOrderDoc({
   note?: string;
   className?: string;
 }) {
-  const pictures = lines.some((l) => l.image);
+  const pictures = lines.some((l) => l.picture);
   const th: React.CSSProperties = { padding: "10px 14px", fontSize: 11, fontWeight: 700, color: MUT,
     letterSpacing: "0.06em", textTransform: "uppercase", textAlign: "left", background: HEAD };
   return (
@@ -96,10 +96,7 @@ export function SupplierOrderDoc({
                 <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
                   {pictures && (
                     <div style={{ flex: "0 0 72px", width: 72, height: 52, display: "grid", placeItems: "center" }}>
-                      {l.image && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={l.image} alt={l.label} style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
-                      )}
+                      {l.picture}
                     </div>
                   )}
                   <div style={{ minWidth: 0 }}>

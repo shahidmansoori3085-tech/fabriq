@@ -15,10 +15,7 @@ import { markStep } from "@/lib/track";
 import { Sheet, Toggle } from "@/components/studio-ui";
 import { PipeLength } from "@/components/pipe-length";
 import { usualBarFt } from "@/lib/engine/sections";
-import { hasImage, SectionProfile } from "@/components/section-profiles";
-import { shapeOf } from "@/lib/studio/shapes";
-import { shopProfile } from "@/lib/studio/runtime";
-import { BUILT_IN_PROFILES } from "@/lib/studio/templates";
+import { SectionProfile } from "@/components/section-profiles";
 import type { JobItem, MaterialList } from "@/lib/engine/types";
 
 const inr = (n: number) => rupees(n).replace("₹ ", "₹");
@@ -416,22 +413,6 @@ function EditLine({ row, cost: c, sheet, change, keep, onPipes, onClose }: { onP
   );
 }
 
-/** The section alone — no sizes, no arrows (founder 2026-12-24) — traced from its catalogue drawing. */
-function SectionShape({ id }: { id: string }) {
-  const sh = shapeOf(shopProfile(id) ?? BUILT_IN_PROFILES.find((p) => p.id === id));
-  // never traced: the plain drawn shape; a catalogue picture has its sizes printed on it, so none
-  if (!sh) return <span className="grid h-[46px] w-[56px] shrink-0 place-items-center">{!hasImage(id) && <SectionProfile sectionId={id} w={54} h={42} />}</span>;
-  const big = Math.max(sh.w, sh.h), pad = big * 0.04;
-  // traced as wall outlines, broken where an arrow crossed them: a stroke of about the wall's own
-  // thickness makes the walls solid and closes those breaks (a one-piece shape is solid already)
-  const wall = sh.paths.length > 1 ? big * 0.021 : big * 0.012;
-  return (
-    <svg aria-hidden viewBox={`${-pad} ${-pad} ${sh.w + 2 * pad} ${sh.h + 2 * pad}`} width="56" height="46" className="shrink-0">
-      <path d={sh.paths.join(" ")} fill="#1f2937" fillRule="evenodd" stroke="#1f2937" strokeWidth={wall} strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 /**
  * Every pipe of the job: how many, what one weighs, what they come to. The weight is
  * already filled in from the catalogue; a shop whose pipe is lighter or heavier types over it (an
@@ -457,7 +438,7 @@ function Pipes({ cost: c, sheet, change, onPipe, onRate, onClose }: { onPipe: (i
         const one = s.kgPerFt ? s.kgPerFt * s.pipeFt : undefined;
         return (
           <div key={s.id} className="flex items-center gap-3 py-3" style={i ? { borderTop: "1px solid var(--line)" } : undefined}>
-            <SectionShape id={s.id} />
+            <span className="shrink-0"><SectionProfile sectionId={s.id} w={50} h={42} /></span>
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-semibold leading-tight">{s.name}</span>
               <span className="mt-0.5 block text-[13px] tabnum" style={{ color: "var(--ink-3)" }}>{buys(s)}</span>

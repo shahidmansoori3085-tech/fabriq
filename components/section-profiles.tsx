@@ -7,7 +7,7 @@
  * the Section Master, so the fabricator and his supplier recognise the pipe.
  *
  * Two renderers share one geometry model:
- *   <SectionProfile/> — compact cross-section for tight table cells (no dims)
+ *   <SectionProfile/> — the section alone, for lists and orders (no dims)
  *   <SectionDrawing/> — full engineering plate: dimensioned cross-section +
  *                       3D isometric extrusion + section code.
  */
@@ -15,6 +15,7 @@ import { getSection } from "@/lib/engine/sections";
 import SectionSketch from "./section-sketch";
 import { BUILT_IN_PROFILES } from "@/lib/studio/templates";
 import { shopProfile } from "@/lib/studio/runtime";
+import { cleanShape, type CleanShape } from "@/lib/studio/clean";
 import { shapeOf } from "@/lib/studio/shapes";
 import type { ProfileDef } from "@/lib/studio/model";
 
@@ -59,7 +60,7 @@ export function specFor(sectionId: string): Spec {
   if (/^3t_(top|bottom)/.test(id)) return { kind: "track", wmm, hmm, tracks: 3, side: id.includes("top") ? "top" : "bottom" };
   if (/^2t_(top|bottom)/.test(id)) return { kind: "track", wmm, hmm, tracks: 2, side: id.includes("top") ? "top" : "bottom" };
   if (/^handle/.test(id)) return { kind: "tube", wmm, hmm, grooves: ["r"], handle: true };
-  if (/^interlock$/.test(id)) return { kind: "interlock", wmm, hmm };
+  if (/^interlock(_25)?$/.test(id)) return { kind: "interlock", wmm, hmm };
   if (/^bearing$/.test(id)) return { kind: "hbeam", wmm, hmm };
   if (/^domal_frame/.test(id)) return { kind: "domal_frame", wmm, hmm };
   if (/^domal_glass_shutter/.test(id)) return { kind: "domal_shutter", wmm, hmm, nose: true, grooves: ["r"] };
@@ -82,7 +83,7 @@ export function specFor(sectionId: string): Spec {
 // Black line on white, the same as the catalogue drawings beside them.
 const METAL = "#ffffff";
 const EDGE = "#000000";
-const BORE = "var(--surface)";
+const BORE = "#ffffff";
 
 /** Draw the detailed cross-section in a local [0,0]-[W,H] px box. */
 function face(spec: Spec, W: number, H: number): React.ReactNode {
@@ -318,43 +319,39 @@ export function imageSrc(sectionId: string): string {
   return `/sections/${target}.png?v=${DRAWINGS_VERSION}`;
 }
 
-/** The picture for a printed order: the catalogue's, else the section's own traced shape. */
-export function orderImage(sectionId: string): string | undefined {
-  if (hasImage(sectionId)) return imageSrc(sectionId);
-  const s = shapeOf(traced(sectionId));
-  if (!s) return undefined;
-  const big = Math.max(s.w, s.h), pad = big * 0.04, w = s.w + 2 * pad, h = s.h + 2 * pad, k = 480 / Math.max(w, h);
-  const wall = big * (s.paths.length > 1 ? 0.021 : 0.012);
-  return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(w * k)}" height="${Math.round(h * k)}" viewBox="${-pad} ${-pad} ${w} ${h}"><path d="${s.paths.join(" ")}" fill="#111" fill-rule="evenodd" stroke="#111" stroke-width="${wall}" stroke-linejoin="round"/></svg>`)}`;
-}
+/* ————————————————— the section alone — no sizes, no arrows ————————————————— */
 
-/* ————————————————— compact profile (table cells) ————————————————— */
+function cleanOf(sectionId: string): CleanShape | undefined {
+  // "Interlock Clip" of the shop's own series has no section of its own: an interlock clip is shown
+  const id = sectionId === "interlock_clip" ? "gulf_clip_pic" : sectionId;
+  return cleanShape(id, shopProfile(id) ?? BUILT_IN_PROFILES.find((x) => x.id === id));
+}
+const boxOf = (s: CleanShape) => { const pad = Math.max(s.w, s.h) * 0.04; return { x: -pad, y: -pad, w: s.w + 2 * pad, h: s.h + 2 * pad }; };
+
+/** The section's picture on a printed order. */
+export function OrderPicture({ sectionId }: { sectionId: string }) {
+  const s = cleanOf(sectionId);
+  if (!s) return <SectionProfile sectionId={sectionId} w={72} h={52} />;
+  const b = boxOf(s), k = 480 / Math.max(b.w, b.h);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(b.w * k)}" height="${Math.round(b.h * k)}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}"><path d="${s.d}" fill="#111" fill-rule="evenodd" stroke="#111" stroke-width="${s.stroke}" stroke-linejoin="round"/></svg>`;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={`data:image/svg+xml,${encodeURIComponent(svg)}`} alt={getSection(sectionId).label} style={{ maxWidth: "100%", maxHeight: 52, objectFit: "contain" }} />;
+}
 
 export function SectionProfile({ sectionId, w = 46, h = 30 }: { sectionId: string; w?: number; h?: number }) {
   const sec = getSection(sectionId);
-  if (hasImage(sectionId)) {
+  const s = cleanOf(sectionId);
+  if (s) {
+    const b = boxOf(s);
     return (
-      <span className="grid place-items-center overflow-hidden"
-        style={{ width: w + 8, height: h + 6 }}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={imageSrc(sectionId)} alt={`${sec.label} cross-section`}
-          // the whole drawing, always: fill the box and fit inside it — a
-          // max-size plus padding let tall sections spill out of the bottom
-          // multiply: the photo's white paper takes the colour of the card it sits on
-          style={{ width: w + 8, height: h + 6, objectFit: "contain", padding: 3, boxSizing: "border-box", mixBlendMode: "multiply" }} />
+      <span className="grid place-items-center overflow-hidden" style={{ width: w + 8, height: h + 6, color: "#1f2937" }}>
+        <svg viewBox={`${b.x} ${b.y} ${b.w} ${b.h}`} role="img" aria-label={`${sec.label} cross-section`} style={{ display: "block", width: "100%", height: h + 6, padding: 3, boxSizing: "border-box" }}>
+          <path d={s.d} fill="currentColor" fillRule="evenodd" stroke="currentColor" strokeWidth={s.stroke} strokeLinejoin="round" />
+        </svg>
       </span>
     );
   }
-  // its own drawing from the catalogue, when traced
-  const tp = traced(sectionId);
-  if (tp) {
-    return (
-      <span className="block overflow-hidden" style={{ width: w + 8, height: h + 6, mixBlendMode: "multiply" }}>
-        <SectionSketch p={tp} />
-      </span>
-    );
-  }
-  // vector fallback
+  // no drawing of it in any catalogue we have: a plain outline of its kind
   const spec = specFor(sectionId);
   const ar = spec.wmm / spec.hmm;
   const pad = 3;
