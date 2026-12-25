@@ -20,19 +20,24 @@ export function PipeLength({ name, ft, usual, onSet }: { name: string; ft: numbe
     <button type="button" disabled={stepPipeFt(ft, d) === ft}
       onClick={() => { const no = onSet(stepPipeFt(ft, d)); setWhy(no ? { at: ft, text: no } : null); }}
       aria-label={`${name}: pipe 1 ft ${d < 0 ? "shorter" : "longer"}`}
-      className="no-print grid h-10 w-7 shrink-0 place-items-center text-lg max-[340px]:w-6 disabled:opacity-30" style={{ color: "var(--ink-2)" }}>
-      {d < 0 ? "−" : "+"}
+      className="no-print group grid h-10 w-9 shrink-0 place-items-center disabled:opacity-35 max-[340px]:w-8">
+      {/* a small round button in a full finger's space */}
+      <span className="grid h-7 w-7 place-items-center rounded-full transition-transform group-active:scale-90" style={{ background: "var(--surface)", color: "var(--ink)", boxShadow: "0 1px 2px rgba(17,24,39,.14)" }}>
+        <svg aria-hidden width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d={d < 0 ? "M5 12h14" : "M12 5v14M5 12h14"} /></svg>
+      </span>
     </button>
   );
   return (
     <>
-      <div className="mx-auto flex w-full max-w-[112px] items-center rounded-[10px]" style={{ border: "1px solid var(--line)" }}>
+      <div className="mx-auto flex w-full max-w-[118px] items-center rounded-full" style={{ background: "var(--surface-3)" }}>
         {button(-1)}
         <button type="button" onClick={() => { setWhy(null); setOpen(true); }} aria-label={`${name}: type the pipe length`}
-          className="h-10 min-w-0 flex-1 whitespace-nowrap px-0.5 text-[13px] font-semibold leading-tight tabnum"
-          style={{ borderLeft: "1px solid var(--line)", borderRight: "1px solid var(--line)" }}>
+          className="h-10 min-w-0 flex-1 whitespace-nowrap text-center leading-none tabnum">
           {/* feet on one line; inches, if any, under it */}
-          {pipeText(ft).split(/(?<= ft) /).map((p, i) => <span key={i} className={i ? "block text-[11px] font-medium" : "block"}>{p}</span>)}
+          {pipeText(ft).split(/(?<= ft) /).map((p, i) => {
+            const [n, ...unit] = p.split(" ");
+            return <span key={i} className={i ? "mt-0.5 block text-[11px] font-medium" : "block text-[15px] font-semibold"}>{n}<span className="text-[11px] font-normal" style={{ color: "var(--ink-3)" }}> {unit.join(" ")}</span></span>;
+          })}
         </button>
         {button(1)}
       </div>
