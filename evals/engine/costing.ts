@@ -4,6 +4,7 @@
  */
 import { buildJobItem } from "../../lib/engine/quick-item";
 import { estimate } from "../../lib/engine/estimator";
+import { registerCustomSections } from "../../lib/engine/sections";
 import { hwGroups, hwLines, standardSet } from "../../lib/hardware";
 import { glassArea, jobCost, kgPerFoot, profit, usualOf, type CostSheet } from "../../lib/costing";
 import { totalSqft } from "../../lib/projects";
@@ -47,17 +48,23 @@ const j = cost(domal("GGJ", "3", 1), { hwBy: "item" });
 expect(!j.panels.some((p) => p.key === "mesh") && j.hardware.some((h) => /^wire mesh$/i.test(h.name)), "jali is not charged twice");
 
 // 6. a section with no weight is named, never guessed; the shop's weight brings it in, and wins over the catalogue
-const door = [buildJobItem(1, "door", 36 * IN, 84 * IN, 1, {})], f = cost(door, { alu: 300 });
-expect(f.unknown.length > 0 && f.missing.length > 0, "door sections without a weight are named");
-const g = cost(door, { alu: 300, kg: Object.fromEntries(f.unknown.map((s) => [s.id, { value: 4, perFt: 16 }])) });
-expect(cost(door, { alu: 300, qty: { alu: 20 } }).missing.every((m) => !f.unknown.some((x) => x.name === m)), "the whole weight typed by hand needs no section weights");
-expect(g.unknown.length === 0 && f.unknown.every((u) => near(g.sections.find((x) => x.id === u.id)!.kg, u.boughtFt / 4, 0.01)), "the shop's weight is used");
+const plain = [buildJobItem(1, "window", 72 * IN, 48 * IN, 1, { system: "domal", tracks: "2", mix: "GG", domalFix: "no" })], pl = estimate(plain);
+const strange = { ...pl, sections: pl.sections.map((x, i) => (i ? x : { ...x, sectionId: "no_such_weight" })) };
+registerCustomSections([{ id: "no_such_weight", name: "My pipe", label: "My pipe", size: "10×10", tier: "NEEDS_VERIFICATION" }]);
+const f = jobCost(strange, [], { pcs: 1, sqft: 24 }, { alu: 300 });
+expect(f.unknown.length === 1 && f.missing.includes("My pipe"), "a section without a weight is named");
+expect(!jobCost(strange, [], { pcs: 1, sqft: 24 }, { alu: 300, qty: { alu: 20 } }).missing.includes("My pipe"), "the whole weight typed by hand needs no section weights");
+const g = jobCost(strange, [], { pcs: 1, sqft: 24 }, { alu: 300, kg: { no_such_weight: { value: 4, perFt: 16 } } });
+expect(g.unknown.length === 0 && near(g.sections[0].kg, f.unknown[0].boughtFt / 4, 0.01), "the shop's weight is used");
 expect(near(cost(domal("GG", "2"), { kg: { domal_frame_2t: { value: 1.6, perFt: 16 } } }).sections.find((s) => s.id === "domal_frame_2t")!.kg, 8, 0.01), "the shop's weight wins");
 
 // 6a. the notebook's weights: doors and partition too; only what the notebook lacks is asked for
 const k16 = (id: string) => +((kgPerFoot(id, {})?.v ?? 0) * 16).toFixed(2);
-expect(k16("3t_bottom") === 3.6 && k16("domal_frame") === 5.5 && k16("z_pipe_55") === 4 && k16("door_center_60") === 2.4 && k16("partition_divider") === 2.8, "weights of the notebook");
-expect(f.unknown.map((x) => x.id).join() === "door_frame_pattam", `only the door frame has no weight: ${f.unknown.map((x) => x.id)}`);
+expect(k16("3t_bottom") === 3.6 && k16("domal_frame") === 5.5 && k16("z_pipe_55") === 4 && k16("el29_track_3t") === 7 && k16("door_frame_pattam") === 3 && k16("door_center_60") === 2.4 && k16("partition_divider") === 2.8, "weights of the notebook");
+const wall = [buildJobItem(1, "partition", 96 * IN, 84 * IN, 1, {})], wc = cost(wall, { alu: 300, glazing: 40 });
+const clips = estimate(wall).sections.find((x) => x.sectionId === "glazing_clip")!.stock.reduce((a, x) => a + x.full + x.pieces.length, 0);
+expect(wc.unknown.length === 0 && clips > 0 && wc.panels.find((x) => x.key === "glazing")?.amount === clips * 40, "glazing is paid by the piece, no weight asked");
+expect(cost(wall, { alu: 300 }).missing.includes("Glazing clip"), "glazing without a rate is named");
 registerShopProfiles([{ ...BUILT_IN_PROFILES.find((p) => p.id === "domal_frame_2t")!, kg: { value: 3.2, perFt: 15 } }, { ...BUILT_IN_PROFILES.find((p) => p.id === "handle_std")!, kg: { value: 1.9, perFt: 16 } }]);
 expect(k16("domal_frame_2t") === 3.8 && k16("handle_std") === 1.9, "an old copy's catalogue weight gives way, a weight the shop typed stays");
 registerShopProfiles([]);

@@ -30,6 +30,8 @@ export interface CostSheet {
   kg?: Record<string, { value: number; perFt: number }>;
   /** ₹ per sq ft */
   glass?: number; mesh?: number; sheet?: number;
+  /** ₹ per piece of glazing: it is sold by the piece, not by weight (founder 2026-12-25) */
+  glazing?: number;
   /** the glass shop counts each side up to the next so many inches (0 = the exact size) */
   glassUp?: number;
   hwBy?: "each" | "item";
@@ -97,8 +99,11 @@ export function glassArea(list: MaterialList, up = 0): number {
   return list.glass.reduce((a, g) => a + (side(g.width) * side(g.height) * g.count) / 144, 0);
 }
 
+/** Sold by the piece in the market: counted in pieces, never asked for a weight. */
+const BY_PIECE = "glazing_clip";
+
 export function jobCost(list: MaterialList, hw: HwLine[], size: { pcs: number; sqft: number }, s: CostSheet): JobCost {
-  const sections: SectionCost[] = list.sections.map((x) => {
+  const sections: SectionCost[] = list.sections.filter((x) => x.sectionId !== BY_PIECE).map((x) => {
     const sec = getSection(x.sectionId), k = kgPerFoot(x.sectionId, s);
     return { id: x.sectionId, name: sec.label, stock: x.stock, boughtFt: x.boughtFt, pipeFt: sec.barLengthFt ?? 16, kgPerFt: k?.v ?? null, kg: k ? k.v * x.boughtFt : null, mine: !!k?.mine };
   });
@@ -113,6 +118,8 @@ export function jobCost(list: MaterialList, hw: HwLine[], size: { pcs: number; s
   const alu = row("alu", "Aluminium", kg, "kg", s.alu);
   const panels: CostRow[] = [];
   if (list.glassSqft > 0) panels.push(row("glass", "Glass", glassArea(list, s.glassUp), "sq ft", s.glass));
+  const glazing = list.sections.find((x) => x.sectionId === BY_PIECE)?.stock.reduce((a, g) => a + g.full + g.pieces.length, 0) ?? 0;
+  if (glazing > 0) panels.push(row("glazing", "Glazing clip", glazing, "pcs", s.glazing));
   const each = s.hwBy !== "item";
   // jali cloth on the item-by-item hardware list is not paid for twice
   if (list.mesh.sqft > 0 && (each || !hw.some((h) => h.jali))) panels.push(row("mesh", "Wire mesh", list.mesh.sqft, "sq ft", s.mesh));

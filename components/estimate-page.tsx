@@ -319,7 +319,7 @@ const Done = ({ onClick, label = "Done" }: { onClick: () => void; label?: string
 
 /** The first time: the few rates that price a whole job, on one sheet. */
 function Rates({ cost: c, sheet, onSave, onClose }: { cost: JobCost; sheet: CostSheet; onSave: (p: Partial<CostSheet>) => void; onClose: () => void }) {
-  const [d, setD] = useState<Partial<CostSheet>>({ alu: sheet.alu, glass: sheet.glass, mesh: sheet.mesh, sheet: sheet.sheet, hwEach: sheet.hwEach });
+  const [d, setD] = useState<Partial<CostSheet>>({ alu: sheet.alu, glass: sheet.glass, mesh: sheet.mesh, sheet: sheet.sheet, glazing: sheet.glazing, hwEach: sheet.hwEach });
   const labour = sheet.extras?.find((e) => e.name === LABOUR);
   const [lab, setLab] = useState<number | undefined>(labour?.rate);
   const save = () => {
@@ -330,7 +330,7 @@ function Rates({ cost: c, sheet, onSave, onClose }: { cost: JobCost; sheet: Cost
     <Sheet title="Your rates" sub="Saved for every job. Leave empty what you do not need." onClose={onClose}>
       <div className="flex flex-col gap-4">
         <Field label="Aluminium"><NumberBox auto value={d.alu} label="Aluminium, rupees per kg" before="₹" after="per kg" onChange={(v) => setD({ ...d, alu: v })} /></Field>
-        {c.panels.map((r) => <Field key={r.key} label={r.name}><NumberBox value={d[r.key as "glass"]} label={`${r.name}, rupees per sq ft`} before="₹" after="per sq ft" onChange={(v) => setD({ ...d, [r.key]: v })} /></Field>)}
+        {c.panels.map((r) => <Field key={r.key} label={r.name}><NumberBox value={d[r.key as "glass"]} label={`${r.name}, rupees per ${per(r.unit)}`} before="₹" after={`per ${per(r.unit)}`} onChange={(v) => setD({ ...d, [r.key]: v })} /></Field>)}
         {c.hardware.length > 0 && <Field label="Hardware"><NumberBox value={d.hwEach} label="Hardware, rupees for one piece" before="₹" after="per window or door" onChange={(v) => setD({ ...d, hwEach: v })} /></Field>}
         <Field label={LABOUR}><NumberBox value={lab} label="Labour, rupees per sq ft" before="₹" after="per sq ft" onChange={setLab} /></Field>
       </div>

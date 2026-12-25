@@ -3,7 +3,7 @@
  * 27 Oct 2026, the same list as the shop's billing software; read 25 Dec 2026). Takes the
  * place of the catalogue's figure. A shop whose pipe differs types its own over it.
  *
- * Not in the notebook, so not here: door frame (pattam) and the partition's glazing clip.
+ * The partition's glazing clip is not here: it is sold by the piece (lib/costing.ts).
  */
 export const PIPE_KG: Record<string, number> = {
   // Normal 18 mm
@@ -13,8 +13,12 @@ export const PIPE_KG: Record<string, number> = {
   handle_2x1: 1.8,
   // Domal 27 mm: "Domal Handle Round 27×65", "Jali Handle Round", "Interlock Clip"
   domal_frame: 5.5, domal_frame_2t: 3.8, domal_glass_shutter: 3.5, domal_jali_shutter: 3.8, domal_interlock: 1.5,
+  // Euro 27 mm: "Euro 3 Track", "Track Clip", "Slim Interlock" (founder 2026-12-25: they are the 27 mm's;
+  // Euro 27 takes the 29 mm track of either make)
+  el29_track_3t: 7, a29_track_3t: 7, el29_clip: 0.6, a29_clip: 0.6, el27_slim: 2.8,
   // doors: 3×1 and 2½×1 moulding, 2×1 plain — handle and center
   door_palla_75: 2.8, door_center_75: 2.8, door_palla_60: 2.4, door_center_60: 2.4, door_palla_50: 1.8, door_center_50: 1.8,
+  door_frame_pattam: 3, // founder 2026-12-25
   // partition 2½ × 1½
   partition_frame: 2.8, partition_divider: 2.8,
   // Z-section
