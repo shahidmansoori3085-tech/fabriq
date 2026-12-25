@@ -12,6 +12,7 @@
  * normal-18 and domal-27 must reproduce the built-in engine EXACTLY —
  * evals/studio/parity.ts checks every golden path.
  */
+import { pipeKg } from "../section-weights";
 import { mm, inches } from "../engine/units";
 import type {
   StudioSystem, SizeDef, SizeCase, PartDef, ProfileDef, Evidence, ExtraDef, Cond, ProfileKind, Place, SeriesType,
@@ -1503,6 +1504,9 @@ export const PART_KIND: Record<string, ProfileKind> = {
  *  37 mm — 2026-11-14). Kept for the drawing checks only: their own sections are
  *  not in the shop's library. */
 export const TAKEN_OUT = new Set(["normal-25", "normal-5t", "ample-37"]);
+
+// the shop's own weights in place of the catalogue's
+for (const t of TEMPLATES) for (const p of t.profiles) p.kg = pipeKg(p.id, p.kg);
 
 /** Every built-in section, once — the starting section library. */
 export const BUILT_IN_PROFILES: ProfileDef[] = (() => {

@@ -12,6 +12,7 @@
  * by city and by day. A section with no known weight is named and left out, never
  * guessed; so is a line with no rate, and the total then says it is not the whole.
  */
+import { isReplaced, pipeKg } from "@/lib/section-weights";
 import type { MaterialList, StockGroup } from "@/lib/engine/types";
 import { getSection } from "@/lib/engine/sections";
 import { shopProfile } from "@/lib/studio/runtime";
@@ -83,7 +84,8 @@ const ok = (n: number | undefined | null): n is number => typeof n === "number" 
 export function kgPerFoot(id: string, s: CostSheet): { v: number; mine: boolean } | null {
   const own = s.kg?.[id];
   if (own && ok(own.value) && ok(own.perFt)) return { v: own.value / own.perFt, mine: true };
-  const k = shopProfile(id)?.kg ?? BUILT_IN.get(id)?.kg;
+  const mine = shopProfile(id)?.kg;
+  const k = (isReplaced(id, mine) ? undefined : mine) ?? BUILT_IN.get(id)?.kg ?? pipeKg(id);
   return k && ok(k.value) && ok(k.perFt) ? { v: k.value / k.perFt, mine: false } : null;
 }
 
