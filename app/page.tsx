@@ -30,12 +30,11 @@ import StudioThumb, { MiniSection } from "@/components/studio-thumb";
 import { CloudCard } from "@/components/cloud";
 import { EstimateLink, EstimatePage } from "@/components/estimate-page";
 import { CheckWindow, checkNeeded } from "@/components/check-window";
-import { FixToggle } from "@/components/fix-toggle";
 import { SizeNote } from "@/components/size-note";
 import { SIZE_EXAMPLE, sizeWords } from "@/lib/engine/size-words";
 import OpeningPic from "@/components/opening-pic";
 import { sameZSections, zCuts } from "@/lib/studio/z-cuts";
-import { NORMAL, canShare, fixedChoices, fixedWay, glassOf, meetChoices, meetFor, otherSwitches, parseSw, setWay } from "@/lib/studio/ways";
+import { NORMAL, canShare, glassOf, meetChoices, meetFor, otherSwitches, parseSw, rememberWay, usualWay } from "@/lib/studio/ways";
 import { shapeOf } from "@/lib/studio/shapes";
 import { BUILT_IN_PROFILES, TEMPLATES } from "@/lib/studio/templates";
 import { evaluate } from "@/lib/studio/evaluate";
@@ -117,8 +116,6 @@ interface Opts {
   partBayFt: string;
   partRowFt: string;
   partSheetFt: string;
-  /** "1": ask every question about how it is made again for this window, though the shop fixed its answers */
-  checkAgain: string;
   /** this window's own version of its series (JSON), when an answer was for it alone */
   own: string;
 }
@@ -128,7 +125,7 @@ const DEFAULT_OPTS: Opts = {
   zType: "openable", zComboDir: "top", zFixedFt: "2", zSash: "2", zSize: "light",
   palla: "60", chokhat: "needed", doorMix: "SSS", doorCenters: "2", zDoorCenters: "0",
   doorSys: "normal", partSys: "spdp",
-  partDoor: "no", partDoorW: "3", partDoorH: "7", partBayFt: "2.5", partRowFt: "3.5", partSheetFt: "0", checkAgain: "", own: "",
+  partDoor: "no", partDoorW: "3", partDoorH: "7", partBayFt: "2.5", partRowFt: "3.5", partSheetFt: "0", own: "",
 };
 
 type Opt = [value: string, label: string];
@@ -273,9 +270,9 @@ function kindOfSys(sys: WinSys): string {
   const t = s?.basedOn ? WINDOW_SYSTEMS.find((w) => w.id === s.basedOn!.id) : WINDOW_SYSTEMS.find((w) => w.id === s?.id);
   return t?.kind ?? (s?.series && s.series.type !== "other" ? s.series.type : "mine");
 }
-/** Normal 18's shutter pipe when the shop fixed it for every job. */
-function fixedNormal(): WinChoice | undefined {
-  const base = fixedWay(NORMAL, "section");
+/** Normal 18's shutter pipe as this shop usually makes it. */
+function usualNormal(): WinChoice | undefined {
+  const base = usualWay(NORMAL, "section");
   return base ? windowChoices("bombay").find((c) => c.base === base) : undefined;
 }
 /** The choices a picked system sets: its first layout for a Studio system. */
@@ -842,14 +839,13 @@ function allSteps(type: OpeningType, o: Opts): StepId[] {
     return ["type", "partSys", ...kind, "size", "partBays", "partRows"];
   }
   // Window, then one list of every window system (Normal 18 mm first, then Domal 20 mm…)
-  const head: StepId[] = ["type", "system", ...(o.kind === "bombay" && windowChoices("bombay").length > 1 && (o.checkAgain === "1" || !fixedNormal()) ? ["normalSection" as const] : [])];
+  const head: StepId[] = ["type", "system", ...(o.kind === "bombay" && windowChoices("bombay").length > 1 ? ["normalSection" as const] : [])];
   if (o.sys.startsWith("studio:")) {
     const st = studioSystem(o.sys.slice(7));
-    const opts: StepId[] = st && otherSwitches(st).some((x) => !fixedFor(o, `opt:${x.id}`)) ? ["studioOpts"] : [];
+    const opts: StepId[] = st && otherSwitches(st).length ? ["studioOpts"] : [];
     const sides = st ? meetChoices(st, o.tracks, o.mix, parseSw(o.studioSw)) : [];
-    // a fixed answer this window cannot take is asked after all
-    const meet: StepId[] = sides.length > 1 && !meetFor(sides, fixedFor(o, "meet")) ? ["meet"] : [];
-    const opening: StepId[] = st && glassOf(o.mix) >= 3 && canShare(st) && !fixedFor(o, "opening") ? ["opening"] : [];
+    const meet: StepId[] = sides.length > 1 ? ["meet"] : [];
+    const opening: StepId[] = st && glassOf(o.mix) >= 3 && canShare(st) ? ["opening"] : [];
     return [...head, ...opts, "tracks", "mix", ...opening, ...meet, ...(takesFixTop(st) ? ["domalFix" as const] : []), ...checkStep(o), "size"];
   }
   if (o.sys === "z_section") {
@@ -858,14 +854,14 @@ function allSteps(type: OpeningType, o: Opts): StepId[] {
       ...(o.zType === "combo" ? ["zDir" as const] : []),
       ...(o.zType === "openable" || o.zType === "combo" ? ["zSash" as const] : []),
       // a Z door is always the big section — nothing to ask
-      ...(o.zType !== "door" && !fixedFor(o, "zProfile") ? ["zProfile" as const] : []),
+      ...(o.zType !== "door" ? ["zProfile" as const] : []),
       "size",
     ];
   }
   // Normal sliding: glass or mesh uses the same aluminium, so it is not
   // asked — each track count takes its usual set (3 track = 2 glass + 1 mesh).
   const mixStep: StepId[] = o.sys === "domal" || o.tracks === "3" ? ["mix"] : [];
-  const opening: StepId[] = mixStep.length && glassOf(o.mix) >= 3 && !fixedFor(o, "opening") ? ["opening"] : [];
+  const opening: StepId[] = mixStep.length && glassOf(o.mix) >= 3 ? ["opening"] : [];
   return [...head, "tracks", ...mixStep, ...opening, "domalFix", ...checkStep(o), "size"];
 }
 
@@ -914,35 +910,34 @@ function wayBase(o: Opts): string | null {
   return st ? st.basedOn?.id ?? st.id : null;
 }
 const checkBase = (o: Opts) => (o.sys === "z_section" ? null : wayBase(o));
-/** The answer the shop fixed for this series; nothing is fixed while this window is being asked afresh. */
-function fixedFor(o: Opts, id: string): string | undefined {
+/** The usual answers put on the questions still to come after `step` (all of them, without one):
+ *  each comes already marked, and what was answered on this window stays. */
+function withUsual(o: Opts, step?: StepId): Opts {
   const b = wayBase(o);
-  return b && o.checkAgain !== "1" ? fixedWay(b, id) : undefined;
-}
-/** The shop's fixed answers, put into this window's choices. */
-function withFixed(o: Opts): Opts {
-  const b = wayBase(o);
-  if (!b || o.checkAgain === "1") return o;
-  const out = { ...o, opening: fixedWay(b, "opening") ?? o.opening };
-  if (o.sys === "z_section") out.zSize = fixedWay(b, "zProfile") ?? o.zSize;
+  if (!b) return o;
+  const steps = allSteps("window", o), left = new Set(steps.slice(step ? steps.indexOf(step) + 1 : 0));
+  const out = { ...o };
+  if (left.has("opening")) out.opening = usualWay(b, "opening") ?? o.opening;
+  if (left.has("zProfile")) out.zSize = usualWay(b, "zProfile") ?? o.zSize;
   const st = o.sys.startsWith("studio:") ? studioSystem(o.sys.slice(7)) : undefined;
-  if (st) {
-    const c = fixedChoices(st, b, o.tracks, o.mix, parseSw(o.studioSw), o.studioPer);
-    out.studioSw = JSON.stringify(c.sw); out.studioPer = c.per;
+  if (!st) return out;
+  let sw = parseSw(o.studioSw);
+  if (left.has("studioOpts")) for (const x of otherSwitches(st)) {
+    const v = usualWay(b, `opt:${x.id}`);
+    if (v && x.options.some((op) => op.value === v)) sw[x.id] = v;
   }
+  if (left.has("meet")) {
+    const c = meetFor(meetChoices(st, o.tracks, o.mix, sw), usualWay(b, "meet"));
+    if (c) { sw = { ...sw, ...c.sw }; out.studioPer = JSON.stringify(c.per); }
+  }
+  out.studioSw = JSON.stringify(sw);
   return out;
 }
-/** How this window is made, already fixed by the shop: the questions it was not asked. */
-function fixedSteps(o: Opts): StepId[] {
-  const asked = new Set(allSteps("window", o));
-  return allSteps("window", { ...o, checkAgain: "1" }).filter((x) => !asked.has(x));
-}
-/** The check pages come before the size while a question of this series is open (not answered
- *  yet, or set to ask every time). */
+/** The check pages come before the size where this series has something to ask. */
 const checkStep = (o: Opts): StepId[] => {
   const b = checkBase(o), sys = checkSystem(o);
   const switches = o.sys.startsWith("studio:") ? parseSw(o.studioSw) : undefined;
-  return b && sys && checkNeeded(sys, b, { tracks: parseInt(o.tracks, 10) || 2, mix: o.mix, switches }, o.checkAgain === "1") ? ["check"] : [];
+  return b && sys && checkNeeded(sys, b, { tracks: parseInt(o.tracks, 10) || 2, mix: o.mix, switches }) ? ["check"] : [];
 };
 /** The series as the shop has it now, for its check pages. */
 const checkSystem = (o: Opts) => (o.sys.startsWith("studio:") ? studioSystem(o.sys.slice(7)) : checkBase(o) ? systemForWindow(checkBase(o)!) : undefined);
@@ -1078,8 +1073,6 @@ function JobScreen({
   const [editDims, setEditDims] = useState<{ w: string; h: string; wu: Um; hu: Um } | null>(null);
   /** the check page's own question, for the heading */
   const [checkQ, setCheckQ] = useState<string | null>(null);
-  /** a question's "Fix for every job / Ask every time" as set on its page (else as the shop has it) */
-  const [fix, setFix] = useState<Record<string, boolean>>({});
   /** said once when a typed size switched the unit by itself */
   const [unitNote, setUnitNote] = useState<string | null>(null);
 
@@ -1136,15 +1129,8 @@ function JobScreen({
   }, [justAdded, flow]);
 
   const steps = stepsFor(type, o);
-  const isFix = (base: string, id: string) => fix[id] ?? !!fixedWay(base, id);
-  /** the toggle of a page's question; `ids`: every question on the page */
-  const fixToggle = (base: string | null, ...ids: string[]) => base && !flow?.editing && (o.checkAgain === "1"
-    // "Change" on the size page: this window alone, the shop's fixed answers stay
-    ? <p className="px-1 text-[13px]" style={{ color: "var(--ink-3)" }}>Sirf is window ke liye</p>
-    : <FixToggle fix={ids.every((id) => isFix(base, id))} onChange={(v) => setFix((f) => ({ ...f, ...Object.fromEntries(ids.map((id) => [id, v])) }))} />
-  );
-  /** keep what was answered, so the next window is made the same way or asked again */
-  const keepWay = (base: string | null, id: string, pick: string) => { if (base && !flow?.editing && o.checkAgain !== "1") setWay(base, id, { fix: isFix(base, id), pick }); };
+  /** what was answered comes marked on the next window (it is asked again: founder 2026-12-26) */
+  const keepWay = (base: string | null, id: string, pick: string) => { if (base && !flow?.editing) rememberWay(base, id, pick); };
   /** Forward to a screen — a new history entry, pushed by the tap that asked for it. */
   const go = (step: StepId, toPart: number = part) => {
     const depth = (window.history.state?.fabriq === "add" ? window.history.state.depth ?? 1 : 0) + 1;
@@ -1155,16 +1141,12 @@ function JobScreen({
   /** Apply a choice; move on unless the screen has more to ask. */
   const choose = (patch: Partial<Opts>, advance = true, nextType: OpeningType = type) => {
     // an item being changed keeps its own choices
-    const next = flow?.editing || nextType !== "window" ? { ...o, ...patch } : withFixed({ ...o, ...patch });
+    const next = flow?.editing || nextType !== "window" ? { ...o, ...patch } : withUsual({ ...o, ...patch }, flow?.step);
     setO(next);
     if (!advance || !flow) return;
     const st = stepsFor(nextType, next);
     const at = st.indexOf(flow.step);
-    if (at >= 0) { go(st[Math.min(at + 1, st.length - 1)]); return; }
-    // the answer took this step out of the list (fixed for every job): go on from where it was
-    const old = stepsFor(nextType, { ...next, checkAgain: "1" });
-    const after = old.slice(old.indexOf(flow.step) + 1).find((x) => st.includes(x));
-    go(after ?? st[st.length - 1]);
+    go(at >= 0 ? st[Math.min(at + 1, st.length - 1)] : st[st.length - 1]);
   };
 
   /* —— sizes —— */
@@ -1292,7 +1274,6 @@ function JobScreen({
 
   const startAdd = (step: StepId) => {
     setAnswered(new Set());
-    setO((x) => ({ ...x, checkAgain: "" })); setFix({});
     setRows([emptyRow()]); setEditDims(null); setUnitNote(null);
     openFlow(step);
   };
@@ -1309,14 +1290,13 @@ function JobScreen({
     carryKey.current = g.key;
     const series = g.series.trim().toLowerCase();
     const isZ = /^z/.test(series);
-    let next: Opts = { ...o, checkAgain: "" };
-    setFix({});
+    let next: Opts = { ...o };
     const skip = new Set<StepId>();
     if (g.type === "window") {
       // the series names the family; one system in it is that system, more are shown alone
       const kind = isZ ? "casement" : series.startsWith("domal") ? "domal" : series.startsWith("euro") ? "euro" : series.startsWith("gulf") ? "gulf" : series.startsWith("normal") ? "bombay" : "";
       const choices = kind ? windowChoices(kind) : [];
-      if (choices.length === 1) { next = { ...next, kind, ...sysPatch(choices[0].sys) }; skip.add("system"); next = withFixed(next); }
+      if (choices.length === 1) { next = { ...next, kind, ...sysPatch(choices[0].sys) }; skip.add("system"); next = withUsual(next, "system"); }
       else if (kind && choices.length) setSysTab(kind);
       if (g.tracks && MIXES[String(g.tracks)]) {
         const t = String(g.tracks);
@@ -1551,8 +1531,8 @@ function JobScreen({
                   const rows = kinds.flatMap((k) => {
                     if (k === "bombay") {
                       if (!normal.length) return [];
-                      return [row("bombay", "Normal 18 mm", fixedNormal() ? `Shutter ${fixedNormal()!.title}` : normal.length > 1 ? "Shutter 1½″ or 2½″" : "", o.kind === "bombay",
-                        () => choose({ kind: "bombay", ...sysPatch(fixedNormal()?.sys ?? (normal.some((c) => c.sys === o.sys) ? o.sys : normal[0].sys)) }), fixedNormal()?.pic ?? normal[0].pic)];
+                      return [row("bombay", "Normal 18 mm", normal.length > 1 ? "Shutter 1½″ or 2½″" : "", o.kind === "bombay",
+                        () => choose({ kind: "bombay", ...sysPatch(usualNormal()?.sys ?? (normal.some((c) => c.sys === o.sys) ? o.sys : normal[0].sys)) }), usualNormal()?.pic ?? normal[0].pic)];
                     }
                     return windowChoices(k).map((c) => {
                       // a system with sections or cuts still missing cannot cut yet — send the shop to finish it in Settings
@@ -1621,7 +1601,6 @@ function JobScreen({
                   </div>
                 </div>
               ))}
-              {fixToggle(wayBase(o), ...(st ? otherSwitches(st) : []).map((x) => `opt:${x.id}`))}
               <button className="btn-primary w-full py-3.5" onClick={() => {
                 for (const x of st ? otherSwitches(st) : []) keepWay(wayBase(o), `opt:${x.id}`, sw[x.id] ?? x.default);
                 choose({});
@@ -1637,7 +1616,6 @@ function JobScreen({
           const cur = list.find((c) => c.per.length ? o.studioPer === JSON.stringify(c.per) : o.studioPer === "[]" && Object.entries(c.sw).every(([k, v]) => (sw[k] ?? st?.switches.find((x) => x.id === k)?.default) === v));
           return (
             <div className="flex flex-col gap-2">
-              {fixToggle(wayBase(o), "meet")}
               {list.map((c) => (
                 <Choice key={c.key} wide selected={cur?.key === c.key}
                   onClick={() => { keepWay(wayBase(o), "meet", c.key); choose({ studioSw: JSON.stringify({ ...sw, ...c.sw }), studioPer: JSON.stringify(c.per) }); }}
@@ -1676,7 +1654,6 @@ function JobScreen({
 
         {flow.step === "normalSection" && (
           <div className="flex flex-col gap-2">
-            {fixToggle(NORMAL, "section")}
             {windowChoices("bombay").map((c) => (
               <Choice wide key={c.sys} selected={o.sys === c.sys} onClick={() => { if (c.base) keepWay(NORMAL, "section", c.base); choose({ kind: "bombay", ...sysPatch(c.sys) }); }}
                 title={c.title} sub={c.sub}
@@ -1696,8 +1673,6 @@ function JobScreen({
 
         {flow.step === "opening" && (
           <div className="flex flex-col gap-2">
-            {/* above the choices: a choice moves on at once */}
-            {fixToggle(wayBase(o), "opening")}
             {([["50", "50% opening", "Har shutter = window ka ½"], ["66", "66% opening", "Har shutter = window ka ⅓"]] as const).map(([v, title, sub]) => (
               <Choice key={v} wide selected={o.opening === v} onClick={() => { keepWay(wayBase(o), "opening", v); choose({ opening: v }); }} title={title} sub={sub}
                 picture={<OpeningPic share={v === "66"} />} />
@@ -1755,7 +1730,6 @@ function JobScreen({
 
         {flow.step === "zProfile" && (
           <div className="flex flex-col gap-2">
-            {type === "window" && fixToggle("z-40", "zProfile")}
             {Z_SIZE.map(([v, label]) => (
               <Choice wide key={v} selected={o.zSize === v} onClick={() => { if (type === "window") keepWay("z-40", "zProfile", v); choose({ zSize: v }); }} title={label}
                 label={v === "heavy" ? (type === "partition" ? "For Big Partitions" : "For Big Windows") : (type === "partition" ? "For Normal Partitions" : "For Normal Windows")}
@@ -1902,7 +1876,7 @@ function JobScreen({
           if (!b || !sys) return null;
           return (
             <CheckWindow key={`${o.sys}-${o.tracks}-${o.mix}`} sys={sys} base={b} tracks={parseInt(o.tracks, 10) || 2} mix={o.mix}
-              switches={o.sys.startsWith("studio:") ? parseSw(o.studioSw) : {}} once={o.checkAgain === "1"} onQuestion={setCheckQ}
+              switches={o.sys.startsWith("studio:") ? parseSw(o.studioSw) : {}} once onQuestion={setCheckQ}
               perShutter={o.sys.startsWith("studio:") ? (() => { try { return JSON.parse(o.studioPer) as Record<string, string>[]; } catch { return []; } })() : []}
               onDone={(sysId, own) => {
                 // straight on to the size: the steps may have just dropped "check" (choices saved)
@@ -1955,14 +1929,6 @@ function JobScreen({
                 </div>
               );
             })}
-            {/* what the shop fixed was not asked: it can still be different for this one window */}
-            {type === "window" && !flow.editing && o.checkAgain !== "1" && fixedSteps(o).length > 0 && (
-              <button type="button" className="flex items-center justify-between gap-3 px-1 py-1.5 text-left text-[13px]" style={{ color: "var(--ink-3)" }}
-                onClick={() => { const first = fixedSteps(o)[0]; setO({ ...o, checkAgain: "1" }); go(first); }}>
-                <span>Ye window aapke tarike se banegi</span>
-                <span className="shrink-0 font-semibold" style={{ color: "var(--accent)" }}>Change</span>
-              </button>
-            )}
             {/* the next step sits right under the sizes, where the eye already is */}
             <button onClick={sizesDone} disabled={!allReady} className="btn-primary mt-1 w-full py-3 text-[15px]">
               {!readyCount ? "Enter width and height" : afterSize.length ? "Next" : `${doneLabel} →`}

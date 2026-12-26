@@ -9,7 +9,7 @@ const store = new Map<string, string>();
 import { TEMPLATES, WINDOW_SYSTEMS, withJoint } from "../../lib/studio/templates";
 import { computeSizes, type StudioJob } from "../../lib/studio/evaluate";
 import { alsoMoves, changeCut, cutRows } from "../../lib/studio/cut-rows";
-import { fixedChoices, fixedWay, meetChoices, setWay, wayOf } from "../../lib/studio/ways";
+import { fixedChoices, meetChoices, rememberWay, setWay, usualWay, wayOf } from "../../lib/studio/ways";
 import { sizeNote, sizeWords } from "../../lib/engine/size-words";
 import { parseSizeIn, UM_PER_SUT, inches } from "../../lib/engine/units";
 
@@ -49,7 +49,7 @@ for (const w of WINDOW_SYSTEMS) {
   }
 }
 
-// a fixed way is kept with its answer and used; asking again keeps the last answer but fixes nothing
+// every question is asked on every window; the answer marked is the one from Settings, else the last given
 const d27 = TEMPLATES.find((t) => t.id === "domal-27")!;
 check(JSON.stringify(fixedChoices(d27, "domal-27", "3", "GGJ", {}, "[]")) === '{"sw":{},"per":"[]"}', "nothing fixed: nothing changed");
 for (const c of meetChoices(d27, "3", "GGJ", {})) {
@@ -62,7 +62,13 @@ check(fixedChoices(d27, "domal-27", "2", "GJ", {}, "[]").sw.meet === "slim", "sm
 setWay("domal-27", "meet", { fix: true, pick: "gone" });
 check(!("meet" in fixedChoices(d27, "domal-27", "3", "GGJ", {}, "[]").sw), "an answer the series no longer has is not used");
 setWay("domal-27", "opening", { fix: false, pick: "66" });
-check(fixedWay("domal-27", "opening") === undefined && wayOf("domal-27", "opening")?.pick === "66", "ask every time");
+check(usualWay("domal-27", "opening") === "66", "the last answer comes marked");
+rememberWay("domal-27", "opening", "50");
+check(usualWay("domal-27", "opening") === "50", "a new answer is the one marked next");
+setWay("domal-27", "opening", { fix: true, pick: "66" });
+rememberWay("domal-27", "opening", "50");
+check(usualWay("domal-27", "opening") === "66" && !!wayOf("domal-27", "opening")?.fix, "one window's answer does not change Settings");
+check(usualWay("euro-27", "opening") === undefined, "each series keeps its own answers");
 
 // the words under the box
 for (const [raw, unit, text] of [["5.5", "ft", "5 ft 5 inch"], ["4.6.2", "ft", "4 ft 6 inch 2 sut"], ["5", "ft", "5 ft"], ["5.", "ft", "5 ft"], ["3.10", "ft", "3 ft 10 inch"], ["3.1", "ft", "3 ft 1 inch"], ["54", "ft", "4 ft 6 inch"], ["45.4", "in", "45 inch 4 sut"], ["1372", "mm", "4 ft 6 inch"]] as const) {

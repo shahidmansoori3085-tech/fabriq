@@ -2,7 +2,7 @@
 /**
  * Settings of one window series (founder 2026-12-23): how the shop makes it, and its cut sizes.
  * Two things only. Every question the add flow asks about how it is made is here with all its
- * answers, each fixed for every job or asked every time; a cut is changed by typing its size.
+ * answers, the usual one marked (it comes marked on every window); a cut is changed by typing its size.
  * Sections are not changed here: that only confused shops.
  */
 import { useMemo, useRef, useState } from "react";
@@ -18,12 +18,11 @@ import { studioSystem } from "@/lib/studio/runtime";
 import { findProfile, type StudioLibrary } from "@/lib/studio/store";
 import { fmtDelta, fmtLen, layoutLabel, mixText, whenText, type StudioUnit } from "@/lib/studio/format";
 import { shapeOf } from "@/lib/studio/shapes";
-import { CheckWindow, checkFixed, checkQuestions, type Group } from "@/components/check-window";
+import { CheckWindow, checkQuestions, type Group } from "@/components/check-window";
 import StudioThumb, { MiniSection } from "@/components/studio-thumb";
 import SectionSketch from "@/components/section-sketch";
 import WindowDrawing, { type Pick } from "@/components/studio-drawing";
 import OpeningPic from "@/components/opening-pic";
-import { FixToggle } from "@/components/fix-toggle";
 import { SizeNote } from "@/components/size-note";
 import { HardwareSetup } from "@/components/hardware-panel";
 import { hwGroups, savedSet, saveSet, standardSet } from "@/lib/hardware";
@@ -89,7 +88,7 @@ export function SeriesPage({ base, lib, unit, onUnit, onSave, onReload, onReset,
   const ways: Way[] = [];
   const ask = (id: string, question: string, options: Option[], wb = base) => {
     const m = wayOf(wb, id);
-    ways.push({ id, question, options, kind: "ask", base: wb, pick: m?.pick, fixed: !!m?.fix && options.some((o) => o.key === m.pick), answer: options.find((o) => o.key === m?.pick)?.title });
+    ways.push({ id, question, options, kind: "ask", base: wb, pick: m?.pick, fixed: options.some((o) => o.key === m?.pick), answer: options.find((o) => o.key === m?.pick)?.title });
   };
   const handlePic = (id: string) => {
     const t = TEMPLATES.find((x) => x.id === id);
@@ -112,7 +111,7 @@ export function SeriesPage({ base, lib, unit, onUnit, onSave, onReload, onReset,
   const fixedAll = fixedChoices(sys, base, String(lay3.tracks), wayMix, {}, "[]");
   const checkJob: StudioJob = { id: "C", W: inches(60), H: inches(48), qty: 1, tracks: lay3.tracks, mix: wayMix, switches: fixedAll.sw, perShutter: JSON.parse(fixedAll.per) as Record<string, string>[] };
   if (sys.family !== "casement") for (const q of checkQuestions(sys, base, lib, checkJob))
-    ways.push({ id: `check:${q.group}`, question: q.question, options: [], kind: "check", base, group: q.group, fixed: checkFixed(base, q.group), answer: q.answer });
+    ways.push({ id: `check:${q.group}`, question: q.question, options: [], kind: "check", base, group: q.group, fixed: true, answer: q.answer });
   // choices kept in the series and never asked while adding a window
   const always = sys.switches.filter((x) => x.options.length > 1 && (x.id === "joint" || x.id === "sash"
     || (x.id.startsWith("pick_") && x.id !== "pick_shutterMeet" && sys.parts.some((p) => x.id === `pick_${p.id}` && p.enabled !== false && matches(p.when, vars)))));
@@ -126,9 +125,9 @@ export function SeriesPage({ base, lib, unit, onUnit, onSave, onReload, onReset,
   const hw = hwGroups([buildJobItem(1, "window", inches(60), inches(48), 1, base === "z-40" ? { system: "z_section" } : { system: `studio:${base}`, tracks: String(lay3.tracks), mix: wayMix })])[0];
   const hwList = savedSet(hw.key) ?? standardSet(hw);
 
-  const saveWay = (w: Way, pick: string, fix: boolean) => {
+  const saveWay = (w: Way, pick: string) => {
     if (w.kind === "always") { if (pick !== w.pick) onSave({ ...sys, switches: sys.switches.map((x) => (x.id === w.id ? { ...x, default: pick } : x)) }); }
-    else setWay(w.base, w.id, { fix, pick });
+    else setWay(w.base, w.id, { fix: true, pick });
     setWayOpen(null); setSaved((n) => n + 1);
   };
 
@@ -152,13 +151,14 @@ export function SeriesPage({ base, lib, unit, onUnit, onSave, onReload, onReset,
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px] font-semibold leading-snug">{w.question}</span>
                 <span className="mt-0.5 block text-[13px]" style={{ color: w.fixed ? "var(--accent)" : "var(--ink-3)", fontWeight: w.fixed ? 600 : 400 }}>
-                  {w.fixed ? w.answer : "Har baar puchenge"}
+                  {w.fixed ? w.answer : "Abhi chuna nahi"}
                 </span>
               </span>
               <Chevron />
             </button>
           ))}
         </div>
+        <p className="mt-2 px-1 text-[13px]" style={{ color: "var(--ink-3)" }}>Ye sawaal har window par aate hain. Yahan ka jawab pehle se chuna milega.</p>
       </>}
 
       <div ref={cuts} id="cuts" className="mt-7 flex items-center justify-between gap-3" style={{ scrollMarginTop: 12 }}>
@@ -222,7 +222,7 @@ export function SeriesPage({ base, lib, unit, onUnit, onSave, onReload, onReset,
           <CheckWindow only={way.group} sys={sys} base={base} tracks={checkJob.tracks} mix={checkJob.mix} switches={checkJob.switches ?? {}} perShutter={checkJob.perShutter}
             onDone={() => { setWayOpen(null); setSaved((n) => n + 1); onReload(); }} />
         </Sheet>
-      ) : <WaySheet way={way} onSave={(pick, fix) => saveWay(way, pick, fix)} onClose={() => setWayOpen(null)} />)}
+      ) : <WaySheet way={way} onSave={(pick) => saveWay(way, pick)} onClose={() => setWayOpen(null)} />)}
 
       {row && <CutSheet key={row.id} row={row} rows={rows} sys={sys} std={std} job={job} unit={unit === "mm" ? "mm" : "in"}
         scope={row.partial ? whenText(sys, sys.sizes.find((s) => s.id === row.id)?.cases.find((c) => matches(c.when, vars))?.when) : ""}
@@ -236,19 +236,16 @@ export function SeriesPage({ base, lib, unit, onUnit, onSave, onReload, onReset,
   );
 }
 
-/** One question with all its answers; fixed for every job or asked every time. */
-function WaySheet({ way, onSave, onClose }: { way: Way; onSave: (pick: string, fix: boolean) => void; onClose: () => void }) {
+/** One question with all its answers: the one that comes already marked on every window. */
+function WaySheet({ way, onSave, onClose }: { way: Way; onSave: (pick: string) => void; onClose: () => void }) {
   const [pick, setPick] = useState(way.pick ?? "");
-  const [fix, setFix] = useState(way.fixed);
-  // asking every time needs no answer here
-  const need = way.kind === "always" || fix;
   return (
     <Sheet title={way.question} onClose={onClose}>
       <div className="flex flex-col gap-2" role="radiogroup" aria-label={way.question}>
         {way.options.map((o) => {
-          const on = need && pick === o.key;
+          const on = pick === o.key;
           return (
-            <button key={o.key} type="button" role="radio" aria-checked={on} onClick={() => { setPick(o.key); setFix(true); }}
+            <button key={o.key} type="button" role="radio" aria-checked={on} onClick={() => setPick(o.key)}
               className={`chip flex min-h-[60px] w-full items-center gap-4 px-4 py-2.5 text-left ${on ? "selected" : ""}`}>
               {o.pic && <span className="grid h-14 w-24 shrink-0 place-items-center overflow-hidden">{o.pic}</span>}
               <span className="min-w-0 flex-1">
@@ -259,9 +256,8 @@ function WaySheet({ way, onSave, onClose }: { way: Way; onSave: (pick: string, f
           );
         })}
       </div>
-      {way.kind === "ask" && <div className="mt-4"><FixToggle fix={fix} onChange={setFix} /></div>}
-      <button type="button" className="btn-primary mt-4 w-full py-3.5 text-base" disabled={need && !pick} onClick={() => onSave(pick, fix)}>
-        {need && !pick ? "Ek tarika chunein" : "Save"}
+      <button type="button" className="btn-primary mt-4 w-full py-3.5 text-base" disabled={!pick} onClick={() => onSave(pick)}>
+        {!pick ? "Ek tarika chunein" : "Save"}
       </button>
     </Sheet>
   );

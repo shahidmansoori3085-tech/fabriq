@@ -20,36 +20,19 @@ import { shopName } from "@/lib/studio/format";
 import { inches } from "@/lib/engine/units";
 import { pipeLabels } from "@/components/studio/window-parts";
 import SectionSketch from "@/components/section-sketch";
-import { FixToggle } from "@/components/fix-toggle";
+import { rememberWay, setWay, usualWay } from "@/lib/studio/ways";
 
-// v2 (2026-11-25): Ask again became the default, so every phone starts fresh and is asked again
+// what phones kept until 2026-12-26 (which questions to skip): only cleared now, every question is asked
 const KEY = "fabriq.checkSeries.v2";
-type Mode = "saved" | "ask";
 /** A series' questions: the frame's, the glass shutter's and the mesh shutter's. */
 export type Group = "frame" | "glass" | "mesh";
-/** For each question of a series: keep the answer ("saved"), ask every time, or no question
- *  there ("none"). Founder 2026-11-24: each question asks this for itself, not one for all. */
-type Memo = Partial<Record<Group, Mode | "none">>;
-function readMemo(base: string): Memo | undefined {
-  try {
-    const raw = (JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, Memo | Mode>)[base];
-    // the older one answer for the whole series
-    if (raw === "saved") return { frame: "saved", glass: "saved", mesh: "saved" };
-    return raw && typeof raw === "object" ? raw : undefined;
-  } catch { return undefined; }
-}
-function writeMemo(base: string, memo: Memo) {
-  try { localStorage.setItem(KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(KEY) ?? "{}"), [base]: memo })); } catch { /* fine */ }
-}
-/** Is this question's answer fixed for every job? */
-export const checkFixed = (base: string, g: Group): boolean => readMemo(base)?.[g] === "saved";
 /** Ask this series' questions again, as on a new phone. */
 export function clearCheck(base: string) {
   try { const all = JSON.parse(localStorage.getItem(KEY) ?? "{}"); delete all[base]; localStorage.setItem(KEY, JSON.stringify(all)); } catch { /* fine */ }
 }
-/** Do the check pages come for this window: a question of it is not fixed (`all`: it has one at all). */
-export function checkNeeded(sys: StudioSystem, base: string, job: { tracks: number; mix: string; switches?: Record<string, string> }, all = false): boolean {
-  return checkQuestions(sys, base, loadLibrary(), { id: "C", W: inches(60), H: inches(48), qty: 1, ...job }).some((q) => all || !checkFixed(base, q.group));
+/** Do the check pages come for this window: it has a question at all. */
+export function checkNeeded(sys: StudioSystem, base: string, job: { tracks: number; mix: string; switches?: Record<string, string> }): boolean {
+  return checkQuestions(sys, base, loadLibrary(), { id: "C", W: inches(60), H: inches(48), qty: 1, ...job }).length > 0;
 }
 
 /** The case of a piece's section list that this window uses. */
@@ -148,8 +131,21 @@ export function checkQuestions(sys: StudioSystem, base: string, lib: StudioLibra
   if (mesh >= 0) pages.push(["mesh", { kind: "shutter", index: mesh }]);
   return pages.flatMap(([group, at]) => {
     const vs = variantsOf(ctx, at);
-    return vs.length ? [{ group, question: questionOf(vs, at, job.mix), answer: (vs.find((v) => v.on(ctx.draft)) ?? vs[0]).title }] : [];
+    return vs.length ? [{ group, question: questionOf(vs, at, job.mix), answer: (vs.find((v) => v.key === usualWay(base, `check:${group}`)) ?? vs.find((v) => v.on(ctx.draft)) ?? vs[0]).title }] : [];
   });
+}
+
+/** The series with the answers this shop gave last already marked. */
+function withLast(sys: StudioSystem, base: string, lib: StudioLibrary, job: StudioJob): StudioSystem {
+  const t = TEMPLATES.find((x) => x.id === base);
+  let draft = withJoint(structuredClone(sys));
+  const glass = [...job.mix].findIndex((k) => k !== "J"), mesh = job.mix.indexOf("J");
+  const pages: [Group, Page][] = [["frame", { kind: "frame" }], ...(glass >= 0 ? [["glass", { kind: "shutter", index: glass }] as [Group, Page]] : []), ...(mesh >= 0 ? [["mesh", { kind: "shutter", index: mesh }] as [Group, Page]] : [])];
+  for (const [g, at] of pages) {
+    const pick = usualWay(base, `check:${g}`);
+    draft = (pick && variantsOf({ draft, tpl: t && withJoint(t), lib, job, mix: job.mix, perShutter: job.perShutter }, at).find((v) => v.key === pick)?.apply(draft)) || draft;
+  }
+  return draft;
 }
 
 export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutter, once, only, onQuestion, onDone }: {
@@ -159,7 +155,7 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
   onQuestion?: (q: string) => void;
   /** each shutter's own picks (a small slim interlock on one shutter, a big one on the next) */
   perShutter?: Record<string, string>[];
-  /** "Change" on the size page: every question again, and the answers are for this window alone */
+  /** while adding a window: every question, and the answers are for this window alone */
   once?: boolean;
   /** the series as the shop has it now (its own copy, or the built-in) */
   sys: StudioSystem;
@@ -171,14 +167,9 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
   onDone: (sysId: string | null, own: StudioSystem | null) => void;
 }) {
   const [lib] = useState<StudioLibrary>(() => loadLibrary());
-  const [draft, setDraft] = useState<StudioSystem>(() => withJoint(structuredClone(start)));
+  const [draft, setDraft] = useState<StudioSystem>(() =>
+    withLast(start, base, loadLibrary(), { id: "C", W: inches(60), H: inches(48), qty: 1, tracks, mix, switches, perShutter: perShutter?.length ? perShutter : undefined }));
   const [page, setPage] = useState(0);
-  const [memo] = useState<Memo | undefined>(() => readMemo(base));
-  /** each question's "next time": keep this answer, or ask again */
-  const [asks, setAsks] = useState<Partial<Record<Group, Mode>>>(() => ({
-    // Ask again unless the shop chose to remember (founder 2026-11-25)
-    frame: memo?.frame === "saved" ? "saved" : "ask", glass: memo?.glass === "saved" ? "saved" : "ask", mesh: memo?.mesh === "saved" ? "saved" : "ask",
-  }));
   const tpl = useMemo(() => { const t = TEMPLATES.find((x) => x.id === base); return t ? withJoint(t) : undefined; }, [base]);
 
   // a sample window of this layout, to draw it (the sizes come on the next step)
@@ -204,7 +195,7 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
   const every: Page[] = [{ kind: "frame" }, ...[...mix].map((_, i) => ({ kind: "shutter" as const, index: i }))];
   // only pages that ask something, and only what is not fixed (founder 2026-12-23: a page with
   // nothing to choose, one per shutter, was only in the way)
-  const asking = every.filter((p) => { const g = groupOf(p); return !!g && variantsFor(p).length > 0 && (only ? g === only : once || memo?.[g] !== "saved"); });
+  const asking = every.filter((p) => { const g = groupOf(p); return !!g && variantsFor(p).length > 0 && (!only || g === only); });
   const pages = asking.length ? asking : every.slice(0, 1);
   const at = pages[Math.min(page, pages.length - 1)];
   const last = page >= pages.length - 1;
@@ -213,7 +204,6 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
   const question = questionOf(variants, at, mix);
   useEffect(() => { onQuestion?.(question); }, [question, onQuestion]);
   const next = only ? "Save" : last ? "Next: naap daaliye" : "Next";
-  const group = groupOf(at);
 
   /** the pieces drawn on this page */
   const pieces = (s: StudioSystem): PartDef[] => at.kind === "frame"
@@ -231,16 +221,15 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
   };
 
   const finish = () => {
-    const next: Memo = { ...(memo ?? {}) };
-    // a fixed answer goes into the series; one asked every time is this window's alone
+    // an answer from Settings goes into the series; one given while adding is this window's alone
     let shop = withJoint(structuredClone(start));
     for (const p of pages) {
       const g = groupOf(p), v = variantsFor(p).find((x) => x.on(draft));
-      if (!g || !variantsFor(p).length || once) continue;
-      next[g] = asks[g] ?? "ask";
-      if (next[g] === "saved" && v) shop = variantsFor(p, shop).find((x) => x.key === v.key)?.apply(shop) ?? shop;
+      if (!g || !variantsFor(p).length) continue;
+      if (v) { if (once) rememberWay(base, `check:${g}`, v.key); else setWay(base, `check:${g}`, { fix: true, pick: v.key }); }
+      if (once) continue;
+      if (v) shop = variantsFor(p, shop).find((x) => x.key === v.key)?.apply(shop) ?? shop;
     }
-    if (!once) writeMemo(base, next);
     const text = (s: StudioSystem) => JSON.stringify(s);
     let use = shop, sysId: string | null = null;
     if (text(shop) !== text(withJoint(structuredClone(start)))) {
@@ -365,11 +354,7 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
           {variants.map((v) => {
             const on = v.on(draft);
             return (
-              <button key={v.key} type="button" role="radio" aria-checked={on} onClick={() => {
-                setDraft(v.apply(draft));
-                // in Settings an answer is picked to be fixed
-                if (only) setAsks((x) => ({ ...x, [only]: "saved" }));
-              }}
+              <button key={v.key} type="button" role="radio" aria-checked={on} onClick={() => setDraft(v.apply(draft))}
                 className="card flex flex-col items-center gap-1.5 px-1 pb-2.5 pt-2 text-center"
                 style={on ? { borderColor: "var(--accent)", boxShadow: "0 0 0 1px var(--accent)", background: "var(--accent-soft)" } : undefined}>
                 {/* the whole drawing, the section this way has that the other does not in colour */}
@@ -389,10 +374,6 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
             );
           })}
         </div>
-      )}
-      {/* this question's own "next time" (founder 2026-11-24: "har sawal me vo sawal poochhna tha") */}
-      {variants.length > 0 && group && !once && (
-        <FixToggle fix={(asks[group] ?? "ask") === "saved"} onChange={(v) => setAsks((x) => ({ ...x, [group]: v ? "saved" : "ask" }))} />
       )}
       <div className="flex gap-2">
         {page > 0 && <button type="button" className="btn-ghost px-4 py-3.5 text-sm" onClick={() => setPage((p) => p - 1)}>Back</button>}

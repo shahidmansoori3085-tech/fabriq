@@ -1,16 +1,15 @@
 /**
  * How a shop makes a window series (founder 2026-12-23). Every series is made in two or three
- * ways: 50% or 66% opening, an interlock clip or a slim interlock… The add flow asks; the shop
- * may fix an answer for every job, there or in Settings, and then it is not asked again.
- *
- * The answer is kept WITH the choice to fix it: before this the opening kept only "do not ask",
- * so it was asked again each time the app was opened.
+ * ways: 50% or 66% opening, an interlock clip or a slim interlock… The add flow asks every one of
+ * them on every window (founder 2026-12-26: "har baar aaye sawal"; before that an answer could be
+ * fixed and its question skipped). What the shop answered last, or set in Settings, is only the
+ * answer already marked when its question comes.
  */
 import type { StudioSystem } from "./model";
 import { evaluate } from "./evaluate";
 
 const KEY = "fabriq.ways.v1";
-/** `fix`: this answer goes on every job; else the flow asks each time. */
+/** `fix`: set in Settings as the usual answer; else it is the last one given. Both are asked. */
 export interface WayMemo { fix: boolean; pick: string }
 type AllWays = Record<string, Record<string, WayMemo>>;
 const readAll = (): AllWays => {
@@ -20,8 +19,10 @@ const writeAll = (v: AllWays) => { try { localStorage.setItem(KEY, JSON.stringif
 /** The ways of the two Normal 18 shutter pipes are one question, kept under this name. */
 export const NORMAL = "bombay";
 export function wayOf(base: string, id: string): WayMemo | undefined { return readAll()[base]?.[id]; }
-/** The answer fixed for every job, or undefined while it is asked. */
-export function fixedWay(base: string, id: string): string | undefined { const w = wayOf(base, id); return w?.fix ? w.pick : undefined; }
+/** The answer marked when the question comes: the one set in Settings, else the last one given. */
+export const usualWay = (base: string, id: string): string | undefined => wayOf(base, id)?.pick;
+/** An answer given while adding a window: marked next time, unless Settings has its own. */
+export function rememberWay(base: string, id: string, pick: string): void { if (!wayOf(base, id)?.fix) setWay(base, id, { fix: false, pick }); }
 export function setWay(base: string, id: string, memo: WayMemo): void { const all = readAll(); writeAll({ ...all, [base]: { ...all[base], [id]: memo } }); }
 export function clearWays(base: string): void { const all = readAll(); delete all[base]; writeAll(all); }
 
@@ -31,14 +32,14 @@ export function meetFor(list: MeetChoice[], key: string | undefined): MeetChoice
   return list.find((c) => c.key === key) ?? (key === "mixed" ? list.find((c) => c.key.startsWith("both-")) : undefined);
 }
 
-/** A system's own choices with the shop's fixed answers put in: its switches and each shutter's pick. */
+/** A system's own choices with the shop's usual answers put in: its switches and each shutter's pick. */
 export function fixedChoices(s: StudioSystem, base: string, tracks: string, mix: string, sw: Record<string, string>, per: string): { sw: Record<string, string>; per: string } {
   let out = { ...sw }, each = per;
   for (const x of otherSwitches(s)) {
-    const v = fixedWay(base, `opt:${x.id}`);
+    const v = usualWay(base, `opt:${x.id}`);
     if (v && x.options.some((o) => o.value === v)) out[x.id] = v;
   }
-  const c = meetFor(meetChoices(s, tracks, mix, out), fixedWay(base, "meet"));
+  const c = meetFor(meetChoices(s, tracks, mix, out), usualWay(base, "meet"));
   if (c) { out = { ...out, ...c.sw }; each = JSON.stringify(c.per); }
   return { sw: out, per: each };
 }
