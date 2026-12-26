@@ -423,6 +423,10 @@ export default function FabriQ() {
   useEffect(() => { carryRef.current = carry; }, [carry]);
   /** The 45-second demo: shown once to a first-time user, and on request after. */
   const [demo, setDemo] = useState(false);
+  /** came in by "Job Costing" on the first screen: what is made next opens on its cost (founder 2026-12-26) */
+  const [costing, setCosting] = useState(false);
+  const costingNow = useRef(false);
+  useEffect(() => { costingNow.current = costing; }, [costing]);
   /** The saved job this screen is editing. A ref: it must be readable the
    *  moment an item is added, before any re-render. */
   const projectId = useRef<string | null>(null);
@@ -506,6 +510,7 @@ export default function FabriQ() {
       // reloaded on the results: stay there, so Back still leads to the sizes
       if (window.history.state?.fabriq === "result") setView("result");
     }
+    if (window.history.state?.fabriq === "cost") setCosting(true);
     // The demo never opens by itself: the fabricator came to work (often from
     // a WhatsApp link with the video already watched) — it is one tap away
     // under "How FabriQ works".
@@ -547,6 +552,9 @@ export default function FabriQ() {
         if (toSizes.current) toSizes.current = false;
         else { setBackAt(Date.now()); return; }
       }
+      // Back from a job started by "Job Costing": the job is saved, the first screen shows
+      if (costingNow.current && viewNow.current === "job" && st.fabriq !== "cost" && st.fabriq !== "add" && hasItems.current) { setBackAt(Date.now()); return; }
+      if (st.fabriq !== "add") setCosting(st.fabriq === "cost");
       setShowSettings(false);
       setDemo(false);
       setView(window.history.state?.fabriq === "result" ? "result" : "job");
@@ -557,6 +565,11 @@ export default function FabriQ() {
   const openSettings = () => {
     window.history.pushState({ fabriq: "settings" }, "");
     setShowSettings(true);
+  };
+  const openCosting = () => {
+    window.history.pushState({ fabriq: "cost" }, "");
+    setCosting(true);
+    window.scrollTo({ top: 0 });
   };
   const openDemo = () => {
     window.history.pushState({ fabriq: "demo" }, "");
@@ -571,22 +584,23 @@ export default function FabriQ() {
     if (window.history.state?.fabriq === "settings") window.history.back();
     else setShowSettings(false);
   };
-  const showResult = (job: JobItem[] = items, tab?: "quote") => {
-    markStep(tab === "quote" ? "quotation" : "material-list");
+  const showResult = (job: JobItem[] = items, tab?: "quote" | "estimate") => {
+    // Costing counts itself when it opens
+    if (tab !== "estimate") markStep(tab === "quote" ? "quotation" : "material-list");
     markMade(job.map((it) => ({
       type: it.type, system: it.system, label: typeLabel(it),
       wFt: it.width / 304800, hFt: it.height / 304800, qty: it.qty,
     })), readUnit());
     window.history.pushState({ fabriq: "result" }, "");
-    // straight to the Quotation: one page past the Material List, as if its tab was tapped
-    if (tab === "quote") window.history.pushState({ fabriq: "result", tab: "quote" }, "");
+    // straight to the Quotation or the Costing: one page past the Material List, as if its tab was tapped
+    if (tab) window.history.pushState({ fabriq: "result", tab }, "");
     setView("result");
     window.scrollTo({ top: 0 });
   };
   const backToJob = () => {
     toSizes.current = true;
-    // from the Cutting Sheet that is two pages back: past the Material List too
-    if (window.history.state?.tab === "cutting" || window.history.state?.tab === "quote") window.history.go(-2);
+    // from the Cutting Sheet, Costing… that is two pages back: past the Material List too
+    if (window.history.state?.tab) window.history.go(-2);
     else if (window.history.state?.fabriq === "result") window.history.back();
     else setView("job");
     window.scrollTo({ top: 0 });
@@ -668,6 +682,8 @@ export default function FabriQ() {
 
   /** Close the open job — it stays saved under Recent jobs — and show the first screen. */
   const goHome = () => {
+    setCosting(false);
+    if (window.history.state?.fabriq === "cost") window.history.replaceState({ fabriq: "guard" }, "");
     setCarry(null);
     setItems([]);
     setJobName("");
@@ -694,13 +710,13 @@ export default function FabriQ() {
     backToJob();
   };
 
-  const openProject = (p: ProjectRec) => {
+  const openProject = (p: ProjectRec, tab?: "estimate") => {
     writeOpenJob(p.id);
     projectId.current = p.id;
     lastSaved.current = JSON.stringify([p.items, p.customer ?? ""]);
     setItems(p.items);
     setJobName(p.customer ?? "");
-    showResult(p.items);
+    showResult(p.items, tab);
   };
 
   return (
@@ -718,7 +734,9 @@ export default function FabriQ() {
           onSettings={openSettings}
           onDemo={openDemo}
           recent={recent}
-          onOpenRecent={openProject}
+          onOpenRecent={(p) => openProject(p, costing ? "estimate" : undefined)}
+          costing={costing}
+          onCosting={openCosting}
           onHome={goHome}
           carry={carry}
           onCarryDone={(key) => setCarry((c) => (c ? { ...c, done: [...c.done, key] } : c))}
@@ -970,8 +988,11 @@ function fixedPart(type: OpeningType, o: Opts): string | null {
 
 function JobScreen({
   items, shopName, jobName, onJobName, onAdd, onReplace, onRemove, onDone, onSettings, onDemo,
-  recent, onOpenRecent, onRemoveRecent, onHome, carry, onCarryDone, onCarryClose,
+  recent, onOpenRecent, onRemoveRecent, onHome, costing, onCosting, carry, onCarryDone, onCarryClose,
 }: {
+  /** the screen was opened for a job's cost: the cost comes first on it */
+  costing: boolean;
+  onCosting: () => void;
   /** a quotation being turned into this job, item by item */
   carry?: QuoteCarry | null;
   onCarryDone?: (key: string) => void;
@@ -983,7 +1004,7 @@ function JobScreen({
   onAdd: (type: OpeningType, w: Um, h: Um, qty: number, meta: Record<string, string>) => void;
   onReplace: (id: string, type: OpeningType, w: Um, h: Um, qty: number, meta: Record<string, string>) => void;
   onRemove: (id: string) => void;
-  onDone: (tab?: "quote") => void;
+  onDone: (tab?: "quote" | "estimate") => void;
   onSettings: () => void;
   onDemo: () => void;
   recent: ProjectRec[];
@@ -2021,13 +2042,38 @@ function JobScreen({
         </div>
       )}
 
-      {items.length === 0 ? (
+      {items.length === 0 && costing ? (
+        /* "Job Costing" on the first screen: which job — a new one, or one saved below */
+        <>
+          <div className="-mb-1 flex items-center">
+            <button onClick={() => window.history.back()} className="btn-ghost flex items-center gap-1 px-3 py-1.5 text-sm">
+              <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
+              Home
+            </button>
+          </div>
+          <div className="card flex flex-col gap-4 p-4">
+            <h1 className="text-xl font-bold">Kiska kharcha nikalna hai?</h1>
+            <TypeCards onPick={startType} big />
+          </div>
+        </>
+      ) : items.length === 0 ? (
         /* first screen: what are you making — tap one to start */
         <>
           <div className="card flex flex-col gap-4 p-4">
             <h1 className="text-xl font-bold">Kya banana hai?</h1>
             <TypeCards onPick={startType} big />
           </div>
+          {/* the job's cost, from the first screen (founder 2026-12-26) */}
+          <button type="button" onClick={onCosting} className="card flex items-center gap-3 px-4 py-3 text-left">
+            <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M7 4h10M7 9h10M7 4c7 0 7 9 0 9l7 7" /></svg>
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-bold">Job Costing</span>
+              <span className="block text-xs" style={{ color: "var(--ink-3)" }}>Your cost and profit, before you give a rate</span>
+            </span>
+            <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
+          </button>
           {/* the customer's quotation — its own short flow, apart from the material list (founder 2026-11-29) */}
           <a href="/quote" className="card flex items-center gap-3 px-4 py-3 text-left">
             <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>
@@ -2053,29 +2099,25 @@ function JobScreen({
             <span className="text-xs" style={{ color: "var(--ink-3)" }}>Saved · in Recent jobs</span>
           </div>
           {/* the next step, first on the page — never scrolled away by a long list */}
-          {/* the material list first; this job's quotation one tap away */}
-          {(["material", "quote"] as const).map((g, i) => i === 0 ? (
-            <button key={g} onClick={() => onDone(g === "quote" ? "quote" : undefined)}
-              className="btn-primary flex w-full items-center gap-3 px-4 py-2.5 text-left">
-              <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
-                {g === "quote"
-                  ? <><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5" /><path d="M9 12h7M9 16h4" /></>
-                  : <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 8h6M9 12h6M9 16h4" /></>}
-              </svg>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-bold leading-tight">{g === "quote" ? "Get Quotation" : "Get Material List"}</span>
-                <span className="block text-xs font-medium opacity-90">{plural(openings, "pc")} · {g === "quote" ? "rate, GST, PDF for the customer" : "pipes, cutting sheet, order"}</span>
-              </span>
-              <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
-                <path d="M5 12h14M13 6l6 6-6 6" />
-              </svg>
-            </button>
-          ) : (
-            <button key={g} onClick={() => onDone(g === "quote" ? "quote" : undefined)}
-              className="btn-ghost -mt-1 w-full py-2 text-sm font-semibold" style={{ color: "var(--accent)" }}>
-              {g === "quote" ? "Make a quotation for this job →" : "Material list for this job →"}
-            </button>
-          ))}
+          {/* what the job was started for comes first; its other two pages are one tap away */}
+          <button onClick={() => onDone(costing ? "estimate" : undefined)}
+            className="btn-primary flex w-full items-center gap-3 px-4 py-2.5 text-left">
+            <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+              {costing ? <path d="M7 4h10M7 9h10M7 4c7 0 7 9 0 9l7 7" /> : <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 8h6M9 12h6M9 16h4" /></>}
+            </svg>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-bold leading-tight">{costing ? "See Job Costing" : "Get Material List"}</span>
+              <span className="block text-xs font-medium opacity-90">{plural(openings, "pc")} · {costing ? "your cost and profit" : "pipes, cutting sheet, order"}</span>
+            </span>
+            <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+              <path d="M5 12h14M13 6l6 6-6 6" />
+            </svg>
+          </button>
+          <div className="-mt-1 grid grid-cols-2 gap-2">
+            {([costing ? ["Material List", undefined] : ["Job Costing", "estimate"], ["Quotation", "quote"]] as [string, "quote" | "estimate" | undefined][]).map(([label, to]) => (
+              <button key={label} onClick={() => onDone(to)} className="btn-ghost py-2 text-sm font-semibold" style={{ color: "var(--accent)" }}>{label} →</button>
+            ))}
+          </div>
 
           <div className="card overflow-hidden">
             <div className="px-4 pb-3 pt-3" style={{ background: "var(--surface-2)" }}>
@@ -2145,7 +2187,7 @@ function JobScreen({
       {/* earlier jobs — only when nothing is being entered, so it never competes */}
       {items.length === 0 && recent.length > 0 && (
         <div className="flex flex-col gap-2">
-          <div className="px-1 text-xs font-semibold" style={{ color: "var(--ink-3)" }}>Recent jobs</div>
+          <div className="px-1 text-xs font-semibold" style={{ color: "var(--ink-3)" }}>{costing ? "Or a saved job" : "Recent jobs"}</div>
           <div className="card overflow-hidden">
             {(showAll ? recent : recent.slice(0, 8)).map((p, i) => (
               <div key={p.id} className="flex items-center gap-2 pr-2"
@@ -2172,7 +2214,7 @@ function JobScreen({
       )}
 
       {/* the how-to video: its own quiet row on the first screen, after the work */}
-      {items.length === 0 && (
+      {items.length === 0 && !costing && (
         <button onClick={onDemo} className="card flex items-center gap-3 px-4 py-3 text-left">
           <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
@@ -2185,7 +2227,7 @@ function JobScreen({
         </button>
       )}
       {/* everything FabriQ does, on one page (founder 2026-12-01) */}
-      {items.length === 0 && (
+      {items.length === 0 && !costing && (
         <a href="/features" className="-mt-1 self-center py-1 text-xs font-semibold" style={{ color: "var(--ink-3)" }}>
           Everything FabriQ does →
         </a>

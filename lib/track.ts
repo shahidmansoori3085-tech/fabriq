@@ -18,6 +18,7 @@ export type Step =
   | "hardware"
   | "sent/hardware-order"
   | "3d"
+  | "costing-open"
   | "estimate"
   | `shared-app/${"banner" | "card" | "home"}`;
 

@@ -80,6 +80,8 @@ export function EstimatePage({ list, items, jobName, jobId, onQuote, onPipe }: {
   const [open, setOpen] = useState<string | null>(null);
   const priced = c.total > 0;
   const quoted = useMemo(() => quotedForJob(items, jobName, jobId()), [items, jobName, jobId]);
+  // opened, and (below) really used: the first says it is found, the second that rates were filled
+  useEffect(() => { markStep("costing-open"); }, []);
   useEffect(() => {
     if (!priced) return;
     markStep("estimate");
