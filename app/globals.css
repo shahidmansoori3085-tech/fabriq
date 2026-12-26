@@ -173,9 +173,14 @@ h1, h2, h3, .display { font-family: var(--font-display); letter-spacing: -0.01em
 .lg-field span { position:absolute; left:17px; top:19px; font-size:16px; color:var(--ink-3); pointer-events:none; transform-origin:left top; transition:transform .15s }
 .lg-field i { font-style:normal; color:#7b828d }
 .lg-field input:focus + span, .lg-field input:not(:placeholder-shown) + span { transform:translateY(-10px) scale(.76) }
-.lg-field input:focus, .lg-num-box:focus-within { border-color:var(--ink); box-shadow:0 0 0 3px rgba(17,24,39,.08) }
-.lg-num-box { border:1.5px solid #dfe3e9; transition:border-color .15s,box-shadow .15s }
-@media (prefers-reduced-motion: reduce) { .lg-draw,.lg-glass,.lg-num,.lg-slide,.lg-in,.lg-no { animation-duration:1ms !important; animation-delay:0ms !important } }
+.lg-field input:focus { border-color:var(--ink); box-shadow:0 0 0 3px rgba(17,24,39,.08) }
+/* the number box carries a golden line from the start (founder 2026-12-26); a light runs round it once, then the glow slowly rises and falls; a tap holds it lit */
+@property --lg-a { syntax:"<angle>"; inherits:false; initial-value:0deg }
+@keyframes lg-glow { from { box-shadow:0 0 0 1px rgba(233,176,58,.10),0 0 6px rgba(233,176,58,.12) } to { box-shadow:0 0 0 4px rgba(240,184,60,.30),0 0 26px rgba(240,176,40,.55) } }
+@keyframes lg-round { from { --lg-a:0deg } to { --lg-a:360deg } }
+.lg-num-box { border:2px solid transparent; background:linear-gradient(#fff,#fff) padding-box, conic-gradient(from var(--lg-a),#e3a72f,#f0bd4e 30%,#ffe08a 44%,#f0bd4e 58%,#e3a72f) border-box !important; box-shadow:0 0 0 3px rgba(233,176,58,.14),0 6px 18px rgba(201,140,20,.12); transition:box-shadow .2s; animation:lg-round 1.8s cubic-bezier(.45,0,.25,1) .5s 1 both,lg-glow 1.5s ease-in-out infinite alternate }
+.lg-num-box:focus-within { animation:none; box-shadow:0 0 0 4px rgba(240,184,60,.30),0 0 22px rgba(240,176,40,.42) }
+@media (prefers-reduced-motion: reduce) { .lg-draw,.lg-glass,.lg-num,.lg-slide,.lg-in,.lg-no { animation-duration:1ms !important; animation-delay:0ms !important } .lg-num-box { animation:none } }
 .lg-num-box input:focus, .lg-num-box input:focus-visible { outline:none !important; box-shadow:none !important; border-color:transparent !important }
 .lg-field input:focus-visible { outline:none !important }
 .grecaptcha-badge { visibility:hidden }
