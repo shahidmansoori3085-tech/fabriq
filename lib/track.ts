@@ -10,6 +10,7 @@ import { loadProjects } from "@/lib/projects";
 export type Step =
   | "material-list"
   | "cutting-sheet"
+  | "order-open"
   | "sent/aluminium-order"
   | "sent/glass-order"
   | "sent/cutting-sheet"

@@ -43,6 +43,7 @@ import { markInstalls, markMade, markSource, markStep, markVisitor } from "@/lib
 import { takeCarriedJob } from "@/lib/inapp";
 import { InAppNotice } from "@/components/open-in-browser";
 import { SendOrder } from "@/components/send-order";
+import { OrderSend, type OrderRow } from "@/components/order-edit";
 import { getSection, setJobBarLengths, jobBarLengths, jobMeta, usualBarFt } from "@/lib/engine/sections";
 import { PIPE_MAX_FT, pipeMark, pipeText } from "@/lib/engine/pipe";
 import { PipeLength } from "@/components/pipe-length";
@@ -56,7 +57,6 @@ import { SectionProfile, OrderPicture } from "@/components/section-profiles";
 import { DotsMenu, SystemSheet, SectionSheet } from "@/components/details";
 import { loadLibrary as loadStudioLibrary, findProfile as findStudioProfile } from "@/lib/studio/store";
 import { EngineeringSheet } from "@/components/eng-sheet";
-import { SupplierOrderDoc } from "@/components/supplier-doc";
 import { elementToPdfBlob } from "@/lib/pdf";
 import {
   loadProjects, saveProject, patchProject, removeProject, newProjectId, autoTitle, totalSqft,
@@ -2694,12 +2694,12 @@ function Result({ items, shop, jobName, onBack, onNew, onScrap, onItems, jobId }
       )}
 
       {tab === "material"
-        ? <MaterialPanel list={list} shop={shop} items={items} jobName={jobName} onItems={onItems}
+        ? <MaterialPanel list={list} shop={shop} items={items} jobName={jobName} jobId={jobId} onItems={onItems}
             estimate={<EstimateLink list={list} items={items} jobId={jobId} onOpen={() => showTab("estimate")} />} />
         : tab === "cutting"
           ? <CuttingPanel list={list} shop={shop} items={items} jobName={jobName} onItems={onItems} />
           : tab === "hardware"
-            ? <HardwarePanel items={items} shop={shop} jobName={jobName} />
+            ? <HardwarePanel items={items} shop={shop} jobName={jobName} jobId={jobId} brand={withBrand} />
             : tab === "estimate"
               ? <EstimatePage list={list} items={items} jobName={jobName} jobId={jobId} onQuote={() => showTab("quote")} onPipe={(sid, ft) => changePipe(items, sid, ft, onItems)} />
             : tab === "3d"
@@ -2793,6 +2793,27 @@ function withPipe(items: JobItem[], sid: string, ft: number): JobItem[] {
     return { ...it, meta };
   });
 }
+/** a section on the aluminium order: its full pipes, then each length of cut piece, every one with its own count */
+function aluRow(s: MaterialList["sections"][number]): OrderRow {
+  const sec = getSection(s.sectionId);
+  return {
+    id: s.sectionId, section: s.sectionId, name: sec.label, sub: sec.size ? `${sec.size} mm` : undefined,
+    parts: s.stock.flatMap((g) => [
+      { n: g.full, unit: `× ${pipeText(g.ft)} pipe`, ft: g.ft },
+      ...[...new Set(g.pieces)].map((ft) => ({ n: g.pieces.filter((x) => x === ft).length, unit: `× ${ft} ft piece`, ft, piece: true })),
+    ]),
+  };
+}
+/** the order's counts back as pipes and pieces, for the same wording everywhere */
+const rowPipes = (r: OrderRow): BarGroup[] => {
+  const full = r.parts.filter((p) => !p.piece && p.ft), pieces = r.parts.filter((p) => p.piece).flatMap((p) => Array<number>(Math.round(p.n)).fill(p.ft!));
+  return full.map((p, i) => ({ ft: p.ft!, full: p.n, pieces: i === 0 ? pieces : [] })).filter((g) => g.full || g.pieces.length);
+};
+const pipesOf = (rows: OrderRow[]): BarGroup[] => {
+  const m = new Map<number, BarGroup>();
+  for (const x of rows.filter((r) => !r.mine).flatMap(rowPipes)) { const g = m.get(x.ft) ?? { ft: x.ft, full: 0, pieces: [] }; g.full += x.full; g.pieces.push(...x.pieces); m.set(x.ft, g); }
+  return [...m.values()].sort((a, b) => b.ft - a.ft);
+};
 const pipeWord = (full: number, pieces: number) =>
   [full ? (full > 1 ? "pipes" : "pipe") : "", pieces ? (pieces > 1 ? "pieces" : "piece") : ""].filter(Boolean).join(" + ") || "pipes";
 const groupsCount = (groups: BarGroup[]) =>
@@ -2816,7 +2837,8 @@ function changePipe(items: JobItem[], sid: string, ft: number, onItems: (next: J
   return null;
 }
 
-function MaterialPanel({ list, shop, items, jobName, onItems, estimate: estimateLink }: {
+function MaterialPanel({ list, shop, items, jobName, jobId, onItems, estimate: estimateLink }: {
+  jobId: () => string | null;
   /** the way to what it all costs, right under the pipes to buy */
   estimate: React.ReactNode;
   list: MaterialList; shop: ShopProfile; items: JobItem[]; jobName: string; onItems: (next: JobItem[]) => void;
@@ -2851,11 +2873,8 @@ function MaterialPanel({ list, shop, items, jobName, onItems, estimate: estimate
     onItems(swapped(sid, to));
     setSecSwap(null);
   };
-  const aluDocRef = useRef<HTMLDivElement>(null);
   /** a section opened from its ⋮ menu (View) */
   const [secView, setSecView] = useState<string | null>(null);
-  const glassDocRef = useRef<HTMLDivElement>(null);
-  const today = useMemo(() => new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }), []);
 
   const groups = barGroups(list.sections);
   const total = groupsCount(groups);
@@ -2868,39 +2887,6 @@ function MaterialPanel({ list, shop, items, jobName, onItems, estimate: estimate
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Off-screen real layout (not display:none) so the WhatsApp PDF has a
-          document to capture, without a second copy on this screen. */}
-      <div aria-hidden style={{ position: "fixed", left: -9999, top: 0, width: 620 }}>
-        <div ref={aluDocRef}>
-          <SupplierOrderDoc shop={shop} title="Aluminium Order" date={today} job={jobName || undefined}
-            columns={["Section", "Pipes"]}
-            lines={list.sections.map((s) => {
-              const sec = getSection(s.sectionId);
-              return {
-                picture: <OrderPicture sectionId={s.sectionId} />,
-                label: sec.label,
-                sub: sec.size ? `${sec.size} mm` : undefined,
-                qty: pipeQty(s.stock),
-                qtySub: groupsText(s.stock),
-              };
-            })}
-            totalLabel="Total" totalValue={`${total} ${groupsWord(groups)}`} totalSub={totalLines(groups).join(" + ")} />
-        </div>
-        {panels.length > 0 && (
-          <div ref={glassDocRef} style={{ marginTop: 16 }}>
-            <SupplierOrderDoc shop={shop} title={panelTitle} date={today} job={jobName || undefined}
-              columns={["Size (width × height)", "Qty"]}
-              lines={panels.flatMap((r) => r.panels.map((p) => ({
-                label: sizeText(p),
-                sub: `${r.title} · ${sqft(p.width, p.height).toFixed(2)} sq ft each`,
-                qty: plural(p.count, "pc"),
-              })))}
-              totalLabel="Total" totalValue={`${panelSqft.toFixed(1)} sq ft`} totalSub={plural(panelCount, "piece")}
-              note="All sizes are finished panel sizes, in inches and sut." />
-          </div>
-        )}
-      </div>
-
       {/* the answer first: how many pipes to buy — and what is really lost */}
       <div className="card p-4">
         <div className="flex items-start justify-between gap-3">
@@ -2954,13 +2940,11 @@ function MaterialPanel({ list, shop, items, jobName, onItems, estimate: estimate
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2 pl-4 pr-2" style={{ background: "var(--surface-2)" }}>
           <span className="text-sm font-bold">Aluminium</span>
           <span className="min-w-0 flex-1 text-xs tabnum" style={{ color: "var(--ink-3)" }}>{plural(list.sections.length, "section")}</span>
-          <SendOrder compact
-            label="Aluminium order"
-            sub={`${total} ${groupsWord(groups)} · ${plural(list.sections.length, "section")}`}
-            filename={pdfName(jobName, "aluminium-order")}
-            text={aluminiumWaText(list, shop.name, jobName)}
-            build={() => elementToPdfBlob(aluDocRef.current!)}
-          />
+          <OrderSend compact kind="aluminium" title="Aluminium Order" sub={`${total} ${groupsWord(groups)}`} columns={["Section", "Pipes"]}
+            base={list.sections.map(aluRow)} picture={(r) => <OrderPicture sectionId={r.section!} />}
+            qty={(r) => { const g = rowPipes(r); return { qty: pipeQty(g), sub: groupsText(g) }; }}
+            total={(rows) => { const g = pipesOf(rows); return { label: "Total", value: `${groupsCount(g)} ${groupsWord(g)}`, sub: totalLines(g).join(" + ") }; }}
+            shop={shop} jobName={jobName} jobId={jobId} filename={pdfName(jobName, "aluminium-order")} intro="Aluminium order" brand={withBrand} />
         </div>
         <div className="grid items-center gap-x-1.5 px-3 py-1.5 text-[11px] font-semibold" style={{ gridTemplateColumns: SECTION_COLS, borderTop: "1px solid var(--line)", color: "var(--ink-3)" }}>
           <span>Section</span>
@@ -2999,13 +2983,11 @@ function MaterialPanel({ list, shop, items, jobName, onItems, estimate: estimate
             <span className="min-w-0 flex-1 text-xs tabnum" style={{ color: "var(--ink-3)" }}>{r.sub}</span>
             {/* one order for glass, mesh and sheet together, on the first of them */}
             {ri === 0 ? (
-              <SendOrder compact
-                label={panelTitle.replace(/ Order$/, " order")}
-                sub={`${plural(panelCount, "piece")} · ${panelSqft.toFixed(1)} sq ft`}
-                filename={pdfName(jobName, "glass-order")}
-                text={glassWaText(list, shop.name, jobName)}
-                build={() => elementToPdfBlob(glassDocRef.current!)}
-              />
+              <OrderSend compact kind="glass" title={panelTitle} sub={`${plural(panelCount, "piece")} · ${panelSqft.toFixed(1)} sq ft`} columns={["Size (width × height)", "Qty"]}
+                base={panels.flatMap((x) => x.panels.map((p) => ({ id: `${x.title}|${p.width}|${p.height}`, name: sizeText(p), sub: `${x.title} · ${sqft(p.width, p.height).toFixed(2)} sq ft each`, each: sqft(p.width, p.height), parts: [{ n: p.count, unit: "pcs" }] })))}
+                total={(rows) => { const n = rows.reduce((a, x) => a + (x.each ? x.parts[0].n : 0), 0), ft = rows.reduce((a, x) => a + (x.each ?? 0) * x.parts[0].n, 0); return { label: "Total", value: `${ft.toFixed(1)} sq ft`, sub: plural(n, "piece") }; }}
+                rename={false} note="All sizes are finished panel sizes, in inches and sut."
+                shop={shop} jobName={jobName} jobId={jobId} filename={pdfName(jobName, "glass-order")} intro="Glass / Mesh order" brand={withBrand} />
             ) : <span className="h-9" aria-hidden />}
           </div>
           <div className="flex items-center justify-between px-4 py-1.5 text-[11px] font-semibold"
@@ -3517,20 +3499,7 @@ function withBrand(lines: string[]): string[] {
   return url ? [...lines, "", `_Made with FabriQ — ${url}_`] : lines;
 }
 
-function aluminiumWaText(list: MaterialList, shopName?: string, jobName?: string): string {
-  const L: string[] = [`*Aluminium order${shopName ? ` — ${shopName}` : ""}*`];
-  if (jobName) L.push(`Job: ${jobName}`);
-  L.push("");
-  for (const s of list.sections) {
-    const sec = getSection(s.sectionId);
-    L.push(`• ${sec.label} — ${groupsText(s.stock)}`);
-  }
-  const groups = barGroups(list.sections);
-  L.push("", `*Total: ${groupsCount(groups)} ${groupsWord(groups)}* (${totalLines(groups).join(" + ")})`);
-  return withBrand(L).join("\n");
-}
-
-/** The glass shop cuts by size, not by window — same pane, one line. */
+/** The glass shop cuts by size, not by window: same pane, one line. */
 function mergeBySize<T extends { width: Um; height: Um; count: number }>(panels: T[]): T[] {
   const m = new Map<string, T>();
   for (const p of panels) {
@@ -3539,18 +3508,4 @@ function mergeBySize<T extends { width: Um; height: Um; count: number }>(panels:
     m.set(k, e ? { ...e, count: e.count + p.count } : { ...p });
   }
   return [...m.values()];
-}
-
-function glassWaText(list: MaterialList, shopName?: string, jobName?: string): string {
-  const L: string[] = [`*Glass / Mesh order${shopName ? ` — ${shopName}` : ""}*`];
-  if (jobName) L.push(`Job: ${jobName}`);
-  const block = (title: string, sub: string, panels: { width: Um; height: Um; count: number }[]) => {
-    if (!panels.length) return;
-    L.push("", `*${title}* — ${sub}`);
-    for (const p of panels) L.push(`• ${sizeText(p)} — ${plural(p.count, "pc")}`);
-  };
-  block("Glass", `${list.glassSqft.toFixed(1)} sq ft`, mergeBySize(list.glass));
-  block("Wire mesh", `${list.mesh.sqft.toFixed(1)} sq ft + spline ${list.mesh.splineFt} rft`, mergeBySize(list.mesh.panels));
-  block("Sheet", `${list.sheet.sqft.toFixed(1)} sq ft`, mergeBySize(list.sheet.panels));
-  return withBrand(L).join("\n");
 }

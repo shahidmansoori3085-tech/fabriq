@@ -30,7 +30,7 @@ export interface SupplierOrderLine {
 }
 
 export function SupplierOrderDoc({
-  shop, title, date, job, lines, totalLabel, totalValue, totalSub, columns, note, className,
+  shop, title, date, job, lines, totalLabel, totalValue, totalSub, columns, note, message, className,
 }: {
   shop: ShopProfile;
   title: string;
@@ -44,6 +44,8 @@ export function SupplierOrderDoc({
   /** the table's column headings: item, quantity */
   columns?: [string, string];
   note?: string;
+  /** the shop's own words to the dealer */
+  message?: string;
   className?: string;
 }) {
   const pictures = lines.some((l) => l.picture);
@@ -124,6 +126,11 @@ export function SupplierOrderDoc({
         </span>
       </div>
 
+      {message && (
+        <div style={{ marginTop: 20, padding: "12px 14px", border: `1px solid ${LINE}`, borderRadius: 8, fontSize: 14, lineHeight: 1.5, whiteSpace: "pre-wrap" }}>
+          <b>Note:</b> {message}
+        </div>
+      )}
       {note && <div style={{ marginTop: 22, fontSize: 11.5, color: MUT }}>{note}</div>}
     </div>
   );

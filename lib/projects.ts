@@ -13,6 +13,7 @@ import type { JobItem } from "@/lib/engine/types";
 import { sqft as sqftOf } from "@/lib/engine/units";
 import type { CostSheet } from "@/lib/costing";
 import { noteTrimmed } from "@/lib/trimmed";
+import type { SavedOrder } from "@/components/order-edit";
 
 const KEY = "fabriq_projects";
 /** Keep storage bounded; a shop that does 50+ jobs still loads instantly. */
@@ -33,6 +34,8 @@ export interface ProjectRec {
   customer?: string;
   /** what this job costs the shop, at the rates it was worked out with (lib/costing.ts) */
   cost?: CostSheet;
+  /** orders changed by hand before sending (components/order-edit.tsx) */
+  orders?: Partial<Record<"aluminium" | "glass" | "hardware", SavedOrder>>;
 }
 
 function isProject(v: unknown): v is ProjectRec {
@@ -67,7 +70,7 @@ export function newProjectId(): string {
 export function saveProject(p: ProjectRec): ProjectRec[] {
   const list = loadProjects();
   const prev = list.find((x) => x.id === p.id);
-  const merged: ProjectRec = { cost: prev?.cost, ...p, created: prev?.created ?? p.created, updated: Date.now() };
+  const merged: ProjectRec = { cost: prev?.cost, orders: prev?.orders, ...p, created: prev?.created ?? p.created, updated: Date.now() };
   return write([merged, ...list.filter((x) => x.id !== p.id)]);
 }
 

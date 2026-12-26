@@ -5,16 +5,14 @@
  * nothing usual opens on its setup. Once saved, one order for the hardware shop. Set once per
  * system, here or in Window settings; every later job uses it.
  */
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import type { JobItem } from "@/lib/engine/types";
 import type { ShopProfile } from "@/lib/shop";
 import {
   QUICK_ADD_FOR, RULES_FOR, RULE_TEXT, UNITS, hwGroups, hwLines, lineTotal, newItem, ruleLine, saveSet, savedSet, standardSet,
   type HwGroup, type HwItem,
 } from "@/lib/hardware";
-import { SupplierOrderDoc } from "@/components/supplier-doc";
-import { SendOrder } from "@/components/send-order";
-import { elementToPdfBlob } from "@/lib/pdf";
+import { OrderSend } from "@/components/order-edit";
 
 const fmt = (n: number, unit: string) => `${n.toLocaleString("en-IN", { maximumFractionDigits: 1 })} ${unit === "pcs" && n === 1 ? "pc" : unit}`;
 const kinds = (g: HwGroup) => `${g.m.each} ${g.kind}${g.m.each === 1 ? "" : "s"}`;
@@ -26,7 +24,7 @@ function holds(g: HwGroup): string {
   return [kinds(g), ...bits.filter(Boolean)].join(" · ");
 }
 
-export function HardwarePanel({ items, shop, jobName }: { items: JobItem[]; shop: ShopProfile; jobName: string }) {
+export function HardwarePanel({ items, shop, jobName, jobId, brand }: { items: JobItem[]; shop: ShopProfile; jobName: string; jobId: () => string | null; brand: (lines: string[]) => string[] }) {
   const groups = useMemo(() => hwGroups(items), [items]);
   /** each system's saved set; null = not set yet */
   const [sets, setSets] = useState<Record<string, HwItem[] | null>>(() =>
@@ -39,12 +37,10 @@ export function HardwarePanel({ items, shop, jobName }: { items: JobItem[]; shop
   // a system with no usual list opens on its setup
   const [editing, setEditing] = useState<string | null>(() => groups.find((g) => !savedSet(g.key) && !usual[g.key])?.key ?? null);
   const keep = (key: string, list: HwItem[]) => { saveSet(key, list); setSets((x) => ({ ...x, [key]: list })); };
-  const docRef = useRef<HTMLDivElement>(null);
 
   /** the order: same item and unit across systems added together */
   const order = useMemo(() => hwLines(groups, (g) => sets[g.key]), [groups, sets]);
   const openings = items.reduce((a, it) => a + it.qty, 0);
-  const today = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 
   if (!groups.length) return null;
   const cur = groups.find((g) => g.key === editing);
@@ -59,12 +55,7 @@ export function HardwarePanel({ items, shop, jobName }: { items: JobItem[]; shop
       }} />
   );
 
-  const waText = [
-    `*Hardware order${shop.name ? ` — ${shop.name}` : ""}*`,
-    ...(jobName ? [`Job: ${jobName}`] : []),
-    `For ${openings} window${openings === 1 ? "" : "s"} / door${openings === 1 ? "" : "s"}`, "",
-    ...order.map((o) => `• ${o.name} — ${fmt(o.total, o.unit)}`),
-  ].join("\n");
+  const forWhat = `${openings} window${openings === 1 ? "" : "s"} / door${openings === 1 ? "" : "s"}`;
 
   return (
     <div className="flex flex-col gap-3">
@@ -114,20 +105,10 @@ export function HardwarePanel({ items, shop, jobName }: { items: JobItem[]; shop
       })}
 
       {order.length > 0 && (
-        <>
-          <SendOrder label="Send hardware order" sub={`${order.length} item${order.length === 1 ? "" : "s"} · for ${openings} window${openings === 1 ? "" : "s"}`}
-            filename={pdfFile(jobName)} text={waText}
-            build={() => elementToPdfBlob(docRef.current!)} />
-          <div aria-hidden style={{ position: "fixed", left: -9999, top: 0, width: 620 }}>
-            <div ref={docRef}>
-              <SupplierOrderDoc shop={shop} title="Hardware Order" date={today} job={jobName || undefined}
-                columns={["Item", "Qty"]}
-                lines={order.map((o) => ({ label: o.name, sub: o.rules.join("; "), qty: fmt(o.total, o.unit) }))}
-                totalLabel="For" totalValue={`${openings} window${openings === 1 ? "" : "s"} / door${openings === 1 ? "" : "s"}`}
-                note="Counted from the job's windows and doors by the shop's own hardware rules." />
-            </div>
-          </div>
-        </>
+        <OrderSend kind="hardware" title="Hardware Order" sub={`${order.length} item${order.length === 1 ? "" : "s"} · for ${openings} window${openings === 1 ? "" : "s"}`}
+          base={order.map((o) => ({ id: `${o.name}|${o.unit}`, name: o.name, parts: [{ n: Math.round(o.total * 10) / 10, unit: o.unit }] }))}
+          total={() => ({ label: "For", value: forWhat })} columns={["Item", "Qty"]}
+          shop={shop} jobName={jobName} jobId={jobId} filename={pdfFile(jobName)} intro="Hardware order" brand={brand} />
       )}
     </div>
   );
