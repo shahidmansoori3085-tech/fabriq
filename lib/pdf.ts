@@ -23,6 +23,12 @@ export async function elementToPdfBlob(el: HTMLElement, opts: {
    *  column is too narrow for A4: blown up, its text is huge and runs to
    *  many pages */
   width?: number;
+  /** put text exactly where the page has it. html2canvas measures a font beside a
+   *  picture, and the app's own `img { display: block }` makes that come out a few px low. */
+  trueText?: boolean;
+  /** when what is left is a little longer than a page, draw it slightly smaller on one
+   *  page rather than leaving the signature alone on the next; several pages are numbered */
+  keepEnd?: boolean;
 } = {}): Promise<Blob> {
   // Every page carries a small "Made with FabriQ" in its bottom corner — a
   // real link, drawn by the PDF itself (the page body is a picture), so a
@@ -51,6 +57,8 @@ export async function elementToPdfBlob(el: HTMLElement, opts: {
   const cardTops: number[] = [];
   const rowTops: number[] = [];
 
+  const fix = opts.trueText ? document.head.appendChild(document.createElement("style")) : null;
+  if (fix) fix.textContent = "body>div>img{display:inline!important}";
   const canvas = await html2canvas(el, {
     scale,
     useCORS: true,
@@ -74,7 +82,7 @@ export async function elementToPdfBlob(el: HTMLElement, opts: {
       // never between a table's heading and its first row
       clone.querySelectorAll("tbody tr:not(:first-child), figure").forEach((n) => rowTops.push(n.getBoundingClientRect().top - top0));
     },
-  });
+  }).finally(() => fix?.remove());
 
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const pageW = doc.internal.pageSize.getWidth();
@@ -101,7 +109,9 @@ export async function elementToPdfBlob(el: HTMLElement, opts: {
   let sliced = 0;
   let firstPage = true;
   while (sliced < canvas.height) {
-    let sliceH = Math.min(pagePx, canvas.height - sliced);
+    const rest = canvas.height - sliced;
+    const squeeze = opts.keepEnd && rest > pagePx && rest <= pagePx * 1.18 ? pagePx / rest : 1;
+    let sliceH = squeeze < 1 ? rest : Math.min(pagePx, rest);
     // Break in the white gap between rows / cards rather than through one:
     // look back up to a third of a page for a blank line.
     if (sliced + sliceH < canvas.height) {
@@ -132,7 +142,7 @@ export async function elementToPdfBlob(el: HTMLElement, opts: {
     pctx.drawImage(canvas, 0, sliced, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
 
     if (!firstPage) doc.addPage();
-    doc.addImage(page.toDataURL("image/jpeg", 0.92), "JPEG", margin, margin, imgW, (sliceH * imgW) / canvas.width);
+    doc.addImage(page.toDataURL("image/jpeg", 0.92), "JPEG", margin + (imgW * (1 - squeeze)) / 2, margin, imgW * squeeze, (sliceH * imgW * squeeze) / canvas.width);
     if (appUrl) {
       const label = "Made with FabriQ";
       doc.setFont("helvetica", "bold");
@@ -147,6 +157,14 @@ export async function elementToPdfBlob(el: HTMLElement, opts: {
     firstPage = false;
   }
 
+  const pages = doc.getNumberOfPages();
+  if (opts.keepEnd && pages > 1) for (let i = 1; i <= pages; i++) {
+    doc.setPage(i);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(107, 114, 128);
+    doc.text(`Page ${i} of ${pages}`, margin + 1, pageH - 3);
+  }
   return doc.output("blob");
 }
 

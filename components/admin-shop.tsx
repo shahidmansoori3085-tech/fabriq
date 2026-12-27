@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { adminShopRecords, type AdminRecord, type AdminShop } from "@/lib/cloud/run";
 import { formatFtIn } from "@/lib/engine/units";
-import { inr, quickKind, quickPricing, quoteTotals, unitShort, type QuickItem, type QuoteDefaults, type SavedQuote } from "@/lib/quote";
+import { gstOf, inr, quickKind, quickPricing, quoteTotals, unitShort, type QuickItem, type QuoteDefaults, type SavedQuote } from "@/lib/quote";
 
 interface Job {
   id: string; title?: string; customer?: string; updated?: number; sqft?: number;
@@ -80,7 +80,7 @@ export function AdminShopView({ shop, onBack }: { shop: AdminShop; onBack: () =>
       {rows && tab === "quotes" && (quotes.length ? quotes.map((q) => {
         const items: QuickItem[] = q.items ?? [];
         const t = quoteTotals({
-          ...quickPricing(items, defaults.rates ?? {}), extras: q.job?.extras ?? [], discount: q.job?.discount ?? { kind: "₹", value: 0 }, gst: !!defaults.gst,
+          ...quickPricing(items, defaults.rates ?? {}), extras: q.job?.extras ?? [], discount: q.job?.discount ?? { kind: "₹", value: 0 }, gst: gstOf(q.job, defaults),
         });
         return (
           <div key={q.id} className="card p-4">

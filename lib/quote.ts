@@ -9,6 +9,7 @@
  */
 import { noteTrimmed } from "@/lib/trimmed";
 import type { JobItem } from "./engine/types";
+import { GOODS_CODE, WORK_CODE } from "./gst";
 import { systemOfItem } from "@/lib/studio/runtime";
 
 const UM_PER_FT = 304800;
@@ -48,6 +49,8 @@ export interface QuoteInput {
   extras: Extra[];
   discount: { kind: "%" | "₹"; value: number };
   gst: boolean;
+  /** the site is in another state: one IGST in place of CGST + SGST */
+  inter?: boolean;
 }
 
 export const GST_PCT = 18;
@@ -60,6 +63,10 @@ export interface QuoteTotals {
   discount: number;
   taxable: number;
   gst: number;
+  /** the tax as it prints: [CGST, SGST], or [IGST] for another state; empty without GST */
+  taxes: number[];
+  /** what rounding to a full rupee added or took */
+  roundOff: number;
   grand: number;
   totalSqft: number;
   /** kinds that still have no rate */
@@ -79,10 +86,13 @@ export function quoteTotals(q: QuoteInput): QuoteTotals {
   const d = Math.max(0, q.discount.value || 0);
   const discount = money(Math.min(subtotal, q.discount.kind === "%" ? subtotal * Math.min(d, 100) / 100 : d));
   const taxable = money(subtotal - discount);
-  const gst = q.gst ? money(taxable * GST_PCT / 100) : 0;
+  const half = money(taxable * GST_PCT / 200);
+  const taxes = !q.gst ? [] : q.inter ? [money(taxable * GST_PCT / 100)] : [half, half];
+  const gst = money(taxes.reduce((a, t) => a + t, 0));
+  const grand = Math.round(money(taxable + gst));
   return {
-    lines, windows, extras, subtotal, discount, taxable, gst,
-    grand: Math.round(taxable + gst),
+    lines, windows, extras, subtotal, discount, taxable, gst, taxes, grand,
+    roundOff: money(grand - taxable - gst),
     // the area total counts only what is priced by area
     totalSqft: money(lines.reduce((a, l) => a + ((l.unit ?? "sqft") === "sqft" ? l.sqft * l.qty : 0), 0)),
     missing: [...new Set(lines.filter((l) => !l.rate).map((l) => l.kind))],
@@ -91,6 +101,9 @@ export function quoteTotals(q: QuoteInput): QuoteTotals {
 
 /** ₹ 1,23,456 — Indian grouping. */
 export const inr = (n: number) => "₹ " + Math.round(n).toLocaleString("en-IN");
+
+/** ₹ 1,23,456.50 — with paise, for tax lines. */
+export const inr2 = (n: number) => "₹ " + n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** Indian-system amount in words: "One Lakh Twenty Thousand Rupees Only". */
 export function amountInWords(n: number): string {
@@ -119,7 +132,15 @@ export interface QuoteDefaults {
   rates: Record<string, number>;
   gst: boolean;
   includes: string[];
+  /** what the customer arranges or pays for separately */
+  excludes: string[];
   terms: string;
+  /** % asked with the order; 0 = not printed */
+  advance: number;
+  /** the price holds for this many days; 0 = not printed */
+  validDays: number;
+  /** HSN / SAC typed by the shop; none = worked out (see taxCode) */
+  hsn?: string;
 }
 
 /** What belongs to one job's quotation. */
@@ -130,15 +151,41 @@ export interface QuoteJob {
   site: string;
   extras: Extra[];
   discount: { kind: "%" | "₹"; value: number };
+  /** GST quotation, or one without GST (founder 2026-12-27: two proper kinds).
+   *  Kept with the quotation, so changing one never changes another. */
+  gst?: boolean;
+  /** the date on it; none = today until it is sent */
+  date?: number;
+  /** GST quotation: the customer's own GSTIN (a business that takes the tax back) */
+  custGstin?: string;
+  /** GST quotation: the state the site is in (GST code); none = the shop's own */
+  siteState?: string;
+  /** what everything is made of, for the whole quotation */
+  glass?: string;
+  colour?: string;
+  hardware?: string;
+  /** "15 days after advance" */
+  delivery?: string;
+  /** what was changed for this quotation, or stood when it was sent: a later change
+   *  of the shop's usual terms does not rewrite a quotation the customer already has */
+  own?: QuoteOwn;
 }
+export type QuoteOwn = Pick<QuoteDefaults, "includes" | "excludes" | "terms" | "advance" | "validDays" | "hsn">;
 
+export const EXCLUDE_CHOICES = ["Transport", "Scaffolding", "Civil work", "Electrical work"] as const;
 export const INCLUDE_CHOICES = ["Glass", "Hardware", "Fitting", "Transport"] as const;
 
-export const DEFAULT_TERMS = [
-  "50% advance with the order, balance on fitting.",
-  "Sizes may change after final site measurement; billing on final size.",
-  "This quotation is valid for 15 days.",
-].join("\n");
+/** These two were written as terms; now the advance is shown in rupees and the last date as a date. */
+const ADVANCE_TERM = "50% advance with the order, balance on fitting.";
+const VALID_TERM = "This quotation is valid for 15 days.";
+export const DEFAULT_TERMS = "Sizes may change after final site measurement; billing on final size.";
+/** Terms shops often add: offered, never put in by the app. */
+export const TERM_IDEAS = [
+  "Made to size, so it cannot be returned or exchanged.",
+  "Glass broken after fitting is not covered.",
+  "1 year warranty on hardware.",
+  "Extra work will be charged separately.",
+] as const;
 
 const DKEY = "fabriq.quote.defaults.v1";
 const JKEY = "fabriq.quote.job.v1.";
@@ -153,11 +200,18 @@ function write(key: string, v: unknown) {
 
 export function loadDefaults(): QuoteDefaults {
   const d = read<Partial<QuoteDefaults>>(DKEY) ?? {};
+  const old = typeof d.terms === "string" ? d.terms.split("\n") : null;
+  const had = (t: string) => !old || old.some((x) => x.trim() === t);
   return {
     rates: d.rates && typeof d.rates === "object" ? d.rates : {},
     gst: !!d.gst,
     includes: Array.isArray(d.includes) ? d.includes.filter((x) => (INCLUDE_CHOICES as readonly string[]).includes(x)) : ["Glass", "Hardware", "Fitting"],
-    terms: typeof d.terms === "string" ? d.terms : DEFAULT_TERMS,
+    excludes: Array.isArray(d.excludes) ? d.excludes.filter((x) => (EXCLUDE_CHOICES as readonly string[]).includes(x)) : [],
+    // a shop that had the two old lines keeps the same promise, now as its own setting
+    advance: typeof d.advance === "number" ? d.advance : had(ADVANCE_TERM) ? 50 : 0,
+    validDays: typeof d.validDays === "number" ? d.validDays : had(VALID_TERM) ? 15 : 0,
+    terms: old ? old.filter((x) => (typeof d.advance === "number" || x.trim() !== ADVANCE_TERM) && (typeof d.validDays === "number" || x.trim() !== VALID_TERM)).join("\n") : DEFAULT_TERMS,
+    hsn: typeof d.hsn === "string" && d.hsn.trim() ? d.hsn : undefined,
   };
 }
 export const saveDefaults = (d: QuoteDefaults) => write(DKEY, d);
@@ -173,6 +227,8 @@ function nextNo(): string {
 export function loadJob(key: string): QuoteJob {
   const j = read<Partial<QuoteJob>>(JKEY + key);
   return {
+    ...j,
+    gst: typeof j?.gst === "boolean" ? j.gst : loadDefaults().gst,
     no: j?.no || nextNo(),
     customer: j?.customer ?? "",
     phone: j?.phone ?? "",
@@ -182,6 +238,39 @@ export function loadJob(key: string): QuoteJob {
   };
 }
 export const saveJob = (key: string, j: QuoteJob) => write(JKEY + key, j);
+
+/** GST or not: the quotation's own choice; one made before the choice follows the shop's. */
+export const gstOf = (j: Pick<QuoteJob, "gst"> | undefined, d: { gst?: boolean }): boolean => j?.gst ?? !!d.gst;
+
+/** The shop's usual settings with this quotation's own over them. */
+export const settingsOf = (d: QuoteDefaults, j: Pick<QuoteJob, "own">): QuoteDefaults => (j.own ? { ...d, ...j.own } : d);
+export const ownOf = (d: QuoteDefaults): QuoteOwn => ({ includes: d.includes, excludes: d.excludes, terms: d.terms, advance: d.advance, validDays: d.validDays, hsn: d.hsn ?? "" });
+/** The quotation has gone to the customer: its date, kind and terms stay as he got them. */
+export const asSent = (j: QuoteJob, d: QuoteDefaults): QuoteJob => ({ ...j, date: dateOf(j), gst: gstOf(j, d), own: ownOf(settingsOf(d, j)) });
+/** A quotation from before kinds and dates were its own keeps the ones it had. */
+export const settle = (q: SavedQuote): SavedQuote =>
+  q.job.gst !== undefined && (q.job.date || !q.sentAt) ? q : { ...q, job: { ...q.job, gst: gstOf(q.job, loadDefaults()), date: q.job.date ?? q.sentAt } };
+
+/** The date a quotation carries: the one chosen, else the day it was sent, else today. */
+export const dateOf = (j: Pick<QuoteJob, "date">, sentAt?: number): number => j.date ?? sentAt ?? Date.now();
+
+/** Does the price cover putting it up, or only the material? */
+export const withFitting = (d: Pick<QuoteDefaults, "includes">, j: Pick<QuoteJob, "extras">): boolean =>
+  d.includes.includes("Fitting") || j.extras.some((e) => e.amount > 0 && /fitting|install|labour/i.test(e.name));
+
+/** HSN / SAC of an item: the shop's own, else fitting work or goods. Another item sold without
+ *  fitting (railing, hardware) has no code we can be sure of, so it stays empty. */
+export function taxCode(d: Pick<QuoteDefaults, "includes" | "hsn">, j: Pick<QuoteJob, "extras">, other = false): string {
+  return d.hsn?.trim() || (withFitting(d, j) ? WORK_CODE : other ? "" : GOODS_CODE);
+}
+
+/** The advance in full rupees, and what is left. */
+export function advanceSplit(grand: number, pct: number): { advance: number; balance: number } | null {
+  const p = Math.min(100, Math.max(0, pct || 0));
+  if (!p || grand <= 0) return null;
+  const advance = Math.round(grand * p / 100);
+  return { advance, balance: grand - advance };
+}
 
 /** The rate name of a window: its series, without track or shutter details. */
 export function rateKind(it: JobItem, seriesName?: string): string {
@@ -215,6 +304,8 @@ export interface QuickItem {
   unit?: Unit;
   /** the item's own name on the quotation, when the shop writes one */
   label?: string;
+  /** what this item is made of when it differs ("12 mm toughened glass, black") */
+  note?: string;
 }
 
 /** One piece's measure in its unit: sq ft, running ft, or 1 piece. */
@@ -309,6 +400,12 @@ export function takeOpenJob(): string | null {
   const id = read<string>(OPEN_JOB_KEY);
   try { localStorage.removeItem(OPEN_JOB_KEY); } catch { /* blocked */ }
   return id;
+}
+
+/** The shop's usual kind changes: quotations made before each kept its own hold on to what they were. */
+export function keepGstOfOld(was: boolean): void {
+  const all = loadQuotes();
+  if (all.some((q) => q.job.gst === undefined)) write(QKEY, all.map((q) => (q.job.gst === undefined ? { ...q, job: { ...q.job, gst: was } } : q)));
 }
 
 const TYPE_NAME = { window: "Window", door: "Door", partition: "Partition", other: "Item" } as const;

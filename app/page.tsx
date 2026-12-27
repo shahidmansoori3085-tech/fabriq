@@ -65,7 +65,7 @@ import { loadShop, saveShop, type ShopProfile } from "@/lib/shop";
 import { InstallButton } from "@/components/install";
 import { FeedbackCard } from "@/components/feedback";
 import { QuoteForm } from "@/components/quote-form";
-import { jobQuoteKey, readCarry, clearCarry, takeOpenJob, patchQuote, loadQuotes, quickPricing, quoteTotals, inr, stageOf, STAGE_NAME, type QuoteCarry, type CarryGroup } from "@/lib/quote";
+import { asSent, gstOf, jobQuoteKey, readCarry, clearCarry, takeOpenJob, patchQuote, loadQuotes, quickPricing, quoteTotals, inr, stageOf, STAGE_NAME, type QuoteCarry, type CarryGroup } from "@/lib/quote";
 import { WhatsNewQuote } from "@/components/whats-new";
 import { Job3DCard, has3D } from "@/components/job-3d";
 import { HardwarePanel } from "@/components/hardware-panel";
@@ -3286,13 +3286,13 @@ function QuotePanel({ shop, items, jobName, jobId, onEditItems }: { shop: ShopPr
     return {
       // the quotation names no jali (founder 2026-11-29)
       id: it.id, name, detail: rest.filter((x) => !/jali|mesh/i.test(x)).join(" · "), size: openingText(it),
-      drawing: <MiniElevation item={it} size={40} />,
+      drawing: <MiniElevation item={it} size={48} />,
       kind: rateKind(it, it.system === "studio" ? systemOfItem(it)?.name : undefined),
       qty: it.qty, sqft: sqftOf(it),
     };
   });
   if (linked) {
-    const t = quoteTotals({ ...quickPricing(linked.items, d.rates), extras: linked.job.extras, discount: linked.job.discount, gst: d.gst });
+    const t = quoteTotals({ ...quickPricing(linked.items, d.rates), extras: linked.job.extras, discount: linked.job.discount, gst: gstOf(linked.job, d) });
     return (
       <a href={`/quote?open=${encodeURIComponent(linked.id)}`} className="card flex items-center gap-3 p-4">
         <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-xl" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>
@@ -3321,7 +3321,9 @@ function QuotePanel({ shop, items, jobName, jobId, onEditItems }: { shop: ShopPr
         </span>
         <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
       </button>
-      <QuoteForm shop={shop} rows={rows} d={d} setD={setD} j={j} setJ={setJ} nameFallback={jobName} />
+      <QuoteForm shop={shop} rows={rows} d={d} setD={setD} j={j} setJ={setJ} nameFallback={jobName}
+        // the day it goes out is its date from then on
+        onSent={() => setJ((p) => asSent(p, d))} />
     </>
   );
 }
@@ -3432,9 +3434,10 @@ function SettingsModal({ shop, onSave, onClose }: {
   onSave: (s: ShopProfile) => void;
   onClose: () => void;
 }) {
-  const [s, setS] = useState<ShopProfile>({ ...shop });
+  // the shop as saved now: its bank or GSTIN may have been filled on a quotation since
+  const [s, setS] = useState<ShopProfile>(() => ({ ...shop, ...loadShop() }));
 
-  const field = (k: keyof ShopProfile, label: string, ph: string, mode?: "tel") => (
+  const field = (k: "name" | "phone" | "address" | "gstin", label: string, ph: string, mode?: "tel") => (
     <label className="flex flex-col gap-1 text-xs font-semibold" style={{ color: "var(--ink-2)" }}>
       {label}
       <input value={s[k] ?? ""} onChange={(e) => setS((p) => ({ ...p, [k]: e.target.value }))}

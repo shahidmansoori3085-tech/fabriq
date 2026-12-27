@@ -7,6 +7,8 @@ export interface ShopProfile {
   phone?: string;
   address?: string;
   gstin?: string;
+  /** where the customer pays: printed on the quotation when filled */
+  bank?: { holder?: string; bankName?: string; account?: string; ifsc?: string; upi?: string };
   tagline?: string;
   /** Sliding windows with 3 or 4 glass shutters: "half" = every shutter is
    *  half the window (default, opens half); "equal" = they share the width. */

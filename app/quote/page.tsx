@@ -13,7 +13,7 @@ import { loadProjects } from "@/lib/projects";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { loadShop, type ShopProfile } from "@/lib/shop";
 import {
-  carryOf, sendCarry, sendOpenJob, stageOf, STAGE_NAME, type Stage,
+  asSent, carryOf, gstOf, sendCarry, settle, sendOpenJob, stageOf, STAGE_NAME, type Stage,
   dropQuote, inr, loadDefaults, loadQuotes, newQuote, putQuote, quickDetail, quickKind, quickMeasure, quickPricing, quoteTotals, saveDefaults, sqftOf, unitShort, UNITS,
   type QuickItem, type QuoteDefaults, type QuoteJob, type SavedQuote, type Unit,
 } from "@/lib/quote";
@@ -268,7 +268,7 @@ function ItemSheet({ start, d, onSave, onClose, onDelete }: {
   };
   const save = () => {
     if (!ok || !it.type) return;
-    const done: QuickItem = { ...it, type: it.type, series: it.series.trim(), rate, label: it.label?.trim() || undefined };
+    const done: QuickItem = { ...it, type: it.type, series: it.series.trim(), rate, label: it.label?.trim() || undefined, note: it.note?.trim() || undefined };
     drafts.clear();
     onSave(filled.map((r, i) => ({ ...done, id: i === 0 ? it.id : `${it.id}-${Math.random().toString(36).slice(2, 7)}`, w: r.wu ?? 0, h: r.hu ?? 0, qty: r.qty })));
   };
@@ -413,6 +413,14 @@ function ItemSheet({ start, d, onSave, onClose, onDelete }: {
         <span className="min-w-0 flex-1 text-right text-lg font-extrabold tabnum">{rate && area ? inr(rate * area) : ""}</span>
       </div>
 
+      {it.type && (
+        <>
+          <div className="mb-2 mt-5 text-[15px] font-bold">Glass ya colour alag hai? <span className="text-xs font-semibold" style={{ color: "var(--ink-3)" }}>optional</span></div>
+          <input aria-label="Glass, colour or other details of this item" value={it.note ?? ""} onChange={(e) => setIt((p) => ({ ...p, note: e.target.value.slice(0, 80) }))}
+            placeholder="e.g. 12 mm toughened glass, black" className="dim-input w-full px-3 py-2.5 text-base" />
+        </>
+      )}
+
       {!ok && <p className="mt-5 text-center text-xs font-semibold" style={{ color: "var(--ink-3)" }}>Choose {todo.join(", ")}</p>}
       <button type="button" disabled={!ok} onClick={save} className={`btn-primary ${ok ? "mt-6" : "mt-2"} w-full py-3.5 text-base disabled:opacity-50`}>
         {start.w && filled.length <= 1 ? "Save" : filled.length > 1 ? `Add ${filled.length} sizes to quotation` : "Add to quotation"}
@@ -550,7 +558,7 @@ function StageCard({ q, total, shopName, onStage, onList }: {
 export default function QuotePage() {
   const [ready, setReady] = useState(false);
   const [shop, setShop] = useState<ShopProfile>({ name: "" });
-  const [d, setD] = useState<QuoteDefaults>({ rates: {}, gst: false, includes: [], terms: "" });
+  const [d, setD] = useState<QuoteDefaults>({ rates: {}, gst: false, includes: [], excludes: [], terms: "", advance: 0, validDays: 0 });
   const [all, setAll] = useState<SavedQuote[]>([]);
   const [cur, setCur] = useState<SavedQuote | null>(null);
   /** a saved quotation opens to be seen (and sent); Edit turns it into the form */
@@ -572,8 +580,8 @@ export default function QuotePage() {
     // reloaded on a quotation opened from the list: the same one again
     const open = window.history.state?.quote as { id: string; view: boolean } | undefined;
     const again = open && qs.find((q) => q.id === open.id);
-    if (again) { setCur(again); setViewing(open.view); }
-    else if (asked) { setCur(asked); setViewing(true); base.current = "view"; }
+    if (again) { setCur(settle(again)); setViewing(open.view); }
+    else if (asked) { setCur(settle(asked)); setViewing(true); base.current = "view"; }
     else if (!qs.length) { setCur(newQuote()); base.current = "form"; }
     setReady(true);
     /* eslint-enable react-hooks/set-state-in-effect */
@@ -582,7 +590,7 @@ export default function QuotePage() {
   const openQuote = (q: SavedQuote, view: boolean) => {
     const st = window.history.state ?? {};
     window.history.pushState({ ...st, quote: { id: q.id, view, depth: (st.quote?.depth ?? 0) + 1 } }, "");
-    setCur(q); setViewing(view);
+    setCur(settle(q)); setViewing(view);
     window.scrollTo({ top: 0 });
   };
   const toQuotes = () => { setAll(loadQuotes()); setCur(null); setViewing(false); };
@@ -634,7 +642,7 @@ export default function QuotePage() {
         {(() => {
           // what the quotations brought in this month — the reason to send them
           const now = new Date(), month = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
-          const totalOf = (q: SavedQuote) => quoteTotals({ ...quickPricing(q.items, d.rates), extras: q.job.extras, discount: q.job.discount, gst: d.gst }).grand;
+          const totalOf = (q: SavedQuote) => quoteTotals({ ...quickPricing(q.items, d.rates), extras: q.job.extras, discount: q.job.discount, gst: gstOf(q.job, d) }).grand;
           const won = all.filter((q) => stageOf(q) === "won" && q.updated >= month);
           const waiting = all.filter((q) => stageOf(q) === "sent");
           if (!won.length && !waiting.length) return null;
@@ -656,7 +664,7 @@ export default function QuotePage() {
         <div className="mb-1.5 mt-5 px-1 text-xs font-semibold" style={{ color: "var(--ink-3)" }}>Saved</div>
         <div className="card overflow-hidden">
           {all.map((q, i) => {
-            const t = quoteTotals({ ...quickPricing(q.items, d.rates), extras: q.job.extras, discount: q.job.discount, gst: d.gst });
+            const t = quoteTotals({ ...quickPricing(q.items, d.rates), extras: q.job.extras, discount: q.job.discount, gst: gstOf(q.job, d) });
             return (
               <div key={q.id} className="flex items-center gap-2 pr-2" style={i ? { borderTop: "1px solid var(--line)" } : undefined}>
                 <button type="button" onClick={() => openQuote(q, true)} className="min-w-0 flex-1 px-4 py-3 text-left">
@@ -665,7 +673,7 @@ export default function QuotePage() {
                     <StagePill stage={stageOf(q)} />
                   </div>
                   <div className="truncate text-xs tabnum" style={{ color: "var(--ink-3)" }}>
-                    {q.job.no} · {new Date(q.updated).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })} · {q.items.length} item{q.items.length === 1 ? "" : "s"}
+                    {q.job.no}{gstOf(q.job, d) ? " · GST" : ""} · {new Date(q.updated).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })} · {q.items.length} item{q.items.length === 1 ? "" : "s"}
                   </div>
                 </button>
                 <span className="shrink-0 text-sm font-bold tabnum">{inr(t.grand)}</span>
@@ -680,13 +688,13 @@ export default function QuotePage() {
   }
 
   const rows: QuoteFormRow[] = cur.items.map((it) => ({
-    id: it.id, name: quickKind(it), detail: quickDetail(it), size: itemSize(it), unit: it.unit ?? "sqft",
-    drawing: <QuickSketch it={it} size={40} />,
+    id: it.id, name: quickKind(it), detail: quickDetail(it), note: it.note, size: itemSize(it), unit: it.unit ?? "sqft", other: it.type === "other",
+    drawing: <QuickSketch it={it} size={48} />,
     kind: it.id, qty: it.qty, sqft: quickMeasure(it),
   }));
   // every item at its own typed rate
   const itemRates = quickPricing(cur.items, d.rates).rates;
-  const totals = quoteTotals({ lines: rows, rates: itemRates, extras: cur.job.extras, discount: cur.job.discount, gst: d.gst });
+  const totals = quoteTotals({ lines: rows, rates: itemRates, extras: cur.job.extras, discount: cur.job.discount, gst: gstOf(cur.job, d) });
 
   const itemsCard = (
     <div className="card overflow-hidden">
@@ -709,7 +717,7 @@ export default function QuotePage() {
               <span className="min-w-0 flex-1">
                 <ItemName name={quickKind(first)} onSave={(name) => renameGroup(g.rows.map((x) => x.index), name)} />
                 <span className="block text-xs" style={{ color: "var(--ink-3)" }}>
-                  {[quickDetail(first), rate ? `₹${rate}/${unitShort(first.unit)}` : ""].filter(Boolean).join(" · ") || " "}
+                  {[quickDetail(first), first.note, rate ? `₹${rate}/${unitShort(first.unit)}` : ""].filter(Boolean).join(" · ") || " "}
                 </span>
               </span>
               <button type="button" onClick={() => setEdit({ item: first, isNew: false })} className="shrink-0 font-bold tabnum">{missing ? <span style={{ color: "var(--bad)" }}>Add rate</span> : inr(sum)}</button>
@@ -750,7 +758,7 @@ export default function QuotePage() {
   };
   /** the stage changes by itself when the PDF goes out; the shop marks won / lost */
   const setStage = (stage: Stage) => setCur((c) => (c ? { ...c, stage, updated: Date.now() } : c));
-  const onSent = () => setCur((c) => (c ? { ...c, stage: stageOf(c) === "draft" ? "sent" : stageOf(c), sentAt: Date.now(), updated: Date.now() } : c));
+  const onSent = () => setCur((c) => (c ? { ...c, stage: stageOf(c) === "draft" ? "sent" : stageOf(c), sentAt: Date.now(), updated: Date.now(), job: asSent(c.job, d) } : c));
   /** its material list: open the one made, or start one from these sizes */
   const canList = cur.items.some((it) => it.type !== "other" && it.w && it.h);
   const toList = () => {
@@ -813,9 +821,9 @@ export default function QuotePage() {
               let next = at < 0 ? [...p, ...list] : [...p.slice(0, at), ...list, ...p.slice(at + 1)];
               // a new name goes on every size of that item, so it stays one item
               const old = at < 0 ? undefined : p[at];
-              if (old && (old.label ?? "") !== (list[0].label ?? "")) {
-                const key = `${quickKind(old)}|${quickDetail(old)}`;
-                next = next.map((x) => (`${quickKind(x)}|${quickDetail(x)}` === key ? { ...x, label: list[0].label } : x));
+              if (old && ((old.label ?? "") !== (list[0].label ?? "") || (old.note ?? "") !== (list[0].note ?? ""))) {
+                const keyOf = (x: QuickItem) => `${quickKind(x)}|${quickDetail(x)}|${x.note ?? ""}`, key = keyOf(old);
+                next = next.map((x) => (keyOf(x) === key ? { ...x, label: list[0].label, note: list[0].note } : x));
               }
               return next;
             });

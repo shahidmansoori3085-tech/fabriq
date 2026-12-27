@@ -115,7 +115,7 @@ const PARTS: { n: string; h: string; lead: string; points: string[]; why: string
     n: "05", h: "Quotation pehle, kaam aapka",
     lead: "A clean quotation on your own letterhead while the customer is still deciding.",
     points: [
-      "Rate by sq ft, running ft or piece; GST, discount, fitting and transport; your terms.",
+      "Two kinds: a GST quotation with GSTIN, HSN/SAC and tax, or a simple one without GST. Rate by sq ft, running ft or piece.",
       "Each quotation shows where it stands: Draft, Sent, Won.",
       "A won quotation becomes the material list without typing the sizes again.",
     ],

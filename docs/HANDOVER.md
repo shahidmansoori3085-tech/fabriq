@@ -297,6 +297,16 @@ Prefer letting GitHub run them (`check.yml` runs on every non-main branch push).
 - 37 mm taken out of the app (founder, 2026-11-14): Ample 37 stays in code, not offered.
 - Slim interlock never adds an interlock clip (checked on every system). With "slim", the meeting side is the slim: Ample 29 → 41289; Ample 25 / 37 and Eleanor 29 ask for the slim section and do not guess its glass width.
 
+## 9b. Quotation (2026-12-27)
+
+- Two kinds, chosen on top of the form and kept with each quotation (`QuoteJob.gst`): **GST quotation** and **Without GST**. One page component draws both (`components/quote-doc.tsx`).
+- **GST:** needs the shop's GSTIN (`lib/gst.ts` checks its 15th character; without a good one it cannot be sent, because an unregistered shop may not charge GST, CGST Act s.32). Site in another state than the GSTIN = one IGST, else CGST + SGST (UTGST in territories without an assembly). SAC 9954 with fitting, HSN 7610 for windows, doors and partitions without it, empty for other loose items; the shop can type its own.
+- **Without GST:** no tax words, no GSTIN, and one line "GST is not included in this price."
+- Advance % and validity are settings (`advance`, `validDays`); the two old term lines turn into them in `loadDefaults`.
+- `asSent` freezes the date, kind and terms when the PDF goes out; `settingsOf` = the shop's usual settings with the quotation's own over them.
+- Bank and UPI live in the shop (`fabriq_shop`.bank), so they are saved online with it.
+- PDF: `trueText` and `keepEnd` in `lib/pdf.ts` are used by the quotation only.
+
 ## 10. Backlog (highest value first)
 
 1. **Founder's review of the private preview.** Fix whatever he reports.
