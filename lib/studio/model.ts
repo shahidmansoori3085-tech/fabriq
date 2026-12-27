@@ -40,6 +40,8 @@ export interface SizeCase {
   /** added after dividing, µm. null = not known yet — cutting is blocked. */
   add: Um | null;
   evidence: Evidence;
+  /** the shop's own rule for one window type only (Window settings, "only this type") */
+  own?: boolean;
 }
 
 export interface SizeDef {

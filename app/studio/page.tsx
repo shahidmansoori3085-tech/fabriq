@@ -10,7 +10,7 @@ import { TEMPLATES, LIBRARY_PROFILES, WINDOW_SYSTEMS, OFFERED } from "../../lib/
 import {
   loadLibrary, saveLibrary, copyTemplate, newId, exportLibrary, importLibrary, type StudioLibrary,
 } from "../../lib/studio/store";
-import { noMaker, type StudioUnit } from "../../lib/studio/format";
+import { layoutLabel, noMaker, type StudioUnit } from "../../lib/studio/format";
 import StudioEditor, { nextStep } from "../../components/studio-editor";
 import { SectionTitle, backIfFromApp, dropClosedSheets } from "../../components/studio-ui";
 import { findProfile } from "../../lib/studio/store";
@@ -206,7 +206,7 @@ export default function StudioPage() {
             <Link href="/" onClick={backIfFromApp} className="text-sm font-semibold" style={{ color: "var(--ink-3)" }}>← FabriQ</Link>
           </header>
           <h1 className="mt-4 text-[28px] font-bold leading-tight tracking-tight">Window settings</h1>
-          <p className="mt-1 text-sm" style={{ color: "var(--ink-3)" }}>Series kholein, cut sizes dekhein ya badlein.</p>
+          <p className="mt-1 text-sm" style={{ color: "var(--ink-3)" }}>Har window ka cut formula yahan hai. Kholein, dekhein, aur apne hisaab se badlein.</p>
 
           {KIND_ORDER.map(([kind, label]) => {
             const rows = WINDOW_SYSTEMS.filter((w) => w.kind === kind);
@@ -223,10 +223,12 @@ export default function StudioPage() {
                         className="flex w-full items-center gap-3 px-3 py-2.5 text-left">
                         <span className="w-[72px] shrink-0"><Thumb sys={mine ?? t} lib={lib} /></span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate font-bold">{t.name}</span>
-                          {mine && <span className="mt-0.5 block text-xs font-semibold" style={{ color: "var(--accent)" }}>Aapke hisaab se</span>}
+                          <span className="block font-bold leading-tight">{t.name}</span>
+                          <span className="mt-0.5 block text-xs" style={{ color: "var(--ink-3)" }}>
+                            {t.layouts.map((l) => layoutLabel(t, l.tracks)).join(" · ")}{mine && <b style={{ color: "var(--accent)" }}> · Aapka formula</b>}
+                          </span>
                         </span>
-                        <span aria-hidden style={{ color: "var(--ink-3)" }}>›</span>
+                        <span className="shrink-0 text-[13px] font-bold" style={{ color: "var(--accent)" }}>Formula ›</span>
                       </button>
                     );
                   })}

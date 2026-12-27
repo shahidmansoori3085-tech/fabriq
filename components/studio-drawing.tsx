@@ -11,11 +11,13 @@ export type Pick = { type: "part"; id: string } | { type: "shutter"; index: numb
 
 const pts = (poly: Pt[]) => poly.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
 
-export default function WindowDrawing({ g, unit, pick, onPick, compact, labels, infill }: {
+export default function WindowDrawing({ g, unit, pick, onPick, compact, labels, infill, lit }: {
   g: WindowGeo; unit: StudioUnit; pick: Pick; onPick?: (p: Pick) => void; compact?: boolean;
   /** each pipe's name and cut (part id → { name: "Handle", value: "46″ 3s" }), written beside the
    *  window with an arrow to the pipe, like a shop drawing (founder 2026-11-18) */
   labels?: Record<string, { name: string; value: string; inside?: string }>;
+  /** more pieces lit with the picked one (all the pipes of one cut) */
+  lit?: string[];
   /** glass / mesh size written on the panes */
   infill?: string;
 }) {
@@ -25,7 +27,7 @@ export default function WindowDrawing({ g, unit, pick, onPick, compact, labels, 
   const fs = compact ? 0 : big / 21;          // label size, mm
   const pad = compact ? big * 0.02 : big * (labels ? 0.24 : 0.17);
   const vb = `${-pad} ${-pad} ${W + 2 * pad} ${H + 2 * pad + (compact ? 0 : fs * 1.6)}`;
-  const isPart = (m: Member) => pick?.type === "part" && pick.id === m.partId;
+  const isPart = (m: Member) => (pick?.type === "part" && pick.id === m.partId) || !!lit?.includes(m.partId);
   const isShutter = (i: number) => pick?.type === "shutter" && pick.index === i;
   const tap = (p: Pick) => onPick && ((e: React.MouseEvent) => { e.stopPropagation(); onPick(p); });
   const id = (s: string) => `${s}-${uid}`;

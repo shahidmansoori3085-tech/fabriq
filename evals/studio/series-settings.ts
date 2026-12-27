@@ -8,7 +8,7 @@ const store = new Map<string, string>();
 
 import { TEMPLATES, WINDOW_SYSTEMS, withJoint } from "../../lib/studio/templates";
 import { computeSizes, type StudioJob } from "../../lib/studio/evaluate";
-import { alsoMoves, changeCut, cutRows } from "../../lib/studio/cut-rows";
+import { alsoMoves, changeCut, cutRows, formulaText, typesMoved, typesOf, typesText } from "../../lib/studio/cut-rows";
 import { fixedChoices, meetChoices, rememberWay, setWay, usualWay, wayOf } from "../../lib/studio/ways";
 import { sizeNote, sizeWords } from "../../lib/engine/size-words";
 import { parseSizeIn, UM_PER_SUT, inches } from "../../lib/engine/units";
@@ -69,6 +69,38 @@ setWay("domal-27", "opening", { fix: true, pick: "66" });
 rememberWay("domal-27", "opening", "50");
 check(usualWay("domal-27", "opening") === "50" && !wayOf("domal-27", "opening")?.fix, "an answer once set in Settings gives way to the last one given");
 check(usualWay("euro-27", "opening") === undefined, "each series keeps its own answers");
+
+// the formula written beside a cut is the one it is cut by, and a rule for one type stays on that type
+{
+  const lbl = (rs: ReturnType<typeof cutRows>, l: string) => rs.find((r) => r.label === l)!;
+  const j = (mix: string, tracks = 3): StudioJob => ({ id: "a", W: inches(60), H: inches(48), qty: 1, tracks, mix });
+  const r = cutRows(d27, d27, j("GGJ"));
+  check(formulaText(lbl(r, "Shutter height").rule, "in") === "Height − 2″ 5s" && formulaText(lbl(r, "Shutter width").rule, "in") === "Width ÷ 2" && formulaText(lbl(r, "Glass width").rule, "in") === "Shutter width − 4″", "Domal 27 formulas as a shop says them");
+  for (const w of WINDOW_SYSTEMS) {
+    const std = withJoint(TEMPLATES.find((t) => t.id === w.id)!);
+    for (const t of typesOf(std)) {
+      const job = { ...j(t.mix, t.tracks) }, rows = cutRows(std, std, job), name = `${w.id} ${t.tracks} ${t.mix}`;
+      for (const x of rows) {
+        if (x.value === null) continue;
+        check(x.rule.raw !== null && Math.abs(x.rule.raw + (x.rule.add ?? 0) - x.value) <= 1 && !x.own, `${name}: ${x.label} formula makes its cut`);
+        const all = changeCut(std, x, x.value - UM_PER_SUT, job), one = changeCut(std, x, x.value - UM_PER_SUT, job, undefined, "type");
+        const onAll = typesMoved(std, all, x, job), onOne = typesMoved(std, one, x, job);
+        check(onAll.some((k) => k.tracks === t.tracks && k.mix === t.mix) && typesText(std, onAll).length > 0, `${name}: ${x.label} for all includes this one`);
+        check(onOne.length > 0 && onOne.every((k) => k.tracks === t.tracks && (std.family === "casement" || k.mix === t.mix)), `${name}: ${x.label} only on this type`);
+        const now = cutRows(one, std, job).find((k) => k.pieces[0]?.ids[0] === x.pieces[0]?.ids[0] && k.label === x.label);
+        check(now?.value === x.value - UM_PER_SUT && !!now.own, `${name}: ${x.label} of this type is the size typed`);
+        // the same type on another size, and back on the common rule again
+        const big = { ...job, W: inches(83), H: inches(57) };
+        const b0 = cutRows(std, std, big).find((k) => k.label === x.label)!, b1 = cutRows(one, std, big).find((k) => k.label === x.label)!;
+        check(b1.value === b0.value! - UM_PER_SUT, `${name}: ${x.label} of this type on another size`);
+        if (now) {
+          const back = changeCut(one, now, x.value, job, undefined, "all");
+          check(typesMoved(std, back, x, job).length === 0 && !cutRows(back, std, job).some((k) => k.own), `${name}: ${x.label} back to one rule for all`);
+        }
+      }
+    }
+  }
+}
 
 // the words under the box
 for (const [raw, unit, text] of [["5.5", "ft", "5 ft 5 inch"], ["4.6.2", "ft", "4 ft 6 inch 2 sut"], ["5", "ft", "5 ft"], ["5.", "ft", "5 ft"], ["3.10", "ft", "3 ft 10 inch"], ["3.1", "ft", "3 ft 1 inch"], ["54", "ft", "4 ft 6 inch"], ["45.4", "in", "45 inch 4 sut"], ["1372", "mm", "4 ft 6 inch"]] as const) {
