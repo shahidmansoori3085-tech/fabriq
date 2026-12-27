@@ -2,14 +2,14 @@
  * How a shop makes a window series (founder 2026-12-23). Every series is made in two or three
  * ways: 50% or 66% opening, an interlock clip or a slim interlock… The add flow asks every one of
  * them on every window (founder 2026-12-26: "har baar aaye sawal"; before that an answer could be
- * fixed and its question skipped). What the shop answered last, or set in Settings, is only the
- * answer already marked when its question comes.
+ * fixed and its question skipped). What the shop answered last is only the answer already marked
+ * when its question comes. Settings has none of these questions since 2026-12-27.
  */
 import type { StudioSystem } from "./model";
 import { evaluate } from "./evaluate";
 
 const KEY = "fabriq.ways.v1";
-/** `fix`: set in Settings as the usual answer; else it is the last one given. Both are asked. */
+/** `fix`: was set in Settings, when Settings had these questions; now only the last answer counts. */
 export interface WayMemo { fix: boolean; pick: string }
 type AllWays = Record<string, Record<string, WayMemo>>;
 const readAll = (): AllWays => {
@@ -19,10 +19,11 @@ const writeAll = (v: AllWays) => { try { localStorage.setItem(KEY, JSON.stringif
 /** The ways of the two Normal 18 shutter pipes are one question, kept under this name. */
 export const NORMAL = "bombay";
 export function wayOf(base: string, id: string): WayMemo | undefined { return readAll()[base]?.[id]; }
-/** The answer marked when the question comes: the one set in Settings, else the last one given. */
+/** The answer marked when the question comes: the last one given. */
 export const usualWay = (base: string, id: string): string | undefined => wayOf(base, id)?.pick;
-/** An answer given while adding a window: marked next time, unless Settings has its own. */
-export function rememberWay(base: string, id: string, pick: string): void { if (!wayOf(base, id)?.fix) setWay(base, id, { fix: false, pick }); }
+/** An answer given while adding a window: marked next time. It also replaces one once set in Settings,
+ *  which nothing could change any more. */
+export function rememberWay(base: string, id: string, pick: string): void { setWay(base, id, { fix: false, pick }); }
 export function setWay(base: string, id: string, memo: WayMemo): void { const all = readAll(); writeAll({ ...all, [base]: { ...all[base], [id]: memo } }); }
 export function clearWays(base: string): void { const all = readAll(); delete all[base]; writeAll(all); }
 

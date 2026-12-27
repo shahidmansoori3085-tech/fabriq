@@ -1,9 +1,10 @@
 "use client";
 /**
- * Settings of one window series (founder 2026-12-23): how the shop makes it, and its cut sizes.
- * Two things only. Every question the add flow asks about how it is made is here with all its
- * answers, the usual one marked (it comes marked on every window); a cut is changed by typing its size.
- * Sections are not changed here: that only confused shops.
+ * Settings of one window series: its cut sizes and its hardware (founder 2026-12-23; the questions
+ * went 2026-12-27: every one of them is asked while adding a window, so here they were only clutter).
+ * A cut is changed by typing its size. Sections are not changed here: that only confused shops.
+ * One choice stays, as a plain line: which interlock patti, on the two series that have more than
+ * one, because nothing else in the app asks it.
  */
 import { useMemo, useRef, useState } from "react";
 import type { StudioSystem } from "@/lib/studio/model";
@@ -12,31 +13,21 @@ import { sizeWords } from "@/lib/engine/size-words";
 import { jobVars, matches, type StudioJob } from "@/lib/studio/evaluate";
 import { windowGeometry } from "@/lib/studio/geometry";
 import { alsoMoves, changeCut, cutRows, type CutRow } from "@/lib/studio/cut-rows";
-import { NORMAL, canShare, fixedChoices, glassOf, meetChoices, otherSwitches, setWay, wayOf } from "@/lib/studio/ways";
+import { canShare, fixedChoices, glassOf, wayOf } from "@/lib/studio/ways";
 import { TEMPLATES, withJoint } from "@/lib/studio/templates";
 import { studioSystem } from "@/lib/studio/runtime";
 import { findProfile, type StudioLibrary } from "@/lib/studio/store";
 import { fmtDelta, fmtLen, layoutLabel, mixText, whenText, type StudioUnit } from "@/lib/studio/format";
 import { shapeOf } from "@/lib/studio/shapes";
-import { CheckWindow, checkQuestions, type Group } from "@/components/check-window";
 import StudioThumb, { MiniSection } from "@/components/studio-thumb";
-import SectionSketch from "@/components/section-sketch";
 import WindowDrawing, { type Pick } from "@/components/studio-drawing";
-import OpeningPic from "@/components/opening-pic";
 import { SizeNote } from "@/components/size-note";
 import { HardwareSetup } from "@/components/hardware-panel";
 import { hwGroups, savedSet, saveSet, standardSet } from "@/lib/hardware";
 import { buildJobItem } from "@/lib/engine/quick-item";
-import { sameZSections } from "@/lib/studio/z-cuts";
-import { Seg, SectionTitle, Sheet } from "@/components/studio-ui";
+import { Seg, Sheet } from "@/components/studio-ui";
 
-interface Option { key: string; title: string; sub?: string; pic?: React.ReactNode }
-interface Way {
-  id: string; question: string; options: Option[];
-  /** where its answer is kept: with the shop's fixed answers, in the series itself (never asked), or on the check pages */
-  kind: "ask" | "always" | "check";
-  base: string; pick?: string; fixed: boolean; answer?: string; group?: Group;
-}
+interface Choice { id: string; pick: string; options: { key: string; title: string; pic?: React.ReactNode }[] }
 
 const Chevron = () => (
   <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="M9 6l6 6-6 6" /></svg>
@@ -45,14 +36,12 @@ const len = (um: Um | null, unit: StudioUnit) => (um === null ? "Not set" : fmtL
 /** Closer than half a sut is the same size. */
 const same = (a: Um | null, b: Um | null) => a !== null && b !== null && Math.abs(a - b) < UM_PER_SUT / 4;
 
-export function SeriesPage({ base, lib, unit, onUnit, onSave, onReload, onReset, onBack }: {
+export function SeriesPage({ base, lib, unit, onUnit, onSave, onReset, onBack }: {
   /** the built-in series: "domal-27" */
   base: string;
   lib: StudioLibrary; unit: StudioUnit; onUnit: (u: StudioUnit) => void;
   /** the changed series: the shop's own copy is made only now */
   onSave: (next: StudioSystem) => void;
-  /** a check question saved the series itself */
-  onReload: () => void;
   onReset: () => void; onBack: () => void;
 }) {
   const std = useMemo(() => withJoint(TEMPLATES.find((t) => t.id === base)!), [base]);
@@ -62,9 +51,9 @@ export function SeriesPage({ base, lib, unit, onUnit, onSave, onReload, onReset,
   const lay3 = sys.layouts.find((l) => l.tracks === 3) ?? sys.layouts[0];
   const [win, setWin] = useState<{ W: Um; H: Um; tracks: number; mix: string; sw: Record<string, string> }>(
     () => ({ W: inches(60), H: inches(48), tracks: lay3.tracks, mix: lay3.mixes[0], sw: {} }));
-  /** bumped when an answer is saved, so the lists read it again */
+  /** bumped when the hardware or a reset is saved, so the page reads it again */
   const [, setSaved] = useState(0);
-  const [way, setWayOpen] = useState<Way | null>(null);
+  const [choosing, setChoosing] = useState<Choice | null>(null);
   const [cut, setCut] = useState<string | null>(null);
   const [sizing, setSizing] = useState(false);
   const [hardware, setHardware] = useState(false);
@@ -84,52 +73,15 @@ export function SeriesPage({ base, lib, unit, onUnit, onSave, onReload, onReset,
   const row = rows.find((r) => r.id === cut);
   const shapePic = (id: string) => { const s = shapeOf(findProfile(lib, id)); return s && <span key={id} className="h-10 w-10"><MiniSection s={s} /></span>; };
 
-  /* —— how it is made: every question the add flow asks —— */
-  const ways: Way[] = [];
-  const ask = (id: string, question: string, options: Option[], wb = base) => {
-    const m = wayOf(wb, id);
-    ways.push({ id, question, options, kind: "ask", base: wb, pick: m?.pick, fixed: options.some((o) => o.key === m?.pick), answer: options.find((o) => o.key === m?.pick)?.title });
-  };
-  const handlePic = (id: string) => {
-    const t = TEMPLATES.find((x) => x.id === id);
-    return <SectionSketch p={findProfile(lib, t?.parts.find((p) => p.place === "sash-lock")?.profile.at(-1)?.id ?? "")} tracks={2} plain />;
-  };
-  if (base === "normal-18" || base === "normal-18-60") ask("section", "Shutter kis pipe ka banega?", [
-    { key: "normal-18", title: "1½″ × ¾″", pic: handlePic("normal-18") }, { key: "normal-18-60", title: "2½″ × ¾″", pic: handlePic("normal-18-60") },
-  ], NORMAL);
-  if (base === "z-40" && sameZSections(sys, std)) ask("zProfile", "Z section kaunsa lagega?", [{ key: "light", title: "Small 40×40" }, { key: "heavy", title: "Big 40×55" }]);
-  for (const x of otherSwitches(sys)) ask(`opt:${x.id}`, x.label, x.options.map((o) => ({ key: o.value, title: o.label })));
-  if (canShare(sys) && sys.layouts.some((l) => l.mixes.some((m) => glassOf(m) >= 3))) ask("opening", "3 glass wali window kitni khulegi?", [
-    { key: "50", title: "50% opening", sub: "Har shutter = window ka ½", pic: <OpeningPic share={false} /> },
-    { key: "66", title: "66% opening", sub: "Har shutter = window ka ⅓", pic: <OpeningPic share /> },
-  ]);
-  const wayMix = lay3.mixes.find((m) => glassOf(m) >= 2 && m.includes("J")) ?? lay3.mixes[0];
-  const sides = meetChoices(sys, String(lay3.tracks), wayMix, {});
-  if (sides.length > 1) ask("meet", "Shutter me interlock wali side kya lagega?", sides.map((c) => ({
-    key: c.key, title: c.title, pic: <span className="flex h-full items-center justify-center gap-1">{c.pics.map(shapePic)}</span>,
-  })));
-  const fixedAll = fixedChoices(sys, base, String(lay3.tracks), wayMix, {}, "[]");
-  const checkJob: StudioJob = { id: "C", W: inches(60), H: inches(48), qty: 1, tracks: lay3.tracks, mix: wayMix, switches: fixedAll.sw, perShutter: JSON.parse(fixedAll.per) as Record<string, string>[] };
-  if (sys.family !== "casement") for (const q of checkQuestions(sys, base, lib, checkJob))
-    ways.push({ id: `check:${q.group}`, question: q.question, options: [], kind: "check", base, group: q.group, fixed: true, answer: q.answer });
-  // choices kept in the series and never asked while adding a window
-  const always = sys.switches.filter((x) => x.options.length > 1 && (x.id === "joint" || x.id === "sash"
-    || (x.id.startsWith("pick_") && x.id !== "pick_shutterMeet" && sys.parts.some((p) => x.id === `pick_${p.id}` && p.enabled !== false && matches(p.when, vars)))));
-  for (const x of always) ways.push({
-    id: x.id, kind: "always", base, fixed: true, pick: x.default, answer: x.options.find((o) => o.value === x.default)?.label,
-    question: x.id === "joint" ? "Track ka corner kaise katega?" : x.id === "sash" ? "Shutter ka corner kaise katega?" : "Interlock patti kaunsi lagegi?",
-    options: x.options.map((o) => ({ key: o.value, title: o.label.split(" — ")[1] ?? o.label, pic: x.id.startsWith("pick_") ? shapePic(o.value) : undefined })),
-  });
+  // the interlock patti: kept in the series, never asked while adding a window
+  const patti: Choice[] = sys.switches.filter((x) => x.options.length > 1 && x.id.startsWith("pick_") && x.id !== "pick_shutterMeet"
+    && sys.parts.some((p) => x.id === `pick_${p.id}` && p.enabled !== false && matches(p.when, vars)))
+    .map((x) => ({ id: x.id, pick: x.default, options: x.options.map((o) => ({ key: o.value, title: o.label.split(" — ")[1] ?? o.label, pic: shapePic(o.value) })) }));
+  const sampleMix = lay3.mixes.find((m) => glassOf(m) >= 2 && m.includes("J")) ?? lay3.mixes[0];
 
   // the same hardware set a job's Hardware tab uses, counted here for one sample window
-  const hw = hwGroups([buildJobItem(1, "window", inches(60), inches(48), 1, base === "z-40" ? { system: "z_section" } : { system: `studio:${base}`, tracks: String(lay3.tracks), mix: wayMix })])[0];
+  const hw = hwGroups([buildJobItem(1, "window", inches(60), inches(48), 1, base === "z-40" ? { system: "z_section" } : { system: `studio:${base}`, tracks: String(lay3.tracks), mix: sampleMix })])[0];
   const hwList = savedSet(hw.key) ?? standardSet(hw);
-
-  const saveWay = (w: Way, pick: string) => {
-    if (w.kind === "always") { if (pick !== w.pick) onSave({ ...sys, switches: sys.switches.map((x) => (x.id === w.id ? { ...x, default: pick } : x)) }); }
-    else setWay(w.base, w.id, { fix: true, pick });
-    setWayOpen(null); setSaved((n) => n + 1);
-  };
 
   return (
     <div>
@@ -141,25 +93,6 @@ export function SeriesPage({ base, lib, unit, onUnit, onSave, onReload, onReset,
           <span className="mt-0.5 block text-sm" style={{ color: "var(--ink-3)" }}>{sys.layouts.map((l) => layoutLabel(sys, l.tracks)).join(" · ")}</span>
         </span>
       </div>
-
-      {ways.length > 0 && <>
-        <SectionTitle>Kaise banti hai</SectionTitle>
-        <div className="card overflow-hidden">
-          {ways.map((w, i) => (
-            <button key={w.id} type="button" onClick={() => setWayOpen(w)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-[var(--surface-2)]"
-              style={i ? { borderTop: "1px solid var(--line)" } : undefined}>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-semibold leading-snug">{w.question}</span>
-                <span className="mt-0.5 block text-[13px]" style={{ color: w.fixed ? "var(--accent)" : "var(--ink-3)", fontWeight: w.fixed ? 600 : 400 }}>
-                  {w.fixed ? w.answer : "Abhi chuna nahi"}
-                </span>
-              </span>
-              <Chevron />
-            </button>
-          ))}
-        </div>
-        <p className="mt-2 px-1 text-[13px]" style={{ color: "var(--ink-3)" }}>Ye sawaal har window par aate hain. Yahan ka jawab pehle se chuna milega.</p>
-      </>}
 
       <div ref={cuts} id="cuts" className="mt-7 flex items-center justify-between gap-3" style={{ scrollMarginTop: 12 }}>
         <h3 className="text-[13px] font-bold uppercase tracking-wide" style={{ color: "var(--ink-3)" }}>Cut sizes</h3>
@@ -203,6 +136,15 @@ export function SeriesPage({ base, lib, unit, onUnit, onSave, onReload, onReset,
         })}
       </div>
 
+      {patti.map((c) => (
+        <button key={c.id} type="button" onClick={() => setChoosing(c)} className="card mt-5 flex w-full items-center gap-3 px-4 py-3.5 text-left">
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold">Interlock patti</span>
+            <span className="block truncate text-xs" style={{ color: "var(--ink-3)" }}>{c.options.find((o) => o.key === c.pick)?.title}</span>
+          </span>
+          <Chevron />
+        </button>
+      ))}
       <button type="button" onClick={() => setHardware(true)} className="card mt-5 flex w-full items-center gap-3 px-4 py-3.5 text-left">
         <span className="min-w-0 flex-1">
           <span className="block text-[15px] font-semibold">Hardware</span>
@@ -212,17 +154,15 @@ export function SeriesPage({ base, lib, unit, onUnit, onSave, onReload, onReset,
       </button>
       {mine && (
         <button type="button" className="mt-4 w-full py-3 text-sm font-semibold" style={{ color: "var(--ink-3)" }}
-          onClick={() => { if (window.confirm(`${std.name}: cut sizes aur banane ka tarika FabriQ ke standard par aa jayenge.\n\nPurane jobs nahi badlenge.`)) { onReset(); setSaved((n) => n + 1); } }}>
+          onClick={() => { if (window.confirm(`${std.name}: cut sizes FabriQ ke standard par aa jayenge.\n\nPurane jobs nahi badlenge.`)) { onReset(); setSaved((n) => n + 1); } }}>
           Reset to standard
         </button>
       )}
 
-      {way && (way.kind === "check" ? (
-        <Sheet title={way.question} onClose={() => setWayOpen(null)}>
-          <CheckWindow only={way.group} sys={sys} base={base} tracks={checkJob.tracks} mix={checkJob.mix} switches={checkJob.switches ?? {}} perShutter={checkJob.perShutter}
-            onDone={() => { setWayOpen(null); setSaved((n) => n + 1); onReload(); }} />
-        </Sheet>
-      ) : <WaySheet way={way} onSave={(pick) => saveWay(way, pick)} onClose={() => setWayOpen(null)} />)}
+      {choosing && <ChoiceSheet choice={choosing} onClose={() => setChoosing(null)} onSave={(pick) => {
+        if (pick !== choosing.pick) onSave({ ...sys, switches: sys.switches.map((x) => (x.id === choosing.id ? { ...x, default: pick } : x)) });
+        setChoosing(null);
+      }} />}
 
       {row && <CutSheet key={row.id} row={row} rows={rows} sys={sys} std={std} job={job} unit={unit === "mm" ? "mm" : "in"}
         scope={row.partial ? whenText(sys, sys.sizes.find((s) => s.id === row.id)?.cases.find((c) => matches(c.when, vars))?.when) : ""}
@@ -236,29 +176,21 @@ export function SeriesPage({ base, lib, unit, onUnit, onSave, onReload, onReset,
   );
 }
 
-/** One question with all its answers: the one that comes already marked on every window. */
-function WaySheet({ way, onSave, onClose }: { way: Way; onSave: (pick: string) => void; onClose: () => void }) {
-  const [pick, setPick] = useState(way.pick ?? "");
+/** Which interlock patti this series takes, by its picture. */
+function ChoiceSheet({ choice, onSave, onClose }: { choice: Choice; onSave: (pick: string) => void; onClose: () => void }) {
+  const [pick, setPick] = useState(choice.pick);
   return (
-    <Sheet title={way.question} onClose={onClose}>
-      <div className="flex flex-col gap-2" role="radiogroup" aria-label={way.question}>
-        {way.options.map((o) => {
-          const on = pick === o.key;
-          return (
-            <button key={o.key} type="button" role="radio" aria-checked={on} onClick={() => setPick(o.key)}
-              className={`chip flex min-h-[60px] w-full items-center gap-4 px-4 py-2.5 text-left ${on ? "selected" : ""}`}>
-              {o.pic && <span className="grid h-14 w-24 shrink-0 place-items-center overflow-hidden">{o.pic}</span>}
-              <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-bold leading-tight" style={{ color: "var(--ink)" }}>{o.title}</span>
-                {o.sub && <span className="mt-0.5 block text-xs font-normal" style={{ color: "var(--ink-3)" }}>{o.sub}</span>}
-              </span>
-            </button>
-          );
-        })}
+    <Sheet title="Interlock patti" onClose={onClose}>
+      <div className="flex flex-col gap-2" role="radiogroup" aria-label="Interlock patti">
+        {choice.options.map((o) => (
+          <button key={o.key} type="button" role="radio" aria-checked={pick === o.key} onClick={() => setPick(o.key)}
+            className={`chip flex min-h-[60px] w-full items-center gap-4 px-4 py-2.5 text-left ${pick === o.key ? "selected" : ""}`}>
+            {o.pic && <span className="grid h-14 w-24 shrink-0 place-items-center overflow-hidden">{o.pic}</span>}
+            <span className="min-w-0 flex-1 text-[15px] font-bold leading-tight" style={{ color: "var(--ink)" }}>{o.title}</span>
+          </button>
+        ))}
       </div>
-      <button type="button" className="btn-primary mt-4 w-full py-3.5 text-base" disabled={!pick} onClick={() => onSave(pick)}>
-        {!pick ? "Ek tarika chunein" : "Save"}
-      </button>
+      <button type="button" className="btn-primary mt-4 w-full py-3.5 text-base" onClick={() => onSave(pick)}>Save</button>
     </Sheet>
   );
 }
@@ -344,7 +276,7 @@ function WindowSheet({ sys, win, onSave, onClose }: {
     </div>
   );
   return (
-    <Sheet title="Kis window ke cut dekhne hain?" onClose={onClose}>
+    <Sheet title="Window size" onClose={onClose}>
       <Seg value={unit} options={[{ value: "ft", label: "Feet" }, { value: "in", label: "Inch" }, { value: "mm", label: "MM" }]} onChange={(u) => {
         if (W) setW(formatSizeIn(W, u));
         if (H) setH(formatSizeIn(H, u));

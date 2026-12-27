@@ -172,7 +172,7 @@ export default function StudioPage() {
     <main className="mx-auto w-full max-w-xl flex-1 px-4 pb-32 pt-3">
       {series ? (
         <SeriesPage key={series} base={series} lib={lib} unit={unit} onUnit={changeUnit}
-          onSave={(next) => putSeries(series, next)} onReload={() => setLib(loadLibrary())}
+          onSave={(next) => putSeries(series, next)}
           onReset={() => resetSeries(series)} onBack={() => go({ kind: "home" })} />
       ) : current ? (
         <StudioEditor key={current.id + (view.kind === "system" ? view.tab ?? "" : "")} startTab={view.kind === "system" ? view.tab : undefined} sys={current} lib={lib} unit={unit} onUnit={changeUnit} onChange={putSystem} onAddProfile={addProfile}
@@ -206,7 +206,7 @@ export default function StudioPage() {
             <Link href="/" onClick={backIfFromApp} className="text-sm font-semibold" style={{ color: "var(--ink-3)" }}>← FabriQ</Link>
           </header>
           <h1 className="mt-4 text-[28px] font-bold leading-tight tracking-tight">Window settings</h1>
-          <p className="mt-1 text-sm" style={{ color: "var(--ink-3)" }}>Series kholein: banane ka tarika aur cut sizes set karein.</p>
+          <p className="mt-1 text-sm" style={{ color: "var(--ink-3)" }}>Series kholein, cut sizes dekhein ya badlein.</p>
 
           {KIND_ORDER.map(([kind, label]) => {
             const rows = WINDOW_SYSTEMS.filter((w) => w.kind === kind);

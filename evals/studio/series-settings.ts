@@ -67,7 +67,7 @@ rememberWay("domal-27", "opening", "50");
 check(usualWay("domal-27", "opening") === "50", "a new answer is the one marked next");
 setWay("domal-27", "opening", { fix: true, pick: "66" });
 rememberWay("domal-27", "opening", "50");
-check(usualWay("domal-27", "opening") === "66" && !!wayOf("domal-27", "opening")?.fix, "one window's answer does not change Settings");
+check(usualWay("domal-27", "opening") === "50" && !wayOf("domal-27", "opening")?.fix, "an answer once set in Settings gives way to the last one given");
 check(usualWay("euro-27", "opening") === undefined, "each series keeps its own answers");
 
 // the words under the box

@@ -121,7 +121,7 @@ function questionOf(variants: Variant[], at: Page, mix: string): string {
   return `Shutter ${n} (${mix[at.index] === "S" ? "sheet" : "glass"}) me yahi section lagte hain?`;
 }
 
-/** Every question this series really asks on this window, with the shop's answer: for Settings. */
+/** Every question this series really asks on this window, with the shop's answer. */
 export function checkQuestions(sys: StudioSystem, base: string, lib: StudioLibrary, job: StudioJob): { group: Group; question: string; answer: string }[] {
   const t = TEMPLATES.find((x) => x.id === base);
   const ctx: Ctx = { draft: withJoint(structuredClone(sys)), tpl: t && withJoint(t), lib, job, mix: job.mix, perShutter: job.perShutter };
@@ -148,11 +148,9 @@ function withLast(sys: StudioSystem, base: string, lib: StudioLibrary, job: Stud
   return draft;
 }
 
-export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutter, once, only, page: pageAt, onPage, onQuestion, onDone }: {
+export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutter, once, page: pageAt, onPage, onQuestion, onDone }: {
   /** which of its pages shows, and the tap to the next: the flow keeps each as a page of its own, so Back goes one at a time */
   page?: number; onPage?: (n: number) => void;
-  /** just this one question, opened from Settings */
-  only?: Group;
   /** the question this page asks, for the page heading (founder 2026-11-25) */
   onQuestion?: (q: string) => void;
   /** each shutter's own picks (a small slim interlock on one shutter, a big one on the next) */
@@ -197,7 +195,7 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
   const every: Page[] = [{ kind: "frame" }, ...[...mix].map((_, i) => ({ kind: "shutter" as const, index: i }))];
   // only pages that ask something, and only what is not fixed (founder 2026-12-23: a page with
   // nothing to choose, one per shutter, was only in the way)
-  const asking = every.filter((p) => { const g = groupOf(p); return !!g && variantsFor(p).length > 0 && (!only || g === only); });
+  const asking = every.filter((p) => { const g = groupOf(p); return !!g && variantsFor(p).length > 0; });
   const pages = asking.length ? asking : every.slice(0, 1);
   const at = pages[Math.min(page, pages.length - 1)];
   const last = page >= pages.length - 1;
@@ -205,7 +203,7 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
   const variants = variantsFor(at);
   const question = questionOf(variants, at, mix);
   useEffect(() => { onQuestion?.(question); }, [question, onQuestion]);
-  const next = only ? "Save" : last ? "Next: naap daaliye" : "Next";
+  const next = last ? "Next: naap daaliye" : "Next";
 
   /** the pieces drawn on this page */
   const pieces = (s: StudioSystem): PartDef[] => at.kind === "frame"
@@ -347,10 +345,10 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
   return (
     <div className="flex flex-col gap-3">
       {once && <p className="px-1 text-[13px]" style={{ color: "var(--ink-3)" }}>Sirf is window ke liye</p>}
-      {!only && <div className="flex items-baseline justify-between">
+      <div className="flex items-baseline justify-between">
         <h2 className="text-[19px] font-bold">{title}</h2>
         {pages.length > 1 && <span className="text-xs font-semibold" style={{ color: "var(--ink-3)" }}>{page + 1} of {pages.length}</span>}
-      </div>}
+      </div>
       {variants.length > 0 && (
         <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={title}>
           {variants.map((v) => {

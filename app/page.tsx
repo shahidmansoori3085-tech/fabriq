@@ -3461,7 +3461,7 @@ function SettingsModal({ shop, onSave, onClose }: {
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-[15px] font-bold">Window settings</span>
-            <span className="block text-xs" style={{ color: "var(--ink-3)" }}>Banane ka tarika aur cut sizes</span>
+            <span className="block text-xs" style={{ color: "var(--ink-3)" }}>Har series ke cut sizes</span>
           </span>
           <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
         </a>
