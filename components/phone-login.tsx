@@ -6,10 +6,32 @@
  * (components/login-gate.tsx) and /admin; the lg-* styles are in app/globals.css.
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { ConfirmationResult } from "firebase/auth";
 import { sendCode, confirmCode, LoginError } from "@/lib/cloud/firebase";
 import { cleanMobile } from "@/lib/cloud/mobile";
 import { markNews } from "@/lib/track";
+
+/**
+ * A code on its way. The person leaves for the SMS app to read it, and many phones load this page
+ * again on the way back (little memory): it must open on the code boxes, not ask for the number
+ * and send another code (founder 2026-12-27: three people gave up there in one afternoon).
+ */
+const WAITING = "fabriq.login.code";
+const VALID_MS = 10 * 60 * 1000;
+interface Waiting { mobile: string; sent: string; at: number }
+function waiting(): Waiting | null {
+  try {
+    const w = JSON.parse(localStorage.getItem(WAITING) ?? "null") as Waiting | null;
+    return w?.sent && Date.now() - w.at < VALID_MS ? w : null;
+  } catch { return null; }
+}
+function keepWaiting(w: Omit<Waiting, "at"> | null) {
+  try { if (w) localStorage.setItem(WAITING, JSON.stringify({ ...w, at: Date.now() })); else localStorage.removeItem(WAITING); } catch { /* storage blocked: as before */ }
+}
+/** seconds until "Send code again" */
+function againIn(w: Waiting | null): number {
+  return w ? Math.max(0, 30 - Math.round((Date.now() - w.at) / 1000)) : 0;
+}
+export const codeOnItsWay = () => !!waiting();
 
 const spaced = (d: string) => (d.length > 5 ? `${d.slice(0, 5)} ${d.slice(5)}` : d);
 
@@ -20,12 +42,13 @@ export function PhoneLogin({ onIn, onPass, onSent, foot }: {
   onPass?: () => void;
   foot?: ReactNode;
 }) {
-  const [num, setNum] = useState("");
+  const [was] = useState(waiting);
+  const [num, setNum] = useState(was?.mobile ?? "");
   const [code, setCode] = useState("");
-  const [sent, setSent] = useState<ConfirmationResult | null>(null);
+  const [sent, setSent] = useState<string | null>(was?.sent ?? null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<{ text: string; service: boolean } | null>(null);
-  const [wait, setWait] = useState(0);
+  const [wait, setWait] = useState(() => againIn(was));
   /** where Firebase's invisible bot check sits: always on the page, whatever the step */
   const bot = useRef<HTMLDivElement>(null);
   const mobile = cleanMobile(num);
@@ -45,14 +68,14 @@ export function PhoneLogin({ onIn, onPass, onSent, foot }: {
   const send = async () => {
     if (!mobile || busy) return;
     setBusy(true); setErr(null);
-    try { setSent(await sendCode(mobile, bot.current!)); setCode(""); setWait(30); markNews("login", "sent"); onSent?.(); }
+    try { const id = await sendCode(mobile, bot.current!); keepWaiting({ mobile, sent: id }); setSent(id); setCode(""); setWait(30); markNews("login", "sent"); onSent?.(); }
     catch (e) { fail(e); }
     finally { setBusy(false); }
   };
   const check = async (c: string) => {
     if (!sent || c.length !== 6 || busy) return;
     setBusy(true); setErr(null);
-    try { await confirmCode(sent, c); markNews("login", "in"); onIn(mobile ?? ""); }
+    try { await confirmCode(sent, c); keepWaiting(null); markNews("login", "in"); onIn(mobile ?? ""); }
     catch (e) { fail(e); setCode(""); }
     finally { setBusy(false); }
   };
@@ -84,7 +107,7 @@ export function PhoneLogin({ onIn, onPass, onSent, foot }: {
           <h1 className="text-[27px] font-extrabold leading-tight tracking-tight">SMS ka code daaliye</h1>
           <p className="mt-1.5 text-[15px]" style={{ color: "var(--ink-3)" }}>
             Sent to <b className="tabnum" style={{ color: "var(--ink)" }}>+91 {spaced(mobile ?? "")}</b>
-            <button type="button" className="-my-2 ml-1 px-2 py-2 font-bold" style={{ color: "var(--accent)" }} onClick={() => { setSent(null); setErr(null); }}>Change</button>
+            <button type="button" className="-my-2 ml-1 px-2 py-2 font-bold" style={{ color: "var(--accent)" }} onClick={() => { keepWaiting(null); setSent(null); setErr(null); }}>Change</button>
           </p>
           {/* one real field over six boxes, so the phone can fill the whole code from the SMS */}
           <div className={`relative mt-6 ${err ? "lg-no" : ""}`}>

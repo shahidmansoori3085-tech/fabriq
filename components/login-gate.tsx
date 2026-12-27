@@ -20,11 +20,16 @@ import { currentUser, enter, myShop, profileDone, saveProfile, touchLogin } from
 import { isIn, mayEnter, setIn, setPass } from "@/lib/cloud/local";
 import { loadShop } from "@/lib/shop";
 import { markNews } from "@/lib/track";
-import { PhoneLogin } from "@/components/phone-login";
+import { PhoneLogin, codeOnItsWay } from "@/components/phone-login";
+import { openJob, useInApp } from "@/components/open-in-browser";
+import { chromeLink, isAndroid } from "@/lib/inapp";
 import { AppClips, preloadClips } from "@/components/app-clips";
 import { CityInput } from "@/components/city-input";
 
 const GATED = new Set(["/", "/quote", "/studio"]);
+
+/** this visit: log in inside the app that opened the link */
+const HERE = "fabriq.login.here";
 
 type View = "checking" | "phone" | "details" | "retry" | "opening" | "open";
 
@@ -35,6 +40,9 @@ export function LoginGate() {
   const [msg, setMsg] = useState("");
   const [d, setD] = useState({ person: "", firm: "", city: "" });
   const root = useRef<HTMLDivElement>(null);
+  const inApp = useInApp();
+  /** chose to log in inside Instagram all the same */
+  const [here, setHere] = useState(() => { try { return typeof window !== "undefined" && sessionStorage.getItem(HERE) === "1"; } catch { return false; } });
 
   /** Someone is logged in: straight into the app, or their details first. */
   const go = async (fresh: boolean) => {
@@ -110,7 +118,17 @@ export function LoginGate() {
         <div className="lg-sheet relative -mt-7 flex min-h-[372px] flex-col rounded-t-[28px] bg-white px-6 pt-8 lg:mt-0 lg:w-[480px] lg:justify-center lg:rounded-none lg:px-12"
           style={{ paddingBottom: "calc(24px + env(safe-area-inset-bottom))" }}>
           <div className="mx-auto w-full max-w-[440px]">
-          {v === "phone" && (
+          {v === "phone" && inApp && !here && isAndroid() && !codeOnItsWay() && (
+            /* inside Instagram: Chrome first, or the login has to be done again there (it keeps its own storage) */
+            <div className="lg-in">
+              <h1 className="text-[27px] font-extrabold leading-tight tracking-tight">Chrome me kholein</h1>
+              <p className="mt-1.5 text-[15px] leading-relaxed" style={{ color: "var(--ink-3)" }}>Login ek hi baar hoga, aur PDF bhejna aur app install karna bhi wahin chalega.</p>
+              <a href={chromeLink(openJob())} className="lg-btn mt-6">Open in Chrome</a>
+              <button type="button" onClick={() => { try { sessionStorage.setItem(HERE, "1"); } catch { /* this page only */ } setHere(true); }}
+                className="mt-2 h-12 w-full text-[15px] font-bold" style={{ color: "var(--ink-2)" }}>Yahin login karein</button>
+            </div>
+          )}
+          {v === "phone" && !(inApp && !here && isAndroid() && !codeOnItsWay()) && (
             <PhoneLogin onSent={preloadClips} onIn={() => void go(true)} onPass={() => { setPass(); setV("open"); }} foot={
               <p className="mt-5 text-center text-[12.5px] leading-relaxed" style={{ color: "var(--ink-3)" }}>
                 By continuing you agree to our <Link href="/privacy" className="font-semibold underline underline-offset-2" style={{ color: "var(--ink-2)" }}>privacy terms</Link>.

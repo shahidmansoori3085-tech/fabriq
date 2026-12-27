@@ -7,8 +7,8 @@
  */
 import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
 import {
-  getAuth, RecaptchaVerifier, signInWithPhoneNumber,
-  signOut as fbSignOut, type Auth, type ConfirmationResult, type User,
+  getAuth, PhoneAuthProvider, RecaptchaVerifier, signInWithCredential, signInWithPhoneNumber,
+  signOut as fbSignOut, type Auth, type User,
 } from "firebase/auth";
 
 const CONFIG = {
@@ -56,15 +56,16 @@ function loginError(e: unknown): LoginError {
 let verifier: RecaptchaVerifier | null = null;
 
 /** Send the SMS code to an Indian mobile number (10 digits). Firebase's invisible
- *  bot check goes inside `holder`, in a fresh element each time (it cannot be drawn twice in one). */
-export async function sendCode(mobile10: string, holder: HTMLElement): Promise<ConfirmationResult> {
+ *  bot check goes inside `holder`, in a fresh element each time (it cannot be drawn twice in one).
+ *  Returns what the code is checked against: plain text, so it can outlive the page. */
+export async function sendCode(mobile10: string, holder: HTMLElement): Promise<string> {
   const a = fbAuth(); if (!a) throw new Error("Login is not set up yet.");
   verifier?.clear();
   const spot = document.createElement("div");
   holder.replaceChildren(spot);
   verifier = new RecaptchaVerifier(a, spot, { size: "invisible" });
   try {
-    return await signInWithPhoneNumber(a, `+91${mobile10}`, verifier);
+    return (await signInWithPhoneNumber(a, `+91${mobile10}`, verifier)).verificationId;
   } catch (e) {
     verifier.clear();
     verifier = null;
@@ -72,10 +73,11 @@ export async function sendCode(mobile10: string, holder: HTMLElement): Promise<C
   }
 }
 
-/** Check the code the person typed. */
-export async function confirmCode(c: ConfirmationResult, code: string): Promise<User> {
+/** Check the code the person typed, against what sendCode returned. */
+export async function confirmCode(sent: string, code: string): Promise<User> {
+  const a = fbAuth(); if (!a) throw new Error("Login is not set up yet.");
   try {
-    return (await c.confirm(code)).user;
+    return (await signInWithCredential(a, PhoneAuthProvider.credential(sent, code))).user;
   } catch (e) {
     throw loginError(e);
   }

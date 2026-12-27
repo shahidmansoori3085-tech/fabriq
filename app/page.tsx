@@ -1045,6 +1045,8 @@ function JobScreen({
         const r = await fetch(`/version.json?t=${Date.now()}`, { cache: "no-store" });
         const { build } = (await r.json()) as { build?: string };
         if (build && build !== BUILD_ID) {
+          // a login under way (back from reading the SMS) is not interrupted either: the next check does it
+          if (document.documentElement.classList.contains("fq-gate")) return;
           if (inFlow.current) setNewVersion(true); else window.location.reload();
         }
       } catch { /* offline: keep working */ } finally { busy = false; }
