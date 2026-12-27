@@ -148,7 +148,9 @@ function withLast(sys: StudioSystem, base: string, lib: StudioLibrary, job: Stud
   return draft;
 }
 
-export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutter, once, only, onQuestion, onDone }: {
+export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutter, once, only, page: pageAt, onPage, onQuestion, onDone }: {
+  /** which of its pages shows, and the tap to the next: the flow keeps each as a page of its own, so Back goes one at a time */
+  page?: number; onPage?: (n: number) => void;
   /** just this one question, opened from Settings */
   only?: Group;
   /** the question this page asks, for the page heading (founder 2026-11-25) */
@@ -169,7 +171,7 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
   const [lib] = useState<StudioLibrary>(() => loadLibrary());
   const [draft, setDraft] = useState<StudioSystem>(() =>
     withLast(start, base, loadLibrary(), { id: "C", W: inches(60), H: inches(48), qty: 1, tracks, mix, switches, perShutter: perShutter?.length ? perShutter : undefined }));
-  const [page, setPage] = useState(0);
+  const page = pageAt ?? 0;
   const tpl = useMemo(() => { const t = TEMPLATES.find((x) => x.id === base); return t ? withJoint(t) : undefined; }, [base]);
 
   // a sample window of this layout, to draw it (the sizes come on the next step)
@@ -376,8 +378,7 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
         </div>
       )}
       <div className="flex gap-2">
-        {page > 0 && <button type="button" className="btn-ghost px-4 py-3.5 text-sm" onClick={() => setPage((p) => p - 1)}>Back</button>}
-        <button type="button" className="btn-primary flex-1 py-3.5 text-base" onClick={() => (last ? finish() : setPage((p) => p + 1))}>
+        <button type="button" className="btn-primary flex-1 py-3.5 text-base" onClick={() => (last ? finish() : onPage?.(page + 1))}>
           {next}
         </button>
       </div>

@@ -21,6 +21,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { loadQuotes } from "@/lib/quote";
 import { loadShop } from "@/lib/shop";
+import { useBackClose } from "@/components/studio-ui";
 import { isReturning, markNews } from "@/lib/track";
 
 const SEEN_KEY = "fabriq.news.quote.v1";
@@ -68,6 +69,7 @@ const T_ROW = 500, T_ROW_GAP = 380, T_TOTAL = 1300, T_SENT = 2500, T_REPLY = 340
 function Popup({ shopName, onClose }: { shopName: string; onClose: () => void }) {
   const total = useCountUp(TOTAL, T_TOTAL + 150, 850);
   const later = () => { markNews("quote", "later"); onClose(); };
+  useBackClose(later);
   const laterRef = useRef(later);
   useEffect(() => { laterRef.current = later; });
   useEffect(() => {

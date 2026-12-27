@@ -13,7 +13,7 @@ import { partLabel, alternativesOf } from "@/lib/studio/edit";
 import { ruleText, sectionTitle, layoutLabel, mixText, whenText } from "@/lib/studio/format";
 import { getSection } from "@/lib/engine/sections";
 import { formatFtInSut } from "@/lib/engine/units";
-import { Sheet } from "@/components/studio-ui";
+import { Sheet, useBackClose } from "@/components/studio-ui";
 import StudioThumb, { MiniSection } from "@/components/studio-thumb";
 import { pipeText } from "@/lib/engine/pipe";
 import { SectionProfile } from "@/components/section-profiles";
@@ -23,6 +23,24 @@ import { SectionProfile } from "@/components/section-profiles";
  * above everything), so the next card or a card's own edge never hides it;
  * near the bottom of the screen it opens upwards.
  */
+function OpenMenu({ at, items, onClose }: { at: { right: number; top?: number; bottom?: number }; items: { label: string; onClick: () => void }[]; onClose: () => void }) {
+  const leave = useBackClose(onClose);
+  return (
+    <>
+      {/* a tap anywhere else only closes the menu (nothing under it is pressed) */}
+      <div aria-hidden className="fixed inset-0 z-[59]" onClick={(e) => { e.stopPropagation(); onClose(); }} onTouchMove={onClose} />
+      <div role="menu" className="card fixed z-[60] w-44 overflow-hidden p-1"
+        style={{ boxShadow: "var(--shadow-lg)", right: at.right, top: at.top, bottom: at.bottom }}>
+        {items.map((it) => (
+          <button key={it.label} role="menuitem" type="button"
+            className="block w-full rounded-md px-3 py-2.5 text-left text-sm font-semibold hover:bg-[var(--surface-2)]"
+            onClick={(e) => { e.stopPropagation(); leave(it.onClick); onClose(); }}>{it.label}</button>
+        ))}
+      </div>
+    </>
+  );
+}
+
 export function DotsMenu({ items, label = "More" }: { items: { label: string; onClick: () => void }[]; label?: string }) {
   const [at, setAt] = useState<{ right: number; top?: number; bottom?: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -48,19 +66,7 @@ export function DotsMenu({ items, label = "More" }: { items: { label: string; on
       <button ref={btn} type="button" aria-label={label} aria-haspopup="menu" aria-expanded={open}
         onClick={(e) => { e.stopPropagation(); toggle(); }}
         className="grid h-10 w-10 place-items-center rounded-lg text-xl font-bold leading-none" style={{ color: "var(--ink-3)" }}>⋯</button>
-      {/* a tap anywhere else only closes the menu (nothing under it is pressed) */}
-      {at && <div aria-hidden className="fixed inset-0 z-[59]" onClick={(e) => { e.stopPropagation(); setAt(null); }}
-        onTouchMove={() => setAt(null)} />}
-      {at && (
-        <div role="menu" className="card fixed z-[60] w-44 overflow-hidden p-1"
-          style={{ boxShadow: "var(--shadow-lg)", right: at.right, top: at.top, bottom: at.bottom }}>
-          {items.map((it) => (
-            <button key={it.label} role="menuitem" type="button"
-              className="block w-full rounded-md px-3 py-2.5 text-left text-sm font-semibold hover:bg-[var(--surface-2)]"
-              onClick={(e) => { e.stopPropagation(); setAt(null); it.onClick(); }}>{it.label}</button>
-          ))}
-        </div>
-      )}
+      {at && <OpenMenu at={at} items={items} onClose={() => setAt(null)} />}
     </div>
   );
 }

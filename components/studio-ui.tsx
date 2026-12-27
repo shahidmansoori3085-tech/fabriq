@@ -1,36 +1,67 @@
 "use client";
 /** Small shared pieces for the System Studio screens. */
-import { useEffect, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, type ReactNode } from "react";
 
 /**
- * The phone's back button closes what is open (a sheet) instead of leaving the page:
- * an entry is added to the history while it is open, and taken off when it closes.
+ * The phone's back button closes what is open (a sheet, a menu, a popup) instead of leaving the
+ * page: an entry is added to the history while it is open, and taken off when it closes.
+ * Returns `leave(then)`: close it from a button that also goes somewhere — `then` runs once its
+ * entry is off the history, so the two never cross.
  */
-export function useBackClose(onClose: () => void) {
+export function useBackClose(onClose: () => void): (then?: () => void) => void {
   const close = useRef(onClose);
   useEffect(() => { close.current = onClose; });
+  const me = useRef({ key: "", pushed: false, gone: false });
   useEffect(() => {
-    const key = Math.random().toString(36).slice(2);
-    let pushed = false, popped = false;
+    const own = { key: Math.random().toString(36).slice(2), pushed: false, gone: false };
+    me.current = own;
     // pushed a moment later, so a quick mount / unmount (development) leaves no entry behind
     // every open sheet is listed in the entry, so closing a sheet on top (one step back) never closes
     // the one under it: a sheet closes only when the entry no longer lists it
     const t = window.setTimeout(() => {
+      // a popup that came by itself before any tap: Chrome passes over the page under such an
+      // entry, and Back would close the app
+      if (own.gone || navigator.userActivation?.hasBeenActive === false) return;
       const st = window.history.state ?? {};
-      window.history.pushState({ ...st, sheet: key, sheets: [...((st.sheets as string[] | undefined) ?? []), key] }, "");
-      pushed = true;
+      window.history.pushState({ ...st, sheet: own.key, sheets: [...((st.sheets as string[] | undefined) ?? []), own.key] }, "");
+      own.pushed = true;
     }, 0);
     const onPop = () => {
       const open = (window.history.state?.sheets as string[] | undefined) ?? [];
-      if (pushed && !open.includes(key) && !popped) { popped = true; close.current(); }
+      if (own.pushed && !open.includes(own.key) && !own.gone) { own.gone = true; close.current(); }
     };
     window.addEventListener("popstate", onPop);
     return () => {
       window.clearTimeout(t);
       window.removeEventListener("popstate", onPop);
-      if (pushed && !popped && window.history.state?.sheet === key) window.history.back();
+      if (own.pushed && !own.gone && window.history.state?.sheet === own.key) { own.gone = true; window.history.back(); }
     };
   }, []);
+  return useCallback((then?: () => void) => {
+    const own = me.current;
+    const onIt = own.pushed && !own.gone && window.history.state?.sheet === own.key;
+    own.gone = true;
+    if (!onIt) { then?.(); return; }
+    if (then) window.addEventListener("popstate", () => then(), { once: true });
+    window.history.back();
+  }, []);
+}
+
+/** After a reload (the phone does one by itself) nothing is open any more: step off the entries of
+ *  the sheets that were, or Back there would seem to do nothing. */
+export function dropClosedSheets(): void {
+  const n = ((window.history.state?.sheets as string[] | undefined) ?? []).length;
+  if (n) window.history.go(-n);
+}
+
+/** "← Home" on a page opened from the app: really back, so the phone's Back does not bring the page up again. */
+export function backIfFromApp(e: { preventDefault: () => void }): void {
+  try {
+    const from = new URL(document.referrer);
+    if (from.origin !== window.location.origin || from.pathname === window.location.pathname || window.history.length < 2) return;
+    e.preventDefault();
+    window.history.back();
+  } catch { /* opened by itself: the link goes home */ }
 }
 
 export type Tone = "good" | "glass" | "warn" | "bad" | "plain";

@@ -12,7 +12,7 @@ import {
 } from "../../lib/studio/store";
 import { noMaker, type StudioUnit } from "../../lib/studio/format";
 import StudioEditor, { nextStep } from "../../components/studio-editor";
-import { SectionTitle } from "../../components/studio-ui";
+import { SectionTitle, backIfFromApp, dropClosedSheets } from "../../components/studio-ui";
 import { findProfile } from "../../lib/studio/store";
 import { markSystem, markCutMoves } from "../../lib/track";
 import { cutMoves } from "../../lib/studio/cut-diff";
@@ -44,6 +44,7 @@ export default function StudioPage() {
   useEffect(() => {
     const onPop = () => setView((window.history.state?.studio as View | undefined) ?? { kind: "home" });
     window.addEventListener("popstate", onPop);
+    dropClosedSheets();
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
@@ -202,7 +203,7 @@ export default function StudioPage() {
       ) : (
         <>
           <header className="flex items-center justify-between gap-2">
-            <Link href="/" className="text-sm font-semibold" style={{ color: "var(--ink-3)" }}>← FabriQ</Link>
+            <Link href="/" onClick={backIfFromApp} className="text-sm font-semibold" style={{ color: "var(--ink-3)" }}>← FabriQ</Link>
           </header>
           <h1 className="mt-4 text-[28px] font-bold leading-tight tracking-tight">Window settings</h1>
           <p className="mt-1 text-sm" style={{ color: "var(--ink-3)" }}>Series kholein: banane ka tarika aur cut sizes set karein.</p>

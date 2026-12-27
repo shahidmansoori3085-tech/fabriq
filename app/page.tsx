@@ -46,7 +46,7 @@ import { OrderSend, type OrderRow } from "@/components/order-edit";
 import { getSection, setJobBarLengths, jobBarLengths, jobMeta, usualBarFt } from "@/lib/engine/sections";
 import { PIPE_MAX_FT, pipeMark, pipeText } from "@/lib/engine/pipe";
 import { PipeLength } from "@/components/pipe-length";
-import { Sheet } from "@/components/studio-ui";
+import { Sheet, dropClosedSheets } from "@/components/studio-ui";
 import { reviewEstimate } from "@/lib/engine/review";
 import type {
   JobItem, MaterialList, OpeningType, PackedBar, CutPiece, ReviewFinding,
@@ -505,7 +505,9 @@ export default function FabriQ() {
       setItems(open.items);
       setJobName(open.customer ?? "");
       // reloaded on the results: stay there, so Back still leads to the sizes
-      if (window.history.state?.fabriq === "result") setView("result");
+      // (known to the Back handler at once: it may be asked before the next render)
+      hasItems.current = open.items.length > 0;
+      if (window.history.state?.fabriq === "result") { setView("result"); viewNow.current = "result"; }
     }
     if (window.history.state?.fabriq === "cost") setCosting(true);
     // The demo never opens by itself: the fabricator came to work (often from
@@ -557,6 +559,7 @@ export default function FabriQ() {
       setView(window.history.state?.fabriq === "result" ? "result" : "job");
     };
     window.addEventListener("popstate", onPop);
+    dropClosedSheets();
     return () => window.removeEventListener("popstate", onPop);
   }, []);
   const openSettings = () => {
@@ -981,6 +984,15 @@ function fixedPart(type: OpeningType, o: Opts): string | null {
   return null;
 }
 
+const atKey = (step: string, toPart = 0, page = 0) => `${step}/${toPart}/${page}`;
+/** The add flow as it was, kept for a reload the phone does by itself. */
+const FLOW_KEY = "fabriq.flow.v1";
+interface KeptFlow {
+  flow: { step: StepId; editing: string | null; start: StepId };
+  type: OpeningType; o: Opts; rows: SizeRow[]; editDims: { w: string; h: string; wu: Um; hu: Um } | null;
+  seenPart: number; skip: StepId[]; tracks?: string; carry: string | null;
+}
+
 function JobScreen({
   items, shopName, jobName, onJobName, onAdd, onReplace, onRemove, onDone, onSettings, onDemo,
   recent, onOpenRecent, onRemoveRecent, onHome, costing, onCosting, carry, onCarryDone, onCarryClose,
@@ -1084,6 +1096,11 @@ function JobScreen({
    * entry that pushes without a tap as skippable, and the next Back then
    * jumped straight out of the app. */
   const flowOpen = useRef(false);
+  /** which of the check pages shows (the frame, the glass shutter, the wire mesh shutter) */
+  const [checkPage, setCheckPage] = useState(0);
+  /** the page showing, so a Back that only closed a menu over it is told from one that moves */
+  const shownAt = useRef("");
+  useEffect(() => { shownAt.current = flow ? atKey(flow.step, part, checkPage) : ""; }, [flow, part, checkPage]);
   const closing = useRef(false);
   useEffect(() => { flowOpen.current = !!flow; }, [flow]);
   useEffect(() => {
@@ -1093,8 +1110,11 @@ function JobScreen({
         // a step of an add flow that is no longer open (left over from before
         // a reload) — nothing to show, so Back goes on past it
         if (!flowOpen.current) { window.history.back(); return; }
+        // a menu or sheet over this same page closed: nothing moves
+        if (shownAt.current === atKey(st.step, st.part, st.page)) return;
         setFlow((f) => (f ? { ...f, step: st.step } : f));
         setPart(st.part ?? 0);
+        setCheckPage(st.page ?? 0);
         window.scrollTo({ top: 0 });
         return;
       }
@@ -1107,6 +1127,7 @@ function JobScreen({
   }, []);
   const openFlow = (step: StepId, editing: string | null = null) => {
     window.history.pushState({ fabriq: "add", step, part: 0, depth: 1 }, "");
+    setCheckPage(0);
     setFlow({ step, editing, start: step });
     window.scrollTo({ top: 0 });
   };
@@ -1132,9 +1153,10 @@ function JobScreen({
   /** what was answered comes marked on the next window (it is asked again: founder 2026-12-26) */
   const keepWay = (base: string | null, id: string, pick: string) => { if (base && !flow?.editing) rememberWay(base, id, pick); };
   /** Forward to a screen — a new history entry, pushed by the tap that asked for it. */
-  const go = (step: StepId, toPart: number = part) => {
+  const go = (step: StepId, toPart: number = part, page = 0) => {
     const depth = (window.history.state?.fabriq === "add" ? window.history.state.depth ?? 1 : 0) + 1;
-    window.history.pushState({ fabriq: "add", step, part: toPart, depth }, "");
+    window.history.pushState({ fabriq: "add", step, part: toPart, page, depth }, "");
+    setCheckPage(page);
     setFlow((f) => (f ? { ...f, step } : f));
     window.scrollTo({ top: 0 });
   };
@@ -1318,6 +1340,32 @@ function JobScreen({
     if (!window.history.state?.fabriq) window.history.pushState({ fabriq: "guard" }, "");
     openFlow(stepsFor(g.type, next)[1]);
   };
+  /* A phone reloads the page by itself (back from WhatsApp or a call, little memory left). The flow
+   * comes back on the same question with everything typed, and Back works on from there. */
+  const kept = useRef(false);
+  useEffect(() => {
+    const st = window.history.state;
+    try {
+      const v = st?.fabriq === "add" ? JSON.parse(sessionStorage.getItem(FLOW_KEY) ?? "null") as KeptFlow | null : null;
+      if (!v) { sessionStorage.removeItem(FLOW_KEY); return; }
+      setAnswered(new Set(v.skip), v.tracks);
+      carryKey.current = v.carry;
+      /* eslint-disable react-hooks/set-state-in-effect -- storage exists only in the browser: read once */
+      setType(v.type); setO({ ...DEFAULT_OPTS, ...v.o }); setRows(v.rows); setEditDims(v.editDims);
+      setPart(st.part ?? 0); setSeenPart(v.seenPart); setCheckPage(st.page ?? 0);
+      setFlow({ ...v.flow, step: st.step });
+      /* eslint-enable react-hooks/set-state-in-effect */
+    } catch { /* storage blocked: the flow starts again */ }
+  }, []);
+  useEffect(() => {
+    // the first run is the one above, still reading
+    if (!kept.current) { kept.current = true; return; }
+    try {
+      if (!flow) sessionStorage.removeItem(FLOW_KEY);
+      else sessionStorage.setItem(FLOW_KEY, JSON.stringify({ flow, type, o, rows, editDims, seenPart, skip: [...answered.skip], tracks: answered.tracks, carry: carryKey.current } satisfies KeptFlow));
+    } catch { /* storage blocked */ }
+  }, [flow, type, o, rows, editDims, seenPart]);
+
   const carryNext = carry?.groups.find((g) => !carry.done.includes(g.key));
   // arriving from a quotation, its first item opens straight away
   const carryStarted = useRef(false);
@@ -1876,7 +1924,7 @@ function JobScreen({
           if (!b || !sys) return null;
           return (
             <CheckWindow key={`${o.sys}-${o.tracks}-${o.mix}`} sys={sys} base={b} tracks={parseInt(o.tracks, 10) || 2} mix={o.mix}
-              switches={o.sys.startsWith("studio:") ? parseSw(o.studioSw) : {}} once onQuestion={setCheckQ}
+              switches={o.sys.startsWith("studio:") ? parseSw(o.studioSw) : {}} once page={checkPage} onPage={(n) => go("check", part, n)} onQuestion={setCheckQ}
               perShutter={o.sys.startsWith("studio:") ? (() => { try { return JSON.parse(o.studioPer) as Record<string, string>[]; } catch { return []; } })() : []}
               onDone={(sysId, own) => {
                 // straight on to the size: the steps may have just dropped "check" (choices saved)

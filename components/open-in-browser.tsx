@@ -4,6 +4,7 @@
  * Inside Instagram's browser a PDF cannot leave the phone and the app cannot
  * be installed. These send the fabricator on to Chrome with the open job.
  */
+import { useBackClose } from "@/components/studio-ui";
 import { useEffect, useState } from "react";
 import { chromeLink, inAppBrowser, isAndroid, type CarriedJob, type InApp } from "@/lib/inapp";
 import { loadProjects } from "@/lib/projects";
@@ -30,6 +31,7 @@ export function useInApp(): InApp {
 /** The bottom sheet: one button on Android, the menu steps on iPhone. */
 export function OpenInChromeSheet({ app, what, onClose }: { app: string; what: string; onClose: () => void }) {
   const android = isAndroid();
+  useBackClose(onClose);
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={onClose}>
       <div className="w-full max-w-md rounded-t-2xl p-5 sm:rounded-2xl"

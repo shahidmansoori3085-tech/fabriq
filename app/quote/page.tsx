@@ -10,7 +10,7 @@
  */
 import Link from "next/link";
 import { loadProjects } from "@/lib/projects";
-import { useEffect, useState, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import { loadShop, type ShopProfile } from "@/lib/shop";
 import {
   carryOf, sendCarry, sendOpenJob, stageOf, STAGE_NAME, type Stage,
@@ -19,7 +19,7 @@ import {
 } from "@/lib/quote";
 import { NumBox, QuoteForm, QuoteStep, QuoteView, type QuoteFormRow } from "@/components/quote-form";
 import { groupRows } from "@/components/quote-doc";
-import { Sheet } from "@/components/studio-ui";
+import { Sheet, backIfFromApp, dropClosedSheets } from "@/components/studio-ui";
 import { SizeNote } from "@/components/size-note";
 import { formatFtIn, parseSizeIn, formatSizeIn, type SizeUnit } from "@/lib/engine/units";
 
@@ -196,6 +196,12 @@ function QuickSketch({ it, size = 56 }: { it: Pick<QuickItem, "type" | "tracks" 
 
 /** An item being filled in: nothing is chosen until the shop chooses it (founder 2026-11-30). */
 type Draft = Omit<QuickItem, "type"> & { type?: Kind };
+/** An item being filled in when its sheet was closed (Back pressed by mistake): it opens again as it was. */
+interface Kept { of: string; it: Draft; rate: number; sizes: SizeRow[]; own: boolean; ownOther: boolean }
+const drafts = new Map<"new", Kept>();
+/** what a new item started from (its id differs each time); an item already in the quotation keeps no draft */
+const draftKey = (start: Draft) => (start.w ? "" : JSON.stringify({ ...start, id: "" }));
+const keptFor = (start: Draft) => { const k = drafts.get("new"); return k && k.of === draftKey(start) ? k : null; };
 
 function ItemSheet({ start, d, onSave, onClose, onDelete }: {
   start: Draft;
@@ -206,15 +212,17 @@ function ItemSheet({ start, d, onSave, onClose, onDelete }: {
   onClose: () => void;
   onDelete?: () => void;
 }) {
-  const [it, setIt] = useState<Draft>(start);
+  const [was] = useState(() => keptFor(start));
+  const [it, setIt] = useState<Draft>(was?.it ?? start);
   // the rate is typed for this item; an item being changed (or a size added to one) keeps its own
-  const [rate, setRate] = useState<number>(() => start.rate ?? (start.type && start.w ? d.rates[quickKind({ ...(start as QuickItem), label: undefined })] ?? 0 : 0));
+  const [rate, setRate] = useState<number>(() => was?.rate ?? start.rate ?? (start.type && start.w ? d.rates[quickKind({ ...(start as QuickItem), label: undefined })] ?? 0 : 0));
   const [unit, setUnit] = useState<SizeUnit>(() => readJSON<SizeUnit>(UNIT_KEY, "ft"));
   // many sizes at once (founder 2026-11-29): a new empty line opens under the last filled one
-  const [sizes, setSizes] = useState<SizeRow[]>(() => [{ w: start.w ? formatSizeIn(start.w, unit) : "", h: start.h ? formatSizeIn(start.h, unit) : "", qty: start.qty || 1 }]);
-  const [own, setOwn] = useState(!!start.series && !!start.type && start.type !== "other" && !SERIES[start.type].includes(start.series));
+  const [sizes, setSizes] = useState<SizeRow[]>(() => was?.sizes ?? [{ w: start.w ? formatSizeIn(start.w, unit) : "", h: start.h ? formatSizeIn(start.h, unit) : "", qty: start.qty || 1 }]);
+  const [own, setOwn] = useState(was?.own ?? (!!start.series && !!start.type && start.type !== "other" && !SERIES[start.type].includes(start.series)));
   /** an "Other" item typed by hand rather than picked from the list */
-  const [ownOther, setOwnOther] = useState(start.type === "other" && !!start.name && !isRailing(start.name) && !OTHER_ITEMS.some(([n]) => n === start.name));
+  const [ownOther, setOwnOther] = useState(was?.ownOther ?? (start.type === "other" && !!start.name && !isRailing(start.name) && !OTHER_ITEMS.some(([n]) => n === start.name)));
+  useEffect(() => { if (draftKey(start)) drafts.set("new", { of: draftKey(start), it, rate, sizes, own, ownOther }); }, [start, it, rate, sizes, own, ownOther]);
   /** what the rate is per: chosen, never assumed (founder 2026-11-30) */
   const per = it.unit;
   const needH = per !== "rft";
@@ -261,6 +269,7 @@ function ItemSheet({ start, d, onSave, onClose, onDelete }: {
   const save = () => {
     if (!ok || !it.type) return;
     const done: QuickItem = { ...it, type: it.type, series: it.series.trim(), rate, label: it.label?.trim() || undefined };
+    drafts.clear();
     onSave(filled.map((r, i) => ({ ...done, id: i === 0 ? it.id : `${it.id}-${Math.random().toString(36).slice(2, 7)}`, w: r.wu ?? 0, h: r.hu ?? 0, qty: r.qty })));
   };
   const q = (t: string) => <div className="mb-2 mt-5 text-[15px] font-bold first:mt-0">{t}</div>;
@@ -546,6 +555,8 @@ export default function QuotePage() {
   const [cur, setCur] = useState<SavedQuote | null>(null);
   /** a saved quotation opens to be seen (and sent); Edit turns it into the form */
   const [viewing, setViewing] = useState(false);
+  /** what this page opened on; the others are pages over it, so Back returns to the list, not home */
+  const base = useRef<"list" | "form" | "view">("list");
   const [edit, setEdit] = useState<{ item: Draft; isNew: boolean } | null>(null);
 
   // what this phone saved — read once the page is in the browser
@@ -558,12 +569,36 @@ export default function QuotePage() {
     // opened for one quotation (from its job's Quotation tab)
     const want = new URLSearchParams(window.location.search).get("open");
     const asked = want ? qs.find((q) => q.id === want) : undefined;
-    if (asked) { setCur(asked); setViewing(true); }
-    else if (!qs.length) setCur(newQuote());
+    // reloaded on a quotation opened from the list: the same one again
+    const open = window.history.state?.quote as { id: string; view: boolean } | undefined;
+    const again = open && qs.find((q) => q.id === open.id);
+    if (again) { setCur(again); setViewing(open.view); }
+    else if (asked) { setCur(asked); setViewing(true); base.current = "view"; }
+    else if (!qs.length) { setCur(newQuote()); base.current = "form"; }
     setReady(true);
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
   useEffect(() => { if (ready) saveDefaults(d); }, [d, ready]);
+  const openQuote = (q: SavedQuote, view: boolean) => {
+    const st = window.history.state ?? {};
+    window.history.pushState({ ...st, quote: { id: q.id, view, depth: (st.quote?.depth ?? 0) + 1 } }, "");
+    setCur(q); setViewing(view);
+    window.scrollTo({ top: 0 });
+  };
+  const toQuotes = () => { setAll(loadQuotes()); setCur(null); setViewing(false); };
+  useEffect(() => {
+    const onPop = () => {
+      const at = window.history.state?.quote as { id: string; view: boolean } | undefined;
+      if (at) {
+        setViewing(at.view);
+        setCur((c) => (c?.id === at.id ? c : loadQuotes().find((q) => q.id === at.id) ?? c));
+      } else if (base.current === "list") toQuotes();
+      else setViewing(base.current === "view");
+    };
+    window.addEventListener("popstate", onPop);
+    dropClosedSheets();
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
   // a quotation with something in it is kept
   useEffect(() => {
     if (cur && (cur.items.length || cur.job.customer)) putQuote(cur);
@@ -589,11 +624,11 @@ export default function QuotePage() {
     return (
       <main className="mx-auto w-full max-w-xl flex-1 px-4 pb-24 pt-3">
         <div className="flex items-center justify-between py-1">
-          <Link href="/" className="btn-ghost px-3 py-2 text-sm">← Home</Link>
+          <Link href="/" onClick={backIfFromApp} className="btn-ghost px-3 py-2 text-sm">← Home</Link>
           <span className="text-base font-bold">Quotations</span>
           <span className="w-[72px]" />
         </div>
-        <button type="button" onClick={() => { setViewing(false); setCur(newQuote()); }} className="btn-primary mt-3 flex w-full items-center justify-center gap-2 py-3.5 text-base">
+        <button type="button" onClick={() => openQuote(newQuote(), false)} className="btn-primary mt-3 flex w-full items-center justify-center gap-2 py-3.5 text-base">
           + New quotation
         </button>
         {(() => {
@@ -624,7 +659,7 @@ export default function QuotePage() {
             const t = quoteTotals({ ...quickPricing(q.items, d.rates), extras: q.job.extras, discount: q.job.discount, gst: d.gst });
             return (
               <div key={q.id} className="flex items-center gap-2 pr-2" style={i ? { borderTop: "1px solid var(--line)" } : undefined}>
-                <button type="button" onClick={() => { setViewing(true); setCur(q); }} className="min-w-0 flex-1 px-4 py-3 text-left">
+                <button type="button" onClick={() => openQuote(q, true)} className="min-w-0 flex-1 px-4 py-3 text-left">
                   <div className="flex items-center gap-2">
                     <span className="truncate text-sm font-semibold">{q.job.customer || "No name"}</span>
                     <StagePill stage={stageOf(q)} />
@@ -706,7 +741,13 @@ export default function QuotePage() {
     </div>
   );
 
-  const back = () => { setAll(loadQuotes()); setCur(null); setViewing(false); };
+  /** "← Quotations": back over the pages opened from the list */
+  const back = () => {
+    const depth = window.history.state?.quote?.depth as number | undefined;
+    if (depth && base.current === "list") { window.history.go(-depth); return; }
+    base.current = "list";
+    toQuotes();
+  };
   /** the stage changes by itself when the PDF goes out; the shop marks won / lost */
   const setStage = (stage: Stage) => setCur((c) => (c ? { ...c, stage, updated: Date.now() } : c));
   const onSent = () => setCur((c) => (c ? { ...c, stage: stageOf(c) === "draft" ? "sent" : stageOf(c), sentAt: Date.now(), updated: Date.now() } : c));
@@ -736,7 +777,7 @@ export default function QuotePage() {
       </div>
       <div className="mt-2 flex flex-col gap-3">
         {stageCard}
-        <QuoteView shop={shop} rows={rows} d={d} j={cur.job} itemRates={itemRates} onSent={onSent} onEdit={() => { setViewing(false); window.scrollTo({ top: 0 }); }} />
+        <QuoteView shop={shop} rows={rows} d={d} j={cur.job} itemRates={itemRates} onSent={onSent} onEdit={() => openQuote(cur, false)} />
       </div>
     </main>
   );
@@ -747,7 +788,7 @@ export default function QuotePage() {
         {all.length ? (
           <button type="button" onClick={back} className="btn-ghost px-3 py-2 text-sm">← Quotations</button>
         ) : (
-          <Link href="/" className="btn-ghost px-3 py-2 text-sm">← Home</Link>
+          <Link href="/" onClick={backIfFromApp} className="btn-ghost px-3 py-2 text-sm">← Home</Link>
         )}
         <div className="min-w-0 text-center">
           <div className="truncate text-base font-bold">{cur.job.customer || "New quotation"}</div>
