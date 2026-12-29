@@ -392,7 +392,9 @@ export function QuoteForm({ shop: shopIn, rows, d: usual, setD: setUsual, j, set
 }
 
 /** The quotation page itself, fitted to the phone, with the WhatsApp button under it. */
-function QuotePaper({ shop, rows, totals, j, d: usual, nameFallback, below, onSent }: {
+function QuotePaper({ shop, rows, totals, j, d: usual, nameFallback, below, onSent, onWithoutGst }: {
+  /** a GST quotation with no GSTIN: one tap makes it one without GST, instead of a dead end */
+  onWithoutGst?: () => void;
   shop: ShopProfile; rows: QuoteFormRow[]; totals: QuoteTotals; j: QuoteJob; d: QuoteDefaults; nameFallback: string;
   /** more buttons under Send (a saved quotation's Edit) */
   below?: ReactNode;
@@ -429,7 +431,10 @@ function QuotePaper({ shop, rows, totals, j, d: usual, nameFallback, below, onSe
         {totals.missing.length > 0 ? (
           <p className="text-center text-xs font-semibold" style={{ color: "var(--bad)" }}>Some items have no rate yet. Add it before sending.</p>
         ) : noGstin ? (
-          <p className="text-center text-xs font-semibold" style={{ color: "var(--bad)" }}>{noGstin}. A GST quotation needs it. Tap Edit, or choose Without GST.</p>
+          <>
+            <p className="text-center text-[13px] font-semibold" style={{ color: "var(--bad)" }}>GST quotation needs your GSTIN. {noGstin === "Add the GSTIN" ? "Tap Edit to add it." : `${noGstin}.`}</p>
+            {onWithoutGst && <button type="button" onClick={onWithoutGst} className="btn-primary w-full py-3.5 text-base">Make it without GST</button>}
+          </>
         ) : (
           <SendOrder label="Send on WhatsApp" sub={`${j.no} · ${inr(totals.grand)}`}
             filename={pdfFile(j.customer || nameFallback, gst)} text={waText} onSent={onSent}
@@ -452,14 +457,15 @@ function QuotePaper({ shop, rows, totals, j, d: usual, nameFallback, below, onSe
  * A saved quotation opened from the list (founder 2026-11-30: tap a saved quotation to
  * see it, edit it and send it): the page as the customer gets it, Send on WhatsApp, Edit.
  */
-export function QuoteView({ shop, rows, d, j, itemRates, nameFallback = "", onEdit, onSent }: {
+export function QuoteView({ shop, rows, d, j, itemRates, nameFallback = "", onEdit, onSent, onWithoutGst }: {
+  onWithoutGst?: () => void;
   shop: ShopProfile; rows: QuoteFormRow[]; d: QuoteDefaults; j: QuoteJob;
   itemRates?: Record<string, number>; nameFallback?: string; onEdit: () => void; onSent?: () => void;
 }) {
   const totals = totalsOf(shop, rows, d, j, itemRates);
   return (
     <div className="card p-5">
-      <QuotePaper shop={shop} rows={rows} totals={totals} j={j} d={d} nameFallback={nameFallback} onSent={onSent}
+      <QuotePaper shop={shop} rows={rows} totals={totals} j={j} d={d} nameFallback={nameFallback} onSent={onSent} onWithoutGst={onWithoutGst}
         below={
           <button type="button" onClick={onEdit} className="btn-ghost flex w-full items-center justify-center gap-2 py-3 text-[15px] font-bold">
             <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M14 6l4 4" /></svg>
