@@ -4,6 +4,7 @@ import "./globals.css";
 import { CloudAutoSync } from "@/components/cloud";
 import { LoginGate } from "@/components/login-gate";
 import { cloudOn } from "@/lib/cloud/client";
+import { SITE_URL } from "@/lib/site";
 
 /** Before the first paint: a phone that is not logged in sees the login screen, never a flash of the app.
  *  Same rule as components/login-gate.tsx (the three app pages; /features and /privacy stay open). */
@@ -14,7 +15,7 @@ const DESCRIPTION =
 
 export const metadata: Metadata = {
   // absolute links for the share preview (WhatsApp, Instagram) and its image
-  metadataBase: new URL("https://app-six-lilac-20.vercel.app"),
+  metadataBase: new URL(SITE_URL),
   title: "FabriQ — Aluminium material list & cutting sheet",
   description: DESCRIPTION,
   applicationName: "FabriQ",
@@ -37,7 +38,7 @@ const SITE_NAME = {
   "@type": "WebSite",
   name: "FabriQ",
   alternateName: ["FabriQ App", "FabriQ aluminium"],
-  url: "https://app-six-lilac-20.vercel.app/",
+  url: `${SITE_URL}/`,
 };
 
 export const viewport: Viewport = {

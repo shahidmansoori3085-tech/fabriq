@@ -13,6 +13,7 @@
  * Headings in Hinglish (how he thinks), the lines under them in plain English.
  */
 import type { Metadata } from "next";
+import { SITE_URL } from "@/lib/site";
 import Link from "next/link";
 import { buildJobItem } from "@/lib/engine/quick-item";
 import { estimate } from "@/lib/engine/estimator";
@@ -37,7 +38,7 @@ const APP_LD = {
   name: "FabriQ",
   applicationCategory: "BusinessApplication",
   operatingSystem: "Web, Android, iOS",
-  url: "https://app-six-lilac-20.vercel.app/",
+  url: `${SITE_URL}/`,
   description: DESCRIPTION,
   inLanguage: ["en-IN", "hi-IN"],
   offers: { "@type": "Offer", price: "0", priceCurrency: "INR" },

@@ -1,9 +1,10 @@
 import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/lib/site";
 
 // The pages people should find on Google: the app, the quotation maker (founder
 // 2026-11-30), what FabriQ does (2026-12-01) and the privacy page. /admin is kept out (robots.ts).
 export default function sitemap(): MetadataRoute.Sitemap {
-  const base = "https://app-six-lilac-20.vercel.app";
+  const base = SITE_URL;
   return [
     { url: `${base}/`, changeFrequency: "weekly", priority: 1 },
     { url: `${base}/features`, changeFrequency: "monthly", priority: 0.9 },

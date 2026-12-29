@@ -34,7 +34,7 @@ FabriQ is a phone web app for Indian aluminium fabricators:
 
 | Where | What | Notes |
 |---|---|---|
-| **Production** `app-six-lilac-20.vercel.app` | branch `main` @ `92899a4` | What every customer sees. **No System Studio yet.** |
+| **Production** `fabriqapp.in` (since 2026-12-29; old address `app-six-lilac-20.vercel.app` stays open, never redirect it) | branch `main` @ `92899a4` | What every customer sees. **No System Studio yet.** |
 | **Private preview** `app-3pa0k75gn-indian-steels.vercel.app` | branch `claude/system-studio` | Only people logged in to the "Indian steels" Vercel team can open it. Founder is checking it now. Every push to this branch updates it (`.github/workflows/preview.yml`). |
 | `claude/golden-tests` | older work | Fully contained in `claude/system-studio`. Ignore it. |
 
