@@ -14,6 +14,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { BUILD_ID } from "@/lib/build-id";
 import {
   formatFtInSut, formatFtIn, toFeet, feet, sqft, openingWarning, parseSizeIn, formatSizeIn, type SizeUnit, type Um,
@@ -1078,6 +1079,10 @@ function JobScreen({
   /** The sizes being typed. Every line stays on screen, editable, until the
    *  flow is finished — nothing joins the job a moment after it is typed. */
   const [rows, setRows] = useState<SizeRow[]>([emptyRow()]);
+  /** more than one size is being typed: only then does an empty line wait under the last one.
+   *  With one size, that line pushed "Add 1 window" under the keyboard, and four new users
+   *  stopped right there (2026-12-29). */
+  const [manySizes, setManySizes] = useState(false);
   /** feet / inch / mm — what the size boxes read, remembered on this phone */
   const [unit, setUnit] = useState<SizeUnit>(readUnit);
   const [justAdded, setJustAdded] = useState<string[]>([]);
@@ -1298,7 +1303,7 @@ function JobScreen({
 
   const startAdd = (step: StepId) => {
     setAnswered(new Set());
-    setRows([emptyRow()]); setEditDims(null); setUnitNote(null);
+    setRows([emptyRow()]); setManySizes(false); setEditDims(null); setUnitNote(null);
     openFlow(step);
   };
   /** Straight from the home screen's Window / Door / Partition — the type is
@@ -1944,6 +1949,7 @@ function JobScreen({
             {rows.map((row, r) => {
               const p = parsed[r];
               const waiting = !flow.editing && p.empty && r === rows.length - 1 && r > 0;
+              if (waiting && r === 1 && !manySizes) return null;
               // empty boxes, no sample numbers: a grey "4.6" was read as a size already there
               const keys: [BoxKey, string][] = [["w", "Width"], ["h", "Height"], ...(fixLabel ? [["fix", fixLabel] as [BoxKey, string]] : [])];
               return (
@@ -1983,6 +1989,10 @@ function JobScreen({
             <button onClick={sizesDone} disabled={!allReady} className="btn-primary mt-1 w-full py-3 text-[15px]">
               {!readyCount ? "Enter width and height" : afterSize.length ? "Next" : `${doneLabel} →`}
             </button>
+            {!flow.editing && rows.length === 2 && parsed[1].empty && !manySizes && (
+              <button type="button" onClick={() => { flushSync(() => setManySizes(true)); boxes.current["1-w"]?.focus(); }}
+                className="w-full py-2.5 text-sm font-bold" style={{ color: "var(--accent)" }}>+ Ek aur size</button>
+            )}
             {flow.editing && (
               <button onClick={() => { onRemove(flow.editing!); closeFlow(); }}
                 className="py-2 text-sm font-semibold" style={{ color: "var(--bad)" }}>

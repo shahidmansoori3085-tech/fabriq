@@ -13,7 +13,7 @@ import { loadProjects } from "@/lib/projects";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { loadShop, type ShopProfile } from "@/lib/shop";
 import {
-  asSent, carryOf, gstOf, sendCarry, settle, sendOpenJob, stageOf, STAGE_NAME, type Stage,
+  asSent, carryOf, gstOf, keepGstOfOld, sendCarry, settle, sendOpenJob, stageOf, STAGE_NAME, type Stage,
   dropQuote, inr, loadDefaults, loadQuotes, newQuote, putQuote, quickDetail, quickKind, quickMeasure, quickPricing, quoteTotals, saveDefaults, sqftOf, unitShort, UNITS,
   type QuickItem, type QuoteDefaults, type QuoteJob, type SavedQuote, type Unit,
 } from "@/lib/quote";
@@ -785,7 +785,7 @@ export default function QuotePage() {
       </div>
       <div className="mt-2 flex flex-col gap-3">
         {stageCard}
-        <QuoteView shop={shop} rows={rows} d={d} j={cur.job} itemRates={itemRates} onSent={onSent} onEdit={() => openQuote(cur, false)} />
+        <QuoteView shop={shop} rows={rows} d={d} j={cur.job} itemRates={itemRates} onSent={onSent} onWithoutGst={() => { keepGstOfOld(d.gst); setJ((p) => ({ ...p, gst: false })); setD((p) => ({ ...p, gst: false })); }} onEdit={() => openQuote(cur, false)} />
       </div>
     </main>
   );
