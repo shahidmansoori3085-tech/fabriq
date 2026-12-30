@@ -112,12 +112,21 @@ export function clearRecords(): void {
 const IN = "fabriq_in";
 /** let in for this visit only, because SMS login itself was down */
 const PASS = "fabriq_pass";
+/** "Use once without login" (founder 2026-12-30): one visit with the whole app open, then login.
+ *  FREE_USED stays on the phone; FREE_NOW is this visit (kept through a reload, gone once the app is closed). */
+const FREE_USED = "fabriq_free";
+const FREE_NOW = "fabriq_free_now";
+export function freeLeft(): boolean { try { return localStorage.getItem(FREE_USED) !== "1"; } catch { return false; } }
+export function onFreeVisit(): boolean { try { return sessionStorage.getItem(FREE_NOW) === "1"; } catch { return false; } }
+export function startFree(): void {
+  try { localStorage.setItem(FREE_USED, "1"); sessionStorage.setItem(FREE_NOW, "1"); sessionStorage.setItem(PASS, "1"); } catch { /* storage blocked: never locked out (mayEnter) */ }
+}
 export function mayEnter(): boolean {
   // storage blocked: nothing could be saved or remembered anyway, so never lock the person out
   try { return localStorage.getItem(IN) === "1" || sessionStorage.getItem(PASS) === "1"; } catch { return true; }
 }
 export function isIn(): boolean { try { return localStorage.getItem(IN) === "1"; } catch { return false; } }
-export function setIn(on: boolean): void { try { if (on) localStorage.setItem(IN, "1"); else localStorage.removeItem(IN); sessionStorage.removeItem(PASS); } catch { /* ignore */ } }
+export function setIn(on: boolean): void { try { if (on) localStorage.setItem(IN, "1"); else localStorage.removeItem(IN); sessionStorage.removeItem(PASS); sessionStorage.removeItem(FREE_NOW); localStorage.setItem(FREE_USED, "1"); /* logged in once: no free visit after logging out */ } catch { /* ignore */ } }
 export function setPass(): void { try { sessionStorage.setItem(PASS, "1"); } catch { /* ignore */ } }
 
 /** This phone's cloud link: which shop, and what it knew at the last sync. */

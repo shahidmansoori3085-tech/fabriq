@@ -8,6 +8,9 @@
  * The details step keeps the same dark top (founder 2026-12-23: match the first
  * step) and the app is seen at work on it, in the same dark colours.
  *
+ * The first screen offers two ways (founder 2026-12-30): the mobile number, or the whole app for
+ * one visit without login. Once that visit is over, login is compulsory: straight to the number.
+ *
  * It never locks a shop out for a fault that is ours: when SMS login itself is
  * down, "Continue for now" opens the app for that visit. A phone already logged
  * in opens at once, without internet too.
@@ -17,12 +20,12 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { cloudOn } from "@/lib/cloud/client";
 import { currentUser, enter, myShop, profileDone, saveProfile, touchLogin } from "@/lib/cloud/run";
-import { isIn, mayEnter, setIn, setPass } from "@/lib/cloud/local";
+import { freeLeft, isIn, mayEnter, setIn, setPass, startFree } from "@/lib/cloud/local";
 import { loadShop } from "@/lib/shop";
 import { markNews } from "@/lib/track";
 import { PhoneLogin, codeOnItsWay } from "@/components/phone-login";
 import { openJob, useInApp } from "@/components/open-in-browser";
-import { chromeLink, isAndroid } from "@/lib/inapp";
+import { chromeLink, isAndroid, takeFreeVisit } from "@/lib/inapp";
 import { AppClips, preloadClips } from "@/components/app-clips";
 import { CityInput } from "@/components/city-input";
 
@@ -31,7 +34,7 @@ const GATED = new Set(["/", "/quote", "/studio"]);
 /** this visit: log in inside the app that opened the link */
 const HERE = "fabriq.login.here";
 
-type View = "checking" | "phone" | "details" | "retry" | "opening" | "open";
+type View = "checking" | "first" | "phone" | "details" | "retry" | "opening" | "open";
 
 export function LoginGate() {
   const path = usePathname();
@@ -47,7 +50,7 @@ export function LoginGate() {
   /** Someone is logged in: straight into the app, or their details first. */
   const go = async (fresh: boolean) => {
     const u = await currentUser();
-    if (!u) return setV("phone");
+    if (!u) return setV(freeLeft() && !codeOnItsWay() ? "first" : "phone");
     try {
       if (fresh) await touchLogin();
       const s = await myShop();
@@ -67,11 +70,18 @@ export function LoginGate() {
 
   useEffect(() => {
     if (!gated) return;
+    if (!isIn()) takeFreeVisit();
     if (mayEnter()) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setV("open");
       // logged out somewhere else (another tab, login removed): ask again
       if (isIn()) void currentUser().then((u) => { if (!u) { setIn(false); setV("phone"); } }).catch(() => { /* offline */ });
+      return;
+    }
+    // a new phone sees the first screen at once; the login check (a big download) goes on behind it
+    if (freeLeft() && !codeOnItsWay()) {
+      setV("first");
+      void currentUser().then((u) => { if (u) void go(false); }).catch(() => { /* offline */ });
       return;
     }
     void go(false);
@@ -88,7 +98,13 @@ export function LoginGate() {
     behind.forEach((x) => { x.inert = true; });
     return () => { behind.forEach((x) => { x.inert = false; }); };
   }, [up, v]);
-  useEffect(() => { if (v === "phone") markNews("login", "shown"); }, [v]);
+  // how far each person gets: the login screen, the number step, or in without login
+  const told = useRef(false);
+  useEffect(() => {
+    if (v !== "first" && v !== "phone") return;
+    if (!told.current) { told.current = true; markNews("login", "shown"); }
+    if (v === "phone") markNews("login", "number");
+  }, [v]);
 
   if (!cloudOn() || !gated || v === "open") return null;
   if (v === "checking") return <div ref={root} id="fq-splash" className="fixed inset-0 z-[90] place-items-center" style={{ background: INK }}><Logo big /></div>;
@@ -111,13 +127,27 @@ export function LoginGate() {
         <div className="lg-stage relative flex min-h-[210px] flex-1 flex-col overflow-hidden px-6 pb-12 pt-6 lg:p-12">
           <Logo />
           <div className="relative grid flex-1 place-items-center py-5">
-            {v === "phone" || v === "retry" ? <div className="lg-hero flex w-full flex-col items-center gap-6 lg:gap-12"><Drawing /><Tagline /></div> : <About />}
+            {v === "first" || v === "phone" || v === "retry" ? <div className="lg-hero flex w-full flex-col items-center gap-6 lg:gap-12"><Drawing /><Tagline /></div> : <About />}
           </div>
         </div>
 
         <div className="lg-sheet relative -mt-7 flex min-h-[372px] flex-col rounded-t-[28px] bg-white px-6 pt-8 lg:mt-0 lg:w-[480px] lg:justify-center lg:rounded-none lg:px-12"
           style={{ paddingBottom: "calc(24px + env(safe-area-inset-bottom))" }}>
           <div className="mx-auto w-full max-w-[440px]">
+          {v === "first" && (
+            <div className="lg-in">
+              <h1 className="text-[25px] font-extrabold leading-tight tracking-tight">Material &amp; cutting sheet</h1>
+              <p className="mt-1.5 text-[15px] leading-relaxed" style={{ color: "var(--ink-3)" }}>Windows, doors and partitions.</p>
+              <button type="button" className="lg-btn mt-6" onClick={() => setV("phone")}>Continue with mobile number</button>
+              <button type="button" className="lg-btn-2 mt-3" onClick={() => { markNews("login", "free"); startFree(); setV("open"); }}>Use once without login</button>
+              <Foot />
+            </div>
+          )}
+          {v === "phone" && freeLeft() && !codeOnItsWay() && (
+            <button type="button" onClick={() => setV("first")} className="-ml-2 -mt-4 mb-1 flex h-11 items-center gap-1 px-2 text-[15px] font-bold" style={{ color: "var(--ink-2)" }}>
+              <span aria-hidden>←</span> Back
+            </button>
+          )}
           {v === "phone" && inApp && !here && isAndroid() && !codeOnItsWay() && (
             /* inside Instagram: Chrome first, or the login has to be done again there (it keeps its own storage) */
             <div className="lg-in">
@@ -129,12 +159,7 @@ export function LoginGate() {
             </div>
           )}
           {v === "phone" && !(inApp && !here && isAndroid() && !codeOnItsWay()) && (
-            <PhoneLogin onSent={preloadClips} onIn={() => void go(true)} onPass={() => { setPass(); setV("open"); }} foot={
-              <p className="mt-5 text-center text-[12.5px] leading-relaxed" style={{ color: "var(--ink-3)" }}>
-                By continuing you agree to our <Link href="/privacy" className="font-semibold underline underline-offset-2" style={{ color: "var(--ink-2)" }}>privacy terms</Link>.
-                <br /><Link href="/features" className="font-semibold underline underline-offset-2" style={{ color: "var(--ink-2)" }}>What FabriQ does</Link>
-              </p>
-            } />
+            <PhoneLogin onSent={preloadClips} onIn={() => void go(true)} onPass={() => { setPass(); setV("open"); }} foot={<Foot />} />
           )}
 
           {(v === "details" || v === "opening") && (
@@ -172,6 +197,15 @@ export function LoginGate() {
 
 const INK = "#12161d";
 const ready = (d: { person: string; city: string }) => d.person.trim().length >= 2 && d.city.trim().length >= 2;
+
+function Foot() {
+  return (
+    <p className="mt-5 text-center text-[12.5px] leading-relaxed" style={{ color: "var(--ink-3)" }}>
+      By continuing you agree to our <Link href="/privacy" className="font-semibold underline underline-offset-2" style={{ color: "var(--ink-2)" }}>privacy terms</Link>.
+      <br /><Link href="/features" className="font-semibold underline underline-offset-2" style={{ color: "var(--ink-2)" }}>What FabriQ does</Link>
+    </p>
+  );
+}
 
 function Logo({ big }: { big?: boolean }) {
   return <div className={`relative font-extrabold tracking-tight text-white ${big ? "text-4xl" : "text-[22px]"}`}>Fabri<span style={{ color: "#ff7a33" }}>Q</span></div>;

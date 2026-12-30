@@ -5,6 +5,7 @@
  * browser has its own storage: without it the sizes would be lost).
  */
 import type { JobItem } from "@/lib/engine/types";
+import { freeLeft, onFreeVisit, startFree } from "@/lib/cloud/local";
 
 /** The app whose built-in browser this is ("this app" when it can't be named). */
 export type InApp = string | null;
@@ -46,6 +47,8 @@ export const INSTALL_PARAM = "install";
 export interface CarriedJob { items: JobItem[]; customer?: string }
 
 const PARAM = "j";
+/** the "use once without login" visit goes on in Chrome: it is still the same visit */
+const FREE_PARAM = "free";
 
 function encode(job: CarriedJob): string {
   const bytes = new TextEncoder().encode(JSON.stringify(job));
@@ -69,6 +72,7 @@ export function chromeLink(job: CarriedJob | null, opts?: { install?: boolean })
   const url = new URL(window.location.href);
   url.searchParams.delete(PARAM);
   url.searchParams.delete(INSTALL_PARAM);
+  if (onFreeVisit()) url.searchParams.set(FREE_PARAM, "1"); else url.searchParams.delete(FREE_PARAM);
   if (opts?.install) url.searchParams.set(INSTALL_PARAM, "1");
   // counted as /from/<source>/open-in-chrome: how many made the jump. The
   // link's own tags were taken out of the address on arrival, so the source
@@ -95,6 +99,17 @@ export function takeInstallAsk(): boolean {
   if (url.searchParams.get(INSTALL_PARAM) !== "1") return false;
   url.searchParams.delete(INSTALL_PARAM);
   window.history.replaceState(window.history.state, "", url.pathname + url.search);
+  return true;
+}
+
+/** A free visit sent on from Instagram's browser: carry it on here, unless this browser has had its own. */
+export function takeFreeVisit(): boolean {
+  const url = new URL(window.location.href);
+  if (url.searchParams.get(FREE_PARAM) !== "1") return false;
+  url.searchParams.delete(FREE_PARAM);
+  window.history.replaceState(window.history.state, "", url.pathname + url.search);
+  if (!freeLeft()) return false;
+  startFree();
   return true;
 }
 

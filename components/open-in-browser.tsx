@@ -8,6 +8,7 @@ import { useBackClose } from "@/components/studio-ui";
 import { useEffect, useState } from "react";
 import { chromeLink, inAppBrowser, isAndroid, type CarriedJob, type InApp } from "@/lib/inapp";
 import { loadProjects } from "@/lib/projects";
+import { onFreeVisit } from "@/lib/cloud/local";
 
 /** The job being edited right now, as autosave last wrote it. */
 export function openJob(): CarriedJob | null {
@@ -73,7 +74,8 @@ export function InAppNotice() {
   // Android: go straight on to Chrome, once per visit (if Chrome does not
   // open, the page stays here with this notice and the menu steps).
   useEffect(() => {
-    if (!app || !isAndroid()) return;
+    // using it once without login: they stay where they are (this line is still here to tap)
+    if (!app || !isAndroid() || onFreeVisit()) return;
     try {
       if (sessionStorage.getItem("fabriq.toChrome")) return;
       sessionStorage.setItem("fabriq.toChrome", "1");
