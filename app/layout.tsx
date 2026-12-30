@@ -4,7 +4,7 @@ import "./globals.css";
 import { CloudAutoSync } from "@/components/cloud";
 import { LoginGate } from "@/components/login-gate";
 import { cloudOn } from "@/lib/cloud/client";
-import { SITE_URL } from "@/lib/site";
+import { SITE_PHOTO_LD, SITE_URL } from "@/lib/site";
 
 /** Before the first paint: a phone that is not logged in sees the login screen, never a flash of the app.
  *  Same rule as components/login-gate.tsx (the three app pages; /features and /privacy stay open). */
@@ -19,6 +19,8 @@ export const metadata: Metadata = {
   title: "FabriQ — Aluminium material list & cutting sheet",
   description: DESCRIPTION,
   applicationName: "FabriQ",
+  // lets Google show a full-size photo beside the result
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 } },
   // what fabricators type into Google (founder 2026-11-29)
   keywords: ["aluminium window material calculator", "aluminium window cutting sheet", "domal window", "sliding window material list",
     "aluminium fabrication app", "window cutting size calculator", "aluminium section cutting", "FabriQ"],
@@ -41,6 +43,16 @@ const SITE_NAME = {
   url: `${SITE_URL}/`,
 };
 
+/** the first page and the photo that stands for it */
+const HOME_PAGE = {
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "@id": `${SITE_URL}/#page`,
+  url: `${SITE_URL}/`,
+  name: "FabriQ — Aluminium material list & cutting sheet",
+  primaryImageOfPage: SITE_PHOTO_LD,
+};
+
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
@@ -57,7 +69,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col">
         {cloudOn() && <script dangerouslySetInnerHTML={{ __html: GATE }} />}
         {/* Google's site name: the name of this website, said the way Google reads it */}
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(SITE_NAME) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([SITE_NAME, HOME_PAGE]) }} />
         {children}
         <LoginGate />
         {/* visitor counts in Vercel → Analytics (no cookies, nothing personal) */}

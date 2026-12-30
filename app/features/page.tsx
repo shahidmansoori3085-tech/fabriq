@@ -13,7 +13,7 @@
  * Headings in Hinglish (how he thinks), the lines under them in plain English.
  */
 import type { Metadata } from "next";
-import { SITE_URL } from "@/lib/site";
+import { SITE_PHOTO, SITE_PHOTO_LD, SITE_URL } from "@/lib/site";
 import Link from "next/link";
 import { buildJobItem } from "@/lib/engine/quick-item";
 import { estimate } from "@/lib/engine/estimator";
@@ -42,7 +42,10 @@ const APP_LD = {
   description: DESCRIPTION,
   inLanguage: ["en-IN", "hi-IN"],
   offers: { "@type": "Offer", price: "0", priceCurrency: "INR" },
+  image: SITE_PHOTO_LD,
+  screenshot: SITE_PHOTO_LD,
 };
+const PAGE_LD = { "@context": "https://schema.org", "@type": "WebPage", url: `${SITE_URL}/features`, name: TITLE, primaryImageOfPage: SITE_PHOTO_LD };
 
 /* ——— one real window, worked out by the app's engine when the page is built ——— */
 type ExampleRow = { name: string; buy: string };
@@ -161,7 +164,7 @@ export default function FeaturesPage() {
   return (
     <div className="w-full flex-1" style={{ background: "var(--surface)" }}>
     <main className="mx-auto w-full max-w-2xl px-5 pb-20 pt-6">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(APP_LD) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([APP_LD, PAGE_LD]) }} />
 
       <nav className="flex items-center justify-between">
         <Link href="/" className="text-lg font-extrabold tracking-tight">Fabri<span style={{ color: "var(--accent)" }}>Q</span></Link>
@@ -183,6 +186,9 @@ export default function FeaturesPage() {
           <a href="#example" className="text-sm font-semibold" style={{ color: "var(--ink-2)" }}>See a worked example ↓</a>
         </div>
         <p className="mt-5 text-xs" style={{ color: "var(--ink-3)" }}>Free to use · Login with your mobile number · Works without internet once opened</p>
+        {/* the app itself, three real screens of one job */}
+        {/* eslint-disable-next-line @next/next/no-img-element -- one plain file with a lasting address, for Google's picture search */}
+        <img src={SITE_PHOTO.path} width={SITE_PHOTO.width} height={SITE_PHOTO.height} alt={SITE_PHOTO.alt} className="mt-10 h-auto w-full rounded-2xl" />
       </header>
 
       {/* where the money goes */}
