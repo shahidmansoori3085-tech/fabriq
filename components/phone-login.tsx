@@ -85,8 +85,8 @@ export function PhoneLogin({ onIn, onPass, onSent, foot }: {
       <div ref={bot} />
       {!sent ? (
         <form key="n" className="lg-in" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-          <h1 className="text-[27px] font-extrabold leading-tight tracking-tight">Apna number daaliye</h1>
-          <p className="mt-1.5 text-[15px]" style={{ color: "var(--ink-3)" }}>We send a 6-digit code by SMS.</p>
+          <h1 className="text-[27px] font-extrabold leading-tight tracking-tight max-[359px]:text-[24px]">Enter mobile number</h1>
+          <p className="mt-1.5 text-[15px]" style={{ color: "var(--ink-3)" }}>You will get a 6-digit code by SMS.</p>
           <label className="lg-num-box mt-6 flex h-[64px] items-center rounded-2xl bg-white px-4">
             <span className="border-r pr-3 text-[20px] font-bold" style={{ color: "var(--ink-2)", borderColor: "var(--line)" }}>+91</span>
             <input value={spaced(num)} onChange={(e) => {
@@ -104,7 +104,7 @@ export function PhoneLogin({ onIn, onPass, onSent, foot }: {
         </form>
       ) : (
         <div key="c" className="lg-in">
-          <h1 className="text-[27px] font-extrabold leading-tight tracking-tight">SMS ka code daaliye</h1>
+          <h1 className="text-[27px] font-extrabold leading-tight tracking-tight max-[359px]:text-[24px]">Enter 6-digit code</h1>
           <p className="mt-1.5 text-[15px]" style={{ color: "var(--ink-3)" }}>
             Sent to <b className="tabnum" style={{ color: "var(--ink)" }}>+91 {spaced(mobile ?? "")}</b>
             <button type="button" className="-my-2 ml-1 px-2 py-2 font-bold" style={{ color: "var(--accent)" }} onClick={() => { keepWaiting(null); setSent(null); setErr(null); }}>Change</button>

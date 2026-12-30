@@ -226,20 +226,20 @@ export function CityInput({ label, value, onChange }: { label: string; value: st
 
   const locate = () => {
     setAsked();
-    if (!("geolocation" in navigator)) { setOffer(false); setNote("Is phone mein location nahi hai. City ka naam likhiye."); return; }
+    if (!("geolocation" in navigator)) { setOffer(false); setNote("This phone has no location. Type your city."); return; }
     setLocating(true); setNote("");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         void nearest(pos.coords.latitude, pos.coords.longitude)
-          .then((p) => { if (p) pick(p); else setNote("Aas-paas koi city nahi mili. Naam likhiye."); })
-          .catch(() => setNote("Internet nahi mila. City ka naam likhiye."))
+          .then((p) => { if (p) pick(p); else setNote("No city found nearby. Type your city."); })
+          .catch(() => setNote("No internet. Type your city."))
           .finally(() => { setLocating(false); setOffer(false); });
       },
       (err) => {
         setLocating(false); setOffer(false);
         setNote(err.code === err.PERMISSION_DENIED
-          ? "Location band hai. Phone ki settings mein on karein, ya city ka naam likhiye."
-          : "Location nahi mili. City ka naam likhiye.");
+          ? "Location is off. Turn it on in phone settings, or type your city."
+          : "Location not found. Type your city.");
       },
       { enableHighAccuracy: false, timeout: 15000, maximumAge: 10 * 60 * 1000 },
     );
@@ -295,7 +295,7 @@ export function CityInput({ label, value, onChange }: { label: string; value: st
       {!shown && (
         <button type="button" onClick={locate} disabled={locating} className="city-here">
           <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="12" cy="12" r="3.5" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="8" /></svg>
-          {locating ? "Location dhoondh rahe hain…" : "Meri location se bhariye"}
+          {locating ? "Finding your location…" : "Use my location"}
         </button>
       )}
       {note && <p role="status" className="mt-1 text-[13px] font-semibold" style={{ color: "var(--ink-3)" }}>{note}</p>}
@@ -326,14 +326,14 @@ function LocationSheet({ busy, onYes, onNo }: { busy: boolean; onYes: () => void
             <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7.5 7.5 0 0 0-7.5 7.5c0 5.6 6.4 11.5 6.7 11.8a1.2 1.2 0 0 0 1.6 0c.3-.3 6.7-6.2 6.7-11.8A7.5 7.5 0 0 0 12 2Zm0 10.3a2.8 2.8 0 1 1 0-5.6 2.8 2.8 0 0 1 0 5.6Z" /></svg>
           </span>
         </div>
-        <h2 id="loc-title" className="loc-title">Apni city location se bhariye</h2>
-        <p id="loc-text" className="loc-text">Aapki city apne aap bhar jayegi</p>
+        <h2 id="loc-title" className="loc-title">Fill your city by location</h2>
+        <p id="loc-text" className="loc-text">You will not have to type it.</p>
         <button ref={yes} type="button" className="lg-btn loc-yes" onClick={onYes} disabled={busy}>
           {busy
-            ? <><span aria-hidden className="lg-spin inline-block h-[18px] w-[18px] rounded-full border-2 border-white/35 border-t-white" /> City dhoondh rahe hain</>
-            : <><svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="12" cy="12" r="3.5" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="8" /></svg> Location on karein</>}
+            ? <><span aria-hidden className="lg-spin inline-block h-[18px] w-[18px] rounded-full border-2 border-white/35 border-t-white" /> Finding your city</>
+            : <><svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="12" cy="12" r="3.5" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="8" /></svg> Use my location</>}
         </button>
-        <button type="button" className="loc-no" onClick={onNo} disabled={busy}>Nahi, main khud likhunga</button>
+        <button type="button" className="loc-no" onClick={onNo} disabled={busy}>No, I will type it</button>
       </div>
     </div>
   );

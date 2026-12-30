@@ -157,11 +157,11 @@ export function LoginGate() {
           {v === "phone" && inApp && !here && isAndroid() && !codeOnItsWay() && (
             /* inside Instagram: Chrome first, or the login has to be done again there (it keeps its own storage) */
             <div className="lg-in">
-              <h1 className="text-[27px] font-extrabold leading-tight tracking-tight">Chrome me kholein</h1>
-              <p className="mt-1.5 text-[15px] leading-relaxed" style={{ color: "var(--ink-3)" }}>Login ek hi baar hoga, aur PDF bhejna aur app install karna bhi wahin chalega.</p>
+              <h1 className="text-[27px] font-extrabold leading-tight tracking-tight">Continue in Chrome</h1>
+              <p className="mt-1.5 text-[15px] leading-relaxed" style={{ color: "var(--ink-3)" }}>You log in only once there. Sending PDFs and installing the app also work in Chrome.</p>
               <a href={chromeLink(openJob())} className="lg-btn mt-6">Open in Chrome</a>
               <button type="button" onClick={() => { try { sessionStorage.setItem(HERE, "1"); } catch { /* this page only */ } setHere(true); }}
-                className="mt-2 h-12 w-full text-[15px] font-bold" style={{ color: "var(--ink-2)" }}>Yahin login karein</button>
+                className="mt-2 h-12 w-full text-[15px] font-bold" style={{ color: "var(--ink-2)" }}>Log in here</button>
             </div>
           )}
           {v === "phone" && !(inApp && !here && isAndroid() && !codeOnItsWay()) && (
@@ -170,7 +170,7 @@ export function LoginGate() {
 
           {(v === "details" || v === "opening") && (
             <form className="lg-in" onSubmit={(e) => { e.preventDefault(); if (ready(d)) void save(); }}>
-              <h1 className="text-[27px] font-extrabold leading-tight tracking-tight">Apni details bhariye</h1>
+              <h1 className="text-[27px] font-extrabold leading-tight tracking-tight">Enter your details</h1>
               <div className="mt-6 flex flex-col gap-3">
                 <Line label="Your name" value={d.person} auto="name" onChange={(person) => setD({ ...d, person })} />
                 <Line label="Firm name" optional value={d.firm} auto="organization" onChange={(firm) => setD({ ...d, firm })} />
@@ -189,7 +189,7 @@ export function LoginGate() {
 
           {v === "retry" && (
             <div className="lg-in">
-              <h1 className="text-[27px] font-extrabold leading-tight tracking-tight">Internet nahi mila</h1>
+              <h1 className="text-[27px] font-extrabold leading-tight tracking-tight">No internet connection</h1>
               <p role="alert" className="mt-1.5 text-[15px]" style={{ color: "var(--ink-3)" }}>{msg}</p>
               <button type="button" className="lg-btn mt-6" onClick={() => { setV("opening"); void go(true); }}>Try again</button>
             </div>
