@@ -19,6 +19,9 @@ export const metadata: Metadata = {
   title: "FabriQ — Aluminium material list & cutting sheet",
   description: DESCRIPTION,
   applicationName: "FabriQ",
+  // every page names its fabriqapp.in address as the real one, also when opened on the old
+  // address: Google then keeps one result instead of two ("./" = this page's own path)
+  alternates: { canonical: "./" },
   // lets Google show a full-size photo beside the result
   robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 } },
   // what fabricators type into Google (founder 2026-11-29)
@@ -41,6 +44,7 @@ const SITE_NAME = {
   name: "FabriQ",
   alternateName: ["FabriQ App", "FabriQ aluminium"],
   url: `${SITE_URL}/`,
+  image: SITE_PHOTO_LD,
 };
 
 /** the first page and the photo that stands for it */
