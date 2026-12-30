@@ -167,7 +167,7 @@ h1, h2, h3, .display { font-family: var(--font-display); letter-spacing: -0.01em
 .lg-no { animation:lg-no .35s ease-out }
 .lg-btn { display:flex; width:100%; height:56px; align-items:center; justify-content:center; gap:10px; border-radius:16px; background:var(--accent); color:#fff; font-size:17px; font-weight:700; transition:background .2s,color .2s,transform .1s }
 .lg-btn:active { transform:scale(.985) }
-.lg-btn-2 { display:flex; width:100%; height:56px; align-items:center; justify-content:center; border-radius:16px; border:1.5px solid #dfe3e9; background:#fff; color:var(--ink); font-size:17px; font-weight:700 }
+.lg-btn-2 { display:flex; width:100%; height:56px; align-items:center; justify-content:center; border-radius:16px; border:1px solid #d3d8e0; background:#fff; color:var(--ink); font-size:16px; font-weight:600 }
 .lg-btn-2:active { background:#f5f6f8 }
 .lg-btn:disabled { background:#eceef1; color:#9aa1ac }
 .lg-btn:disabled:has(.lg-spin) { background:var(--accent); color:#fff }

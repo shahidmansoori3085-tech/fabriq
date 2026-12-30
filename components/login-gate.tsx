@@ -131,16 +131,22 @@ export function LoginGate() {
           </div>
         </div>
 
-        <div className="lg-sheet relative -mt-7 flex min-h-[372px] flex-col rounded-t-[28px] bg-white px-6 pt-8 lg:mt-0 lg:w-[480px] lg:justify-center lg:rounded-none lg:px-12"
+        <div className={`lg-sheet relative -mt-7 flex ${v === "first" ? "" : "min-h-[372px]"} flex-col rounded-t-[28px] bg-white px-6 pt-8 lg:mt-0 lg:w-[480px] lg:justify-center lg:rounded-none lg:px-12`}
           style={{ paddingBottom: "calc(24px + env(safe-area-inset-bottom))" }}>
           <div className="mx-auto w-full max-w-[440px]">
           {v === "first" && (
             <div className="lg-in">
-              <h1 className="text-[25px] font-extrabold leading-tight tracking-tight">Material &amp; cutting sheet</h1>
-              <p className="mt-1.5 text-[15px] leading-relaxed" style={{ color: "var(--ink-3)" }}>Windows, doors and partitions.</p>
-              <button type="button" className="lg-btn mt-6" onClick={() => setV("phone")}>Continue with mobile number</button>
+              <h1 className="sr-only">Welcome to FabriQ</h1>
+              <button type="button" className="lg-btn" onClick={() => setV("phone")}>
+                <svg aria-hidden className="shrink-0 max-[359px]:hidden" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6" /><path d="M10.6 18.2h2.8" /></svg>
+                Continue with mobile number
+              </button>
               <button type="button" className="lg-btn-2 mt-3" onClick={() => { markNews("login", "free"); startFree(); setV("open"); }}>Use once without login</button>
-              <Foot />
+              <p className="mt-4 flex items-center justify-center gap-3 text-[13px] font-medium" style={{ color: "var(--ink-3)" }}>
+                <Link href="/features" className="py-1.5">What FabriQ does</Link>
+                <span aria-hidden className="h-3 w-px" style={{ background: "#cfd4dc" }} />
+                <Link href="/privacy" className="py-1.5">Privacy</Link>
+              </p>
             </div>
           )}
           {v === "phone" && freeLeft() && !codeOnItsWay() && (
