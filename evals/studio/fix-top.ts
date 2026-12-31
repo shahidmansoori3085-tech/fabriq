@@ -1,6 +1,7 @@
 /**
  * Fixed glass on top (founder 2026-11-23): a shop's own copy of Domal 27 or Normal 18 takes the
- * same fixed top as the built-in one, with the same cuts and glass; other systems never do.
+ * same fixed top as the built-in one, with the same cuts and glass. Every sliding series the app
+ * offers takes it since 2026-12-31 (evals/studio/opening.ts); a casement never does.
  */
 import { estimate } from "../../lib/engine/estimator";
 import { buildJobItem } from "../../lib/engine/quick-item";
@@ -12,7 +13,7 @@ import { registerProfiles } from "../../lib/studio/store";
 let fails = 0;
 const check = (ok: boolean, msg: string) => { if (!ok) { fails++; console.error("FAIL", msg); } };
 const copyOf = (id: string) => ({ ...structuredClone(TEMPLATES.find((t) => t.id === id)!), id: `mine-${id}`, basedOn: { id, version: 1 } });
-const mine = [copyOf("domal-27"), copyOf("normal-18"), copyOf("euro-27")];
+const mine = [copyOf("domal-27"), copyOf("normal-18"), copyOf("z-40")];
 registerProfiles([]);
 registerStudioSystems(mine);
 
@@ -36,9 +37,8 @@ const n = cutsOf("studio:mine-normal-18", true);
 check(/partition_frame/.test(n.cuts) && /glazing_clip/.test(n.cuts), "Normal 18 copy: SP band and clip");
 check(n.glass.split(",").length === cutsOf("studio:mine-normal-18", false).glass.split(",").length + 1, "Normal 18 copy: one more glass, the fixed pane");
 
-// a system not built that way is never given one
-check(!takesFixTop(mine[2]), "Euro 27 does not take a fixed top");
-check(!/partition_frame/.test(cutsOf("studio:mine-euro-27", true).cuts), "Euro 27: a stray fixed-top choice adds nothing");
+// a casement has its own fixed glass and is never given this one
+check(!takesFixTop(mine[2]), "Casement Z does not take the sliding fixed top");
 
 if (fails) process.exit(1);
 console.log("fixed top: a shop's Domal 27 / Normal 18 copy cuts as the built-in ✓");

@@ -156,13 +156,13 @@ Size rules:
 |---|---|---|---|---|
 | Frame top / bottom (`frameW`) | always | W | verified | Founder job: 45° frame, full width |
 | Frame side (`frameH`) | always | H | verified | Founder job: 45° frame, full height |
+| Shutter width (`shutterW`) | mode=equal, glass=3, tracks=3, meet=slim | (W + 22.7) ÷ 3 | suggested | From the drawings (window built from the sections): each shutter covers the next by 22.7 mm: slim interlock 2728 / 2729, 22.7 mm face. Check on one window. |
 | Shutter width (`shutterW`) | mode=equal, glass=3 | (W + 41.3) ÷ 3 | observed | Shop videos: 3 glass share: (W + 1⅝″) ÷ 3 |
 | Shutter width (`shutterW`) | mode=equal, glass=4 | (W + 101.6) ÷ 4 | observed | Shop videos: 4 glass share: (W + 4″) ÷ 4 |
 | Shutter width (`shutterW`) | always | W ÷ 2 | verified | Founder job: every shutter is half the window |
 | Shutter height (`shutterH`) | always | H − 66.7 | verified | Founder job: 66×58 3-track, shutter side 55⅜″ |
 | Glass width (`glassW`) | meet=slim, pick_shutterMeet=el27_slim | shutterW − 63 | suggested | From the drawings (window built from the sections): 2046 pocket 51.0 + small slim 2728 12.0 (glass goes 14.6 mm into its top slot). Check on one window. |
 | Glass width (`glassW`) | meet=slim, pick_shutterMeet=el27_slim_big | shutterW − 62.9 | suggested | From the drawings (window built from the sections): 2046 pocket 51.0 + big slim 2729 11.9 (its drawing is not to scale: measured on the 27.00 slot and 22.70 height). Check on one window. |
-| Glass width (`glassW`) | meet=slim, pick_shutterMeet=el27_slim_dgu | shutterW − 63.1 | suggested | From the drawings (window built from the sections): 2046 pocket 51.0 + double-glass slim 2730 12.1. Check on one window. |
 | Glass width (`glassW`) | always | shutterW − 102 | verified | Founder job: shutter − 102 mm; videos 4″–4⅛″ |
 | Glass height (`glassH`) | always | shutterH − 102 | verified | Founder job: shutter − 102 mm; videos 4″–4⅛″ |
 
@@ -207,6 +207,7 @@ Worked example: 6′×4′ (1828.8 × 1219.2 mm), 2 track, GG, meet=slim:
   - 29 track (`track`): 48.0 mm track (default)
   - Slim Interlock (`pick_shutterMeet`): 27 mm Slim Interlock — small (default) · 27 mm Slim Interlock — big
   - Meeting side (`meet`): Slim interlock · Shutter + interlock clip (default)
+  - Shutter width (`mode`): Half each (default) · Share the width
 
 Pieces:
 
@@ -231,6 +232,8 @@ Size rules:
 | Frame side (`frameH`) | always | H | observed | Euro track goes round at 45°, full height |
 | Track clip (`clipW`) | track=48 | W − 96 | suggested | From the drawings (window built from the sections): clear width between the side U tips (2 × 48.0, Eleanor). Check on one window. |
 | Track clip (`clipW`) | always | W − 95.4 | suggested | From the drawings (window built from the sections): clear width between the side U tips (2 × 47.7). Check on one window. |
+| Shutter width (`shutterW`) | mode=equal, glass=3, tracks=3, meet=clip | (W + 41.3) ÷ 3 | suggested | From the drawings (window built from the sections): each shutter covers the next by 41.3 mm: same shutter and clip as Domal 27, shops cut (W + 1⅝″) ÷ 3. Check on one window. |
+| Shutter width (`shutterW`) | mode=equal, glass=3, tracks=3, meet=slim | (W + 22.7) ÷ 3 | suggested | From the drawings (window built from the sections): each shutter covers the next by 22.7 mm: slim interlock 2728 / 2729, 22.7 mm face. Check on one window. |
 | Shutter width (`shutterW`) | always | W ÷ 2 | observed | Every shutter half the window (W/2) — the usual shop way |
 | Shutter height (`shutterH`) | track=48 | H − 74.5 | suggested | From the drawings (window built from the sections): 2 × 48.0 Eleanor track + 2.5 clip 2917 − 24 roller; the 27 mm shutter runs clear. Check on one window. |
 | Shutter height (`shutterH`) | always | H − 73.8 | suggested | From the drawings (window built from the sections): 2 × 47.7 track + 2.4 clip − 24 roller; the 27 mm shutter runs clear. Check on one window. |
@@ -284,7 +287,9 @@ Worked example: 6′×4′ (1828.8 × 1219.2 mm), 2 track, GG, meet=slim:
 - Layouts: 2 track (GG, GJ, JJ); 3 track (GGJ, GGG, GJJ, GG); 4 track (GGGJ); 5 track (GGGGJ)  (G glass, J jali/mesh)
 - Choices the shop makes:
   - Track (`track`): 48 mm, two legs (default)
-  - Interlock (`pick_interlock`): Domal 35 I/L Clip (default) · Domal 35 Interlock
+  - Shutter Right (`pick_shutterMeet`): 35 mm Slim Interlock — small (default) · 35 mm Slim Interlock — big (reinforcement)
+  - Meeting side (`meet`): Slim interlock · Shutter + interlock clip (default)
+  - Shutter width (`mode`): Half each (default) · Share the width
 
 Pieces:
 
@@ -297,8 +302,8 @@ Pieces:
 | Shutter Top | shutter | 1 | shutterW | 45° | Domal 35 Shutter 75×35 — code BH-6712 — 75×35 mm — shutter |
 | Shutter Bottom | shutter | 1 | shutterW | 45° | Domal 35 Shutter 75×35 — code BH-6712 — 75×35 mm — shutter |
 | Shutter Left | shutter | 1 | shutterH | 45° | Domal 35 Shutter 75×35 — code BH-6712 — 75×35 mm — shutter |
-| Shutter Right | shutter | 1 | shutterH | 45° | Domal 35 Shutter 75×35 — code BH-6712 — 75×35 mm — shutter |
-| Interlock | meeting | 2 | shutterH | 90° | pick_interlock=d35_clip: Domal 35 I/L Clip — code BH-6711 / 3510 — 41×38.9 mm — interlock-patti<br>pick_interlock=d35_interlock: Domal 35 Interlock — code BH-6707 / 3506 — 42.55×31 mm — interlock<br>always: Domal 35 I/L Clip — code BH-6711 / 3510 — 41×38.9 mm — interlock-patti |
+| Shutter Right | shutter | 1 | shutterH | 45° | meet=clip: Domal 35 Shutter 75×35 — code BH-6712 — 75×35 mm — shutter<br>pick_shutterMeet=e35_slim: 35 mm Slim Interlock — small — code BH-6707 / 3506 — 42.55×31 mm — slim-interlock<br>pick_shutterMeet=e35_big: 35 mm Slim Interlock — big (reinforcement) — code BH-6709 — 89.86×31.1 mm — slim-interlock<br>always: 35 mm Slim Interlock — small — code BH-6707 / 3506 — 42.55×31 mm — slim-interlock |
+| Interlock (only if meet=clip) | meeting | 2 | shutterH | 90° | Domal 35 I/L Clip — code BH-6711 / 3510 — 41×38.9 mm — interlock-patti |
 
 Size rules:
 
@@ -306,6 +311,8 @@ Size rules:
 |---|---|---|---|---|
 | Frame top / bottom (`frameW`) | always | W | observed | 45° frame goes round, full width |
 | Frame side (`frameH`) | always | H | observed | 45° frame goes round, full height |
+| Shutter width (`shutterW`) | mode=equal, glass=3, tracks=3, meet=clip | (W + 73) ÷ 3 | suggested | From the drawings (window built from the sections): each shutter covers the next by 73 mm: shops cut (W + 2⅞″) ÷ 3 for three glass shutters. Check on one window. |
+| Shutter width (`shutterW`) | mode=equal, glass=3, tracks=3, meet=slim | (W + 31) ÷ 3 | suggested | From the drawings (window built from the sections): each shutter covers the next by 31 mm: slim interlock 6707 / 6709, 31 mm face. Check on one window. |
 | Shutter width (`shutterW`) | tracks=2 | (W − 9.5) ÷ 2 | observed | Shop videos: 2-track: (W − ⅜″) ÷ 2 |
 | Shutter width (`shutterW`) | tracks=4 | (W + 73) ÷ 3 | observed | Shop videos: 3+1: (W + 2⅞″) ÷ 3 |
 | Shutter width (`shutterW`) | tracks=5 | (W + 149.2) ÷ 4 | observed | Shop videos: 4+1: (W + 5⅞″) ÷ 4 |
@@ -314,6 +321,8 @@ Size rules:
 | Shutter height (`shutterH`) | tracks=3, track=42 | H − 60.8 | suggested | From the drawings (window built from the sections): 2 × 42.4 track − 24 roller. Check on one window. |
 | Shutter height (`shutterH`) | tracks=2/3, track=48 | H − 71.8 | suggested | From the drawings (window built from the sections): 2 × 47.9 track − 24 roller. Check on one window. |
 | Shutter height (`shutterH`) | always | H − 73 | observed | Shop videos: 3+1 / 4+1: H − 2⅞″ |
+| Glass width (`glassW`) | pick_shutterMeet=e35_slim, meet=slim | shutterW − 73.1 | suggested | From the drawings (window built from the sections): shutter pocket 59.0 + slim 6707 pocket 14.1. Check on one window. |
+| Glass width (`glassW`) | pick_shutterMeet=e35_big, meet=slim | shutterW − 73.6 | suggested | From the drawings (window built from the sections): shutter pocket 59.0 + slim 6709 pocket 14.6. Check on one window. |
 | Glass width (`glassW`) | tracks=2/3 | shutterW − 118 | suggested | From the drawings (window built from the sections): glass stops 59 mm in from each shutter edge (BH-6712); the videos cut shutter − 4⅝″ (117.5). Check on one window. |
 | Glass width (`glassW`) | always | shutterW − 127 | observed | Shop videos: 3+1 / 4+1: shutter − 5″ |
 | Glass height (`glassH`) | tracks=2/3 | shutterH − 118 | suggested | From the drawings (window built from the sections): glass stops 59 mm in from each shutter edge (BH-6712); the videos cut shutter − 4⅝″ (117.5). Check on one window. |
@@ -335,6 +344,20 @@ Worked example: 6′×4′ (1828.8 × 1219.2 mm), 2 track, GG, default choices:
 | Interlock 2 | 1147.4 mm | 90° | 1 |
 | Glass/mesh glass | 791.6 × 1029.4 mm | — | 2 |
 
+Worked example: 6′×4′ (1828.8 × 1219.2 mm), 2 track, GG, meet=slim:
+
+| Piece | Length | Cut | Pieces |
+|---|---|---|---|
+| Frame Top | 1828.8 mm | 45° | 1 |
+| Frame Left | 1219.2 mm | 45° | 1 |
+| Frame Right | 1219.2 mm | 45° | 1 |
+| Frame Bottom | 1828.8 mm | 45° | 1 |
+| Shutter Shutter Top | 909.6 mm | 45° | 2 |
+| Shutter Shutter Bottom | 909.6 mm | 45° | 2 |
+| Shutter Shutter Left | 1147.4 mm | 45° | 2 |
+| Shutter Shutter Right | 1147.4 mm | 45° | 2 |
+| Glass/mesh glass | 836.5 × 1029.4 mm | — | 2 |
+
 ---
 
 ## Domal 20 mm
@@ -344,6 +367,7 @@ Worked example: 6′×4′ (1828.8 × 1219.2 mm), 2 track, GG, default choices:
 - Layouts: 2 track (GG, GJ); 3 track (GGJ, GGG)  (G glass, J jali/mesh)
 - Choices the shop makes:
   - Meeting side (`meet`): Slim interlock · Shutter + interlock clip (default)
+  - Shutter width (`mode`): Half each (default) · Share the width
 
 Pieces:
 
@@ -365,6 +389,8 @@ Size rules:
 |---|---|---|---|---|
 | Frame top / bottom (`frameW`) | always | W | observed | 45° frame goes round, full width |
 | Frame side (`frameH`) | always | H | observed | 45° frame goes round, full height |
+| Shutter width (`shutterW`) | mode=equal, glass=3, tracks=3, meet=clip | (W + 34) ÷ 3 | suggested | From the drawings (window built from the sections): each shutter covers the next by 34 mm: interlock clip 2509, 34 mm on the shutter. Check on one window. |
+| Shutter width (`shutterW`) | mode=equal, glass=3, tracks=3, meet=slim | (W + 25) ÷ 3 | suggested | From the drawings (window built from the sections): each shutter covers the next by 25 mm: slim interlock 2503, 25 mm face. Check on one window. |
 | Shutter width (`shutterW`) | always | W ÷ 2 | observed | Every shutter half the window (W/2) — the usual shop way |
 | Shutter height (`shutterH`) | always | H − 38.8 | suggested | From the drawings (window built from the sections): 2 × 31.4 track (2504 / 2505) − 24 roller; shutter 2507 runs on the U tops. Check on one window. |
 | Glass width (`glassW`) | meet=clip | shutterW − 95 | suggested | From the drawings (window built from the sections): glass stops 47.5 mm in (2507) — the same shutter on both sides. Check on one window. |
@@ -411,6 +437,8 @@ Worked example: 6′×4′ (1828.8 × 1219.2 mm), 2 track, GG, meet=slim:
 - App id: `ample-22` · family: domal-type · series: domal 22 mm · status: draft
 - In short: 35 mm track (41083 / 41084), no clip; shutter 41082 on all sides; wire mesh shutter 41085
 - Layouts: 2 track (GG, GJ); 3 track (GGJ, GGG)  (G glass, J jali/mesh)
+- Choices the shop makes:
+  - Shutter width (`mode`): Half each (default) · Share the width
 
 Pieces:
 
@@ -431,6 +459,7 @@ Size rules:
 |---|---|---|---|---|
 | Frame top / bottom (`frameW`) | always | W | observed | 45° frame goes round, full width |
 | Frame side (`frameH`) | always | H | observed | 45° frame goes round, full height |
+| Shutter width (`shutterW`) | mode=equal, glass=3, tracks=3 | (W + 34) ÷ 3 | suggested | From the drawings (window built from the sections): each shutter covers the next by 34 mm: no meeting piece of its own: covered as Domal 20, whose shutter is the same width (54.4 / 55.8). Check on one window. |
 | Shutter width (`shutterW`) | always | W ÷ 2 | observed | Every shutter half the window (W/2) — the usual shop way |
 | Shutter height (`shutterH`) | always | H − 46 | suggested | From the drawings (window built from the sections): 2 × 35.0 track − 24 roller; roller on the pointed track, no clip. Check on one window. |
 | Glass width (`glassW`) | always | shutterW − 94.8 | suggested | From the drawings (window built from the sections): Ample 41082 pocket (shutter on all 4 sides): glass stops 47.4 mm in from each shutter edge. Check on one window. |
@@ -461,6 +490,7 @@ Worked example: 6′×4′ (1828.8 × 1219.2 mm), 2 track, GG, default choices:
 - Choices the shop makes:
   - Interlock Side (`pick_shutterMeet`): 29 mm Slim Interlock — small (default) · 29 mm Slim Interlock — big
   - Meeting side (`meet`): Slim interlock · Shutter + interlock clip (default)
+  - Shutter width (`mode`): Half each (default) · Share the width
 
 Pieces:
 
@@ -484,6 +514,8 @@ Size rules:
 | Frame top / bottom (`frameW`) | always | W | observed | 45° frame goes round, full width |
 | Frame side (`frameH`) | always | H | observed | 45° frame goes round, full height |
 | Track clip (`clipW`) | always | W − 95.4 | suggested | From the drawings (window built from the sections): clear width between the side tips: W − 95.4 (2 × 47.7). Check on one window. |
+| Shutter width (`shutterW`) | mode=equal, glass=3, tracks=3, meet=clip | (W + 38.9) ÷ 3 | suggested | From the drawings (window built from the sections): each shutter covers the next by 38.9 mm: interlock clip 41054, 38.9 mm on the shutter. Check on one window. |
+| Shutter width (`shutterW`) | mode=equal, glass=3, tracks=3, meet=slim | (W + 25) ÷ 3 | suggested | From the drawings (window built from the sections): each shutter covers the next by 25 mm: slim interlock 2913 / 2914, 25 mm face. Check on one window. |
 | Shutter width (`shutterW`) | always | W ÷ 2 | observed | Every shutter half the window (W/2) — the usual shop way |
 | Shutter height (`shutterH`) | always | H − 73.8 | suggested | From the drawings (window built from the sections): 2 × 47.7 track + 2.4 clip − 24 roller. Check on one window. |
 | Glass width (`glassW`) | meet=clip | shutterW − 105.4 | suggested | From the drawings (window built from the sections): glass stops 52.7 mm in (Ample 41055) — the same shutter on both sides. Check on one window. |
@@ -537,6 +569,7 @@ Worked example: 6′×4′ (1828.8 × 1219.2 mm), 2 track, GG, meet=slim:
 - Choices the shop makes:
   - Slim Interlock (`pick_shutterMeet`): Gulf 25 Slim Interlock — small (default) · Gulf 25 Slim Interlock — big (reinforcement)
   - Meeting side (`meet`): Slim interlock (default) · Shutter + interlock clip
+  - Shutter width (`mode`): Half each (default) · Share the width
 
 Pieces:
 
@@ -560,6 +593,8 @@ Size rules:
 | Frame top / bottom (`frameW`) | always | W | observed | Euro track goes round at 45°, full width |
 | Frame side (`frameH`) | always | H | observed | Euro track goes round at 45°, full height |
 | Track clip (`clipW`) | always | W − 59.6 | suggested | From the drawings (window built from the sections): clear width between the side tips: W − 59.6 (2 × 29.8, BH-2551 on the sides). Check on one window. |
+| Shutter width (`shutterW`) | mode=equal, glass=3, tracks=3, meet=clip | (W + 38) ÷ 3 | suggested | From the drawings (window built from the sections): each shutter covers the next by 38 mm: interlock clip, 38 mm on the shutter. Check on one window. |
+| Shutter width (`shutterW`) | mode=equal, glass=3, tracks=3, meet=slim | (W + 20.3) ÷ 3 | suggested | From the drawings (window built from the sections): each shutter covers the next by 20.3 mm: slim interlock 2556 / 2557, 20.3 mm face. Check on one window. |
 | Shutter width (`shutterW`) | always | W ÷ 2 | observed | Every shutter half the window (W/2) — the usual shop way |
 | Shutter height (`shutterH`) | always | H − 39.6 | suggested | From the drawings (window built from the sections): 2 × 29.8 track + 3.9 clip − 24 roller. Check on one window. |
 | Glass width (`glassW`) | meet=clip | shutterW − 108.2 | suggested | From the drawings (window built from the sections): glass stops 54.1 mm in (BH-2555) — the same shutter on both sides. Check on one window. |
@@ -612,6 +647,7 @@ Worked example: 6′×4′ (1828.8 × 1219.2 mm), 2 track, GG, meet=clip:
 - Choices the shop makes:
   - Slim Interlock (`pick_shutterMeet`): Euro Slim Interlock — small (default) · Euro Slim Interlock — big (reinforcement)
   - Meeting side (`meet`): Slim interlock (default) · Shutter + interlock clip
+  - Shutter width (`mode`): Half each (default) · Share the width
 
 Pieces:
 
@@ -635,6 +671,8 @@ Size rules:
 | Frame top / bottom (`frameW`) | always | W | observed | Founder: Euro track goes round like Domal — 45°, full width |
 | Frame side (`frameH`) | always | H | observed | Founder: Euro track goes round like Domal — 45°, full height |
 | Track clip (`clipW`) | always | W − 89.9 | suggested | From the drawings (window built from the sections): clear width between the side U tips (2 × 45.0). Check on one window. |
+| Shutter width (`shutterW`) | mode=equal, glass=3, tracks=3, meet=clip | (W + 38) ÷ 3 | suggested | From the drawings (window built from the sections): each shutter covers the next by 38 mm: interlock clip 6054, 38 mm on the shutter. Check on one window. |
+| Shutter width (`shutterW`) | mode=equal, glass=3, tracks=3, meet=slim | (W + 23.7) ÷ 3 | suggested | From the drawings (window built from the sections): each shutter covers the next by 23.7 mm: slim interlock 6052 / 6053, 23.7 mm face. Check on one window. |
 | Shutter width (`shutterW`) | always | W ÷ 2 | observed | Every shutter half the window (W/2) — the usual shop way |
 | Shutter height (`shutterH`) | tracks=2 | H − 69.8 | suggested | From the drawings (window built from the sections): 2 × 44.9 track + 3.9 clip − 24 roller. Check on one window. |
 | Shutter height (`shutterH`) | always | H − 69.9 | suggested | From the drawings (window built from the sections): 2 × 45.0 track + 3.9 clip − 24 roller. Check on one window. |
@@ -686,8 +724,9 @@ Worked example: 6′×4′ (1828.8 × 1219.2 mm), 2 track, GG, meet=clip:
 - In short: U-groove track 6705 / 6706 (= Eleanor 3501 / 3502) all round with roller clip; shutter 6712; slim interlock small (6707) or big (6709)
 - Layouts: 2 track (GG, GJ, JJ); 3 track (GGJ, GGG, GJJ, GG)  (G glass, J jali/mesh)
 - Choices the shop makes:
-  - Slim Interlock (`pick_shutterMeet`): Euro 35 Slim Interlock — small (default) · Euro 35 Slim Interlock — big (reinforcement)
+  - Slim Interlock (`pick_shutterMeet`): 35 mm Slim Interlock — small (default) · 35 mm Slim Interlock — big (reinforcement)
   - Meeting side (`meet`): Slim interlock (default) · Shutter + interlock clip
+  - Shutter width (`mode`): Half each (default) · Share the width
 
 Pieces:
 
@@ -701,7 +740,7 @@ Pieces:
 | Shutter Top | shutter | 1 | shutterW | 45° | Euro 35 Shutter 75×35 — code BH-6712 / 3503 — 75×35 mm — shutter |
 | Shutter Bottom | shutter | 1 | shutterW | 45° | Euro 35 Shutter 75×35 — code BH-6712 / 3503 — 75×35 mm — shutter |
 | Shutter {lr} | shutter | 1 | shutterH | 45° | Euro 35 Shutter 75×35 — code BH-6712 / 3503 — 75×35 mm — shutter |
-| Interlock Side | shutter | 1 | shutterH | 45° | meet=clip: Euro 35 Shutter 75×35 — code BH-6712 / 3503 — 75×35 mm — shutter<br>pick_shutterMeet=e35_slim: Euro 35 Slim Interlock — small — code BH-6707 / 3506 — 42.55×31 mm — slim-interlock<br>pick_shutterMeet=e35_big: Euro 35 Slim Interlock — big (reinforcement) — code BH-6709 — 89.86×31.1 mm — slim-interlock<br>always: Euro 35 Slim Interlock — small — code BH-6707 / 3506 — 42.55×31 mm — slim-interlock |
+| Interlock Side | shutter | 1 | shutterH | 45° | meet=clip: Euro 35 Shutter 75×35 — code BH-6712 / 3503 — 75×35 mm — shutter<br>pick_shutterMeet=e35_slim: 35 mm Slim Interlock — small — code BH-6707 / 3506 — 42.55×31 mm — slim-interlock<br>pick_shutterMeet=e35_big: 35 mm Slim Interlock — big (reinforcement) — code BH-6709 — 89.86×31.1 mm — slim-interlock<br>always: 35 mm Slim Interlock — small — code BH-6707 / 3506 — 42.55×31 mm — slim-interlock |
 | Interlock Clip (only if meet=clip) | meeting | 2 | shutterH | 90° | Domal 35 I/L Clip — code BH-6711 / 3510 — 41×38.9 mm — interlock-patti |
 
 Size rules:
@@ -711,6 +750,8 @@ Size rules:
 | Frame top / bottom (`frameW`) | always | W | observed | Euro track goes round at 45°, full width |
 | Frame side (`frameH`) | always | H | observed | Euro track goes round at 45°, full height |
 | Track clip (`clipW`) | always | W − 92.6 | suggested | From the drawings (window built from the sections): clear width between the side U tips (2 × 46.3). Check on one window. |
+| Shutter width (`shutterW`) | mode=equal, glass=3, tracks=3, meet=clip | (W + 73) ÷ 3 | suggested | From the drawings (window built from the sections): each shutter covers the next by 73 mm: same shutter and clip as Domal 35, shops cut (W + 2⅞″) ÷ 3. Check on one window. |
+| Shutter width (`shutterW`) | mode=equal, glass=3, tracks=3, meet=slim | (W + 31) ÷ 3 | suggested | From the drawings (window built from the sections): each shutter covers the next by 31 mm: slim interlock 6707 / 6709, 31 mm face. Check on one window. |
 | Shutter width (`shutterW`) | always | W ÷ 2 | observed | Every shutter half the window (W/2) |
 | Shutter height (`shutterH`) | always | H − 72.6 | suggested | From the drawings (window built from the sections): 2 × 46.3 track + 4.0 clip − 24 roller. Check on one window. |
 | Glass width (`glassW`) | meet=clip | shutterW − 118 | suggested | From the drawings (window built from the sections): glass stops 59.0 mm in (BH-6712) — the same shutter on both sides. Check on one window. |
@@ -763,6 +804,7 @@ Worked example: 6′×4′ (1828.8 × 1219.2 mm), 2 track, GG, meet=clip:
 - Choices the shop makes:
   - Slim Interlock (`pick_shutterMeet`): Gulf 25 Slim Interlock — small (default) · Gulf 25 Slim Interlock — big (reinforcement)
   - Meeting side (`meet`): Slim interlock (default) · Shutter + interlock clip
+  - Shutter width (`mode`): Half each (default) · Share the width
 
 Pieces:
 
@@ -786,6 +828,8 @@ Size rules:
 | Frame top / bottom (`frameW`) | always | W − 49.6 | suggested | From the drawings (window built from the sections): top and bottom fit between the BH-2550 sides (24.8 mm each, 90°); if your shop runs them full width, set this to W. Check on one window. |
 | Frame side (`frameH`) | always | H | observed | Gulf: sides run full height (90°) |
 | Track clip (`clipW`) | always | W − 49.6 | suggested | From the drawings (window built from the sections): clear width between the side tips: W − 49.6 (BH-2550 sides). Check on one window. |
+| Shutter width (`shutterW`) | mode=equal, glass=3, tracks=3, meet=clip | (W + 38) ÷ 3 | suggested | From the drawings (window built from the sections): each shutter covers the next by 38 mm: interlock clip, 38 mm on the shutter. Check on one window. |
+| Shutter width (`shutterW`) | mode=equal, glass=3, tracks=3, meet=slim | (W + 20.3) ÷ 3 | suggested | From the drawings (window built from the sections): each shutter covers the next by 20.3 mm: slim interlock 2556 / 2557, 20.3 mm face. Check on one window. |
 | Shutter width (`shutterW`) | always | W ÷ 2 | observed | Every shutter half the window (W/2) — the usual shop way |
 | Shutter height (`shutterH`) | always | H − 39.6 | suggested | From the drawings (window built from the sections): 2 × 29.8 track + 3.9 clip − 24 roller. Check on one window. |
 | Glass width (`glassW`) | meet=clip | shutterW − 108.2 | suggested | From the drawings (window built from the sections): glass stops 54.1 mm in (BH-2555) — the same shutter on both sides. Check on one window. |
@@ -838,6 +882,7 @@ Worked example: 6′×4′ (1828.8 × 1219.2 mm), 2 track, GG, meet=clip:
 - Choices the shop makes:
   - Slim Interlock (`pick_shutterMeet`): 31 mm Slim Interlock — small (default) · 31 mm Slim Interlock — big (reinforcement)
   - Meeting side (`meet`): Slim interlock (default) · Shutter + interlock clip
+  - Shutter width (`mode`): Half each (default) · Share the width
 
 Pieces:
 
@@ -861,6 +906,8 @@ Size rules:
 | Frame top / bottom (`frameW`) | always | W − 66.2 | suggested | From the drawings (window built from the sections): top and bottom fit between the BH-6400 sides (33.1 mm each, 90°); if your shop runs them full width, set this to W. Check on one window. |
 | Frame side (`frameH`) | always | H | observed | Gulf: sides run full height (90°) |
 | Track clip (`clipW`) | always | W − 66.2 | suggested | From the drawings (window built from the sections): clear width between the side tips: W − 66.2 (BH-6400 sides). Check on one window. |
+| Shutter width (`shutterW`) | mode=equal, glass=3, tracks=3, meet=clip | (W + 38) ÷ 3 | suggested | From the drawings (window built from the sections): each shutter covers the next by 38 mm: interlock clip, 38 mm on the shutter. Check on one window. |
+| Shutter width (`shutterW`) | mode=equal, glass=3, tracks=3, meet=slim | (W + 20.2) ÷ 3 | suggested | From the drawings (window built from the sections): each shutter covers the next by 20.2 mm: slim interlock 6408 / 6409, 20.2 mm face. Check on one window. |
 | Shutter width (`shutterW`) | always | W ÷ 2 | observed | Every shutter half the window (W/2) — the usual shop way |
 | Shutter height (`shutterH`) | tracks=2 | H − 65.3 | suggested | From the drawings (window built from the sections): 2 × 42.7 track + 3.9 clip − 24 roller. Check on one window. |
 | Shutter height (`shutterH`) | tracks=3 | H − 65.9 | suggested | From the drawings: 3-track BH-6403 with clip 2559 and shutter 6404 — shutter runs H − 65.9. Check on one window. |
@@ -915,6 +962,7 @@ Worked example: 6′×4′ (1828.8 × 1219.2 mm), 2 track, GG, meet=clip:
 - Choices the shop makes:
   - Slim Interlock (`pick_shutterMeet`): 35 mm Slim Interlock — small (default) · 35 mm Slim Interlock — big (reinforcement)
   - Meeting side (`meet`): Slim interlock (default) · Shutter + interlock clip
+  - Shutter width (`mode`): Half each (default) · Share the width
 
 Pieces:
 
@@ -938,6 +986,8 @@ Size rules:
 | Frame top / bottom (`frameW`) | always | W − 65.6 | suggested | From the drawings (window built from the sections): top and bottom fit between the BH-6500 sides (32.8 mm each, 90°); if your shop runs them full width, set this to W. Check on one window. |
 | Frame side (`frameH`) | always | H | observed | Gulf: sides run full height (90°) |
 | Track clip (`clipW`) | always | W − 65.6 | suggested | From the drawings (window built from the sections): clear width between the side tips: W − 65.6 (BH-6500 sides). Check on one window. |
+| Shutter width (`shutterW`) | mode=equal, glass=3, tracks=3, meet=clip | (W + 41) ÷ 3 | suggested | From the drawings (window built from the sections): each shutter covers the next by 41 mm: interlock clip 6711, 41 mm on the shutter. Check on one window. |
+| Shutter width (`shutterW`) | mode=equal, glass=3, tracks=3, meet=slim | (W + 27.5) ÷ 3 | suggested | From the drawings (window built from the sections): each shutter covers the next by 27.5 mm: slim interlock 6506 / 6508, 27.5 mm face. Check on one window. |
 | Shutter width (`shutterW`) | always | W ÷ 2 | observed | Every shutter half the window (W/2) — the usual shop way |
 | Shutter height (`shutterH`) | always | H − 42.4 | suggested | From the drawings (window built from the sections): 2 × 31.2 track + 4.0 clip − 24 roller. Check on one window. |
 | Glass width (`glassW`) | meet=clip | shutterW − 93.4 | suggested | From the drawings (window built from the sections): glass stops 46.7 mm in (BH-6510) — the same shutter on both sides. Check on one window. |
@@ -992,6 +1042,7 @@ Worked example: 6′×4′ (1828.8 × 1219.2 mm), 2 track, GG, meet=clip:
   - Shutter Right (`pick_shutterMeet`): 30 mm Slim Interlock — small (default) · 30 mm Slim Interlock — big
   - Meeting side (`meet`): Slim interlock · Shutter + interlock clip (default)
   - Interlock Clip (`pick_meetClip`): Interlock Clip (default) · Double Interlock
+  - Shutter width (`mode`): Half each (default) · Share the width
 
 Pieces:
 
@@ -1015,6 +1066,8 @@ Size rules:
 | Frame top / bottom (`frameW`) | always | W − 66 | suggested | From the drawings (window built from the sections): top and bottom fit between the AT-30001 sides (33 mm each, 90°); if your shop runs them full width, set this to W. Check on one window. |
 | Frame side (`frameH`) | always | H | observed | Gulf: sides run full height (90°) |
 | Track clip (`clipW`) | always | W − 66 | suggested | From the drawings (window built from the sections): clear width between the AT-30001 side tips (2 × 33). Check on one window. |
+| Shutter width (`shutterW`) | mode=equal, glass=3, tracks=3, meet=clip | (W + 37.1) ÷ 3 | suggested | From the drawings (window built from the sections): each shutter covers the next by 37.1 mm: interlock clip AT-30007, 37.1 mm on the shutter. Check on one window. |
+| Shutter width (`shutterW`) | mode=equal, glass=3, tracks=3, meet=slim | (W + 25) ÷ 3 | suggested | From the drawings (window built from the sections): each shutter covers the next by 25 mm: slim interlock AT-30009 / 30011, 25 mm face. Check on one window. |
 | Shutter width (`shutterW`) | always | W ÷ 2 | observed | Every shutter half the window (W/2) — the usual shop way |
 | Shutter height (`shutterH`) | tracks=2, rollerClip=v | H − 64.3 | suggested | From the drawings (window built from the sections): 2-track Bottom Gulf AT-30002 top and bottom, V-groove clip AT-35026 standing 3.3 mm, shutter AT-30005, 24 mm roller. Check on one window. |
 | Shutter height (`shutterH`) | tracks=2 | H − 65.7 | suggested | From the drawings (window built from the sections): 2-track Bottom Gulf AT-30002 top and bottom, U-groove clip AT-35020 standing 4.7 mm, shutter AT-30005, 24 mm roller. Check on one window. |

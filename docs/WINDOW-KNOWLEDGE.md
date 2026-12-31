@@ -69,6 +69,13 @@ W, H ─► frame pieces ─► shutter width & height ─► (bearing) ─► g
   overlap is what seals the meeting line.
 - **Equal share** (Normal 18, 3 or 4 glass): the opening is shared so the window
   opens more, e.g. 3 glass = (W − 7½″) ÷ 3 + 80 mm.
+- **Equal share, every other sliding series** (since 2026-12-31): 3 glass = (W + cover) ÷ 3, where
+  the cover is the face of the meeting piece: the slim interlock's, or the interlock clip's wall on
+  the shutter. The shops' own number is used where there is one (Domal 27 clip W + 1⅝″, the 35 mm
+  6712 shutter with clip W + 2⅞″). The table is `COVER` in lib/studio/templates.ts; the ones from
+  drawings still need one real window each.
+- **Fixed glass on top** is offered on every sliding series: the same SP band as Domal 27, standing
+  on the window's own frame top. The sliding part is cut on the height left under it.
 - 3- and 4-track Domal 35 and others have their own shop shares (see the reference).
 
 ### How the shutter height is found (sliding)

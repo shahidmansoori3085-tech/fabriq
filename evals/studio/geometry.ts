@@ -127,6 +127,7 @@ for (const sys of TEMPLATES) {
     return c?.id ? shapeOf(prof(c.id)) : undefined;
   };
   // every shop choice (track, roller clip, meeting…), not only the default; per-shutter slim picks do not move the shutter height
+  const built = new Map<string, ReturnType<typeof buildSliding>[]>();
   let choices: Record<string, string>[] = [{}];
   for (const sw of sys.switches.filter((x) => !x.id.startsWith("pick_")))
     choices = choices.flatMap((c) => sw.options.map((o) => ({ ...c, [sw.id]: o.value })));
@@ -141,8 +142,11 @@ for (const sys of TEMPLATES) {
     const book: Record<string, { w: number; h: number; paths: string[] }> = { B: bottom, T: top, S: shutter, ...(clip ? { C: clip } : {}) };
     const get = (k: string) => ({ ...book[k], solid: solidOf(book[k].paths) });
     // the shutter may face either way in the drawing: take the way it clears and lifts out
-    const tries = (["start", "end"] as const).map((mouth) => { try { return buildSliding({ name, bottom: "B", top: "T", shutter: "S", mouth, ...(clip ? { clip: "C" } : {}) }, get); } catch { return null; } })
+    // the same four sections are the same build: built once, compared for every choice that uses them
+    const key = JSON.stringify([bottom.paths, top.paths, shutter.paths, clip?.paths]);
+    const tries = built.get(key) ?? (["start", "end"] as const).map((mouth) => { try { return buildSliding({ name, bottom: "B", top: "T", shutter: "S", mouth, ...(clip ? { clip: "C" } : {}) }, get); } catch { return null; } })
       .filter(Boolean).map((r) => r!).sort((x, y) => Number(y.clear && y.topGap >= y.wheel) - Number(x.clear && x.topGap >= x.wheel));
+    built.set(key, tries);
     const r = tries[0];
     if (!r) { notes.push(`${name}: could not be built`); continue; }
     const rule = sys.sizes.find((s) => s.id === "shutterH")?.cases.find((c) => matches(c.when, vars));
