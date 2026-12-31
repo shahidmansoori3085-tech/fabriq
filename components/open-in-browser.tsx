@@ -91,11 +91,11 @@ export function InAppNotice() {
         className="flex w-full items-center gap-3 rounded-[var(--radius)] px-3 py-2.5 text-left text-sm"
         style={{ background: "var(--warn-soft)", border: "1px solid #fde68a" }}>
         <span className="min-w-0 flex-1">
-          You&apos;re inside {app}. To send PDFs and install the app, open in {isAndroid() ? "Chrome" : "Safari"}.
+          You&apos;re inside {app}. To send PDFs and download the app, open in {isAndroid() ? "Chrome" : "Safari"}.
         </span>
         <span className="shrink-0 font-bold" style={{ color: "var(--accent)" }}>Open</span>
       </button>
-      {open && <OpenInChromeSheet app={app} what="Sending PDFs and installing" onClose={() => setOpen(false)} />}
+      {open && <OpenInChromeSheet app={app} what="Sending PDFs and downloading" onClose={() => setOpen(false)} />}
     </>
   );
 }

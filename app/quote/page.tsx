@@ -583,7 +583,7 @@ export default function QuotePage() {
     const open = window.history.state?.quote as { id: string; view: boolean } | undefined;
     const again = open && qs.find((q) => q.id === open.id);
     if (again) { setCur(settle(again)); setViewing(open.view); }
-    else if (asked) { setCur(settle(asked)); setViewing(true); base.current = "view"; }
+    else if (asked) { setCur(settle(asked)); setViewing(asked.items.length > 0); base.current = asked.items.length ? "view" : "form"; }
     else if (!qs.length) { setCur(newQuote()); base.current = "form"; }
     setReady(true);
     /* eslint-enable react-hooks/set-state-in-effect */
@@ -669,7 +669,7 @@ export default function QuotePage() {
             const t = quoteTotals({ ...quickPricing(q.items, d.rates), extras: q.job.extras, discount: q.job.discount, gst: gstOf(q.job, d) });
             return (
               <div key={q.id} className="flex items-center gap-2 pr-2" style={i ? { borderTop: "1px solid var(--line)" } : undefined}>
-                <button type="button" onClick={() => openQuote(q, true)} className="min-w-0 flex-1 px-4 py-3 text-left">
+                <button type="button" onClick={() => openQuote(q, q.items.length > 0)} className="min-w-0 flex-1 px-4 py-3 text-left">
                   <div className="flex items-center gap-2">
                     <span className="truncate text-sm font-semibold">{q.job.customer || "No name"}</span>
                     <StagePill stage={stageOf(q)} />
