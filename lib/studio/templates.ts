@@ -393,7 +393,7 @@ export const ELEANOR_27: StudioSystem = {
  * The 46.3 U-groove tracks (6705 / 6706 = Eleanor 3501 / 3502) are Euro 35.
  * Cuts from the window built from the drawings (24 mm roller on the legs).
  */
-export const DOMAL_35: StudioSystem = withAlternatives(base({
+export const DOMAL_35: StudioSystem = base({
   id: "domal-35", name: "Domal 35×75", group: "domal",
   heightFrom: { kind: "domal-legs" },
   blurb: "One 75×35 shutter on all 4 sides + I/L clip; 48 mm track with 2 legs (BH 6702 / 6704)",
@@ -429,7 +429,6 @@ export const DOMAL_35: StudioSystem = withAlternatives(base({
     prof("d35_shutter", "Domal 35 Shutter 75×35", "shutter", { bh: "BH-6712" }, "75×35", { value: 4.0, perFt: 12 }, CATALOGUE("Banu Hashim p.69")),
     prof("d35_shutter_dgu", "Domal 35 Shutter 75×35 (double glass)", "shutter", { bh: "BH-6713" }, "75×35", { value: 3.75, perFt: 12 }, CATALOGUE("Banu Hashim p.70")),
     prof("d35_clip", "Domal 35 I/L Clip", "interlock-patti", { bh: "BH-6711", eleanor: "3510" }, "41×38.9", { value: 1.5, perFt: 12 }, CATALOGUE("Banu Hashim p.69 / Eleanor p.35"), { faceMm: 12 }),
-    prof("d35_interlock", "Domal 35 Interlock", "interlock", { bh: "BH-6707", eleanor: "3506" }, "42.55×31", { value: 2.5, perFt: 12 }, CATALOGUE("Banu Hashim p.68 / Eleanor p.35")),
   ],
   parts: [
     ...domalFrame([
@@ -448,7 +447,7 @@ export const DOMAL_35: StudioSystem = withAlternatives(base({
     "4-track (3+1) and 5-track (4+1) have no section in the catalogues here — choose your frame; their cuts come from shop videos.",
     "The mesh shutter is taken as the same width as a glass shutter — check it on your first job.",
   ],
-}), "interlock", ["d35_clip", "d35_interlock"]);
+});
 
 /**
  * Euro 35 (founder: 35 mm comes as Domal, Euro and Gulf). Banu Hashim 6705 / 6706
@@ -465,8 +464,8 @@ export const EURO_35: StudioSystem = withAlternatives(base({
     prof("e35_t3", "Euro 35 3-Track", "frame", { bh: "BH-6706", eleanor: "3502" }, "124.09×46.3", { value: 6.9, perFt: 12 }, CATALOGUE("Banu Hashim p.67 / Eleanor p.35")),
     prof("e35_clip", "Euro 35 Track Clip", "rail", { bh: "BH-6513" }, "14.5×17.96", { value: 0.65, perFt: 12 }, CATALOGUE("Banu Hashim p.65")),
     prof("e35_shutter", "Euro 35 Shutter 75×35", "shutter", { bh: "BH-6712", eleanor: "3503" }, "75×35", { value: 4.0, perFt: 12 }, CATALOGUE("Banu Hashim p.69 / Eleanor p.35")),
-    prof("e35_slim", "Euro 35 Slim Interlock — small", "slim-interlock", { bh: "BH-6707", eleanor: "3506" }, "42.55×31", { value: 2.5, perFt: 12 }, CATALOGUE("Banu Hashim p.68"), { faceMm: 31 }),
-    prof("e35_big", "Euro 35 Slim Interlock — big (reinforcement)", "slim-interlock", { bh: "BH-6709" }, "89.86×31.1", { value: 5.0, perFt: 12 }, CATALOGUE("Banu Hashim p.68"), { faceMm: 31 }),
+    prof("e35_slim", "35 mm Slim Interlock — small", "slim-interlock", { bh: "BH-6707", eleanor: "3506" }, "42.55×31", { value: 2.5, perFt: 12 }, CATALOGUE("Banu Hashim p.68"), { faceMm: 31 }),
+    prof("e35_big", "35 mm Slim Interlock — big (reinforcement)", "slim-interlock", { bh: "BH-6709" }, "89.86×31.1", { value: 5.0, perFt: 12 }, CATALOGUE("Banu Hashim p.68"), { faceMm: 31 }),
   ],
   sizes: [
     size("frameW", "Frame top / bottom", rule("W", 0, ev("observed", "Euro track goes round at 45°, full width"))),
@@ -1327,17 +1326,22 @@ EURO_27.sizes = EURO_27.sizes.map((x) => (x.id !== "glassW" ? x : { ...x, cases:
  *  sides and the patti, exactly as before; with a slim interlock the glass loses what the
  *  slim's slot takes, from the same drawings as Euro 27. A shop's own Domal 27 made before
  *  this gets the same choice when it is loaded (its cuts stay as they were). */
-export function withDomalSlim(sys: StudioSystem): StudioSystem {
+export function withDomalSlim(sys: StudioSystem): StudioSystem { return withSlimChoice(sys, EURO_27, ["el27_slim", "el27_slim_big"], "domal_glass_shutter"); }
+/** Domal 35 is Euro 35's shutter (6712) and clip (6711), so its meeting side is asked the same way
+ *  (founder 2026-12-31): the clip as before, or Euro 35's slim interlock 6707 small / 6709 big. */
+export function withDomal35Slim(sys: StudioSystem): StudioSystem { return withSlimChoice(sys, EURO_35, ["e35_slim", "e35_big"], "d35_shutter"); }
+function withSlimChoice(sys: StudioSystem, from: StudioSystem, slims: string[], shutter: string): StudioSystem {
   if (sys.switches.some((x) => x.id === "meet")) return sys;
-  const slims = ["el27_slim", "el27_slim_big"];
   // the meeting side takes the id the slim choice is asked by (a shop copy may still call it shutterRight)
   const meetPart = sys.parts.find((p) => p.place === "sash-meet");
   if (!meetPart) return sys;
   let out: StudioSystem = { ...sys, parts: sys.parts.map((p) => (p === meetPart ? { ...p, id: "shutterMeet" } : p)) };
-  const clipSection = meetPart.profile.at(-1)?.id ?? "domal_glass_shutter";
-  out = { ...out, profiles: [...out.profiles, ...EURO_27.profiles.filter((p) => slims.includes(p.id) && !out.profiles.some((q) => q.id === p.id))] };
+  const clipSection = meetPart.profile.at(-1)?.id ?? shutter;
+  out = { ...out, profiles: [...out.profiles, ...from.profiles.filter((p) => slims.includes(p.id) && !out.profiles.some((q) => q.id === p.id))] };
   const alt = withAlternatives(out, "shutterMeet", slims);
-  const slimGlass = EURO_27.sizes.find((s) => s.id === "glassW")!.cases.filter((c) => c.when?.meet === "slim");
+  const slimGlass = from.sizes.find((s) => s.id === "glassW")!.cases
+    .filter((c) => c.when?.meet !== "clip" && slims.includes(String(c.when?.pick_shutterMeet)))
+    .map((c) => ({ ...c, when: { ...c.when, meet: "slim" } }));
   return {
     ...out,
     switches: [...alt.switches, MEET_SWITCH("clip")],
@@ -1348,6 +1352,7 @@ export function withDomalSlim(sys: StudioSystem): StudioSystem {
   };
 }
 Object.assign(DOMAL_27, withDomalSlim(DOMAL_27));
+Object.assign(DOMAL_35, withDomal35Slim(DOMAL_35));
 
 /** Euro 25 (founder, 2026-11-14): Banu Hashim's 25 mm series — BH-2551 / 2553 on all
  *  four sides at 45°, roller clip 2559, shutter 2554 / 2555, slim interlock small 2556 or
@@ -1396,6 +1401,58 @@ export const NORMAL_18_60: StudioSystem = (() => {
   n.notes = ["2½″ × ¾″ shutter (catalogue: 3×¾″ handle, 60 × 19): the 1½″ set's tracks and roller; the shutter height is the same."];
   return n;
 })();
+
+/* ———————————————— 66% opening: three glass shutters share the width ———————————————— */
+/**
+ * Three glass shutters side by side (founder 2026-12-31: every series is asked how far it opens).
+ *
+ * In the usual window two shutters of W ÷ 2 stand as deep in the side tracks as they cover each
+ * other: cover = 2 × the side gap. Three shutters with the same side gap and the same cover at
+ * both meetings are each (W + cover) ÷ 3. Closed, the two meeting pieces lie fully over each
+ * other, so the cover is the piece's own face: the slim interlock's, or the interlock clip's wall
+ * on the shutter. Domal 27 checks it: its clip is 39.4 mm, the shops cut (W + 41.3) ÷ 3, which is
+ * 0.6 mm a shutter apart. Where shops have their own number (Domal 27, and the 6712 shutter of
+ * the 35 mm) that number is used.
+ */
+interface Cover { clip?: [number, string]; slim?: [number, string]; any?: [number, string] }
+const COVER: Record<string, Cover> = {
+  "domal-27": { slim: [22.7, "slim interlock 2728 / 2729, 22.7 mm face"] },
+  "euro-27": { clip: [41.3, "same shutter and clip as Domal 27, shops cut (W + 1⅝″) ÷ 3"], slim: [22.7, "slim interlock 2728 / 2729, 22.7 mm face"] },
+  "mini-domal-20": { clip: [34, "interlock clip 2509, 34 mm on the shutter"], slim: [25, "slim interlock 2503, 25 mm face"] },
+  "ample-22": { any: [34, "no meeting piece of its own: covered as Domal 20, whose shutter is the same width (54.4 / 55.8)"] },
+  "domal-35": { clip: [73, "shops cut (W + 2⅞″) ÷ 3 for three glass shutters"], slim: [31, "slim interlock 6707 / 6709, 31 mm face"] },
+  "euro-35": { clip: [73, "same shutter and clip as Domal 35, shops cut (W + 2⅞″) ÷ 3"], slim: [31, "slim interlock 6707 / 6709, 31 mm face"] },
+  "euro-25": { clip: [38, "interlock clip, 38 mm on the shutter"], slim: [20.3, "slim interlock 2556 / 2557, 20.3 mm face"] },
+  "gulf-25": { clip: [38, "interlock clip, 38 mm on the shutter"], slim: [20.3, "slim interlock 2556 / 2557, 20.3 mm face"] },
+  "euro-26": { clip: [38, "interlock clip 6054, 38 mm on the shutter"], slim: [23.7, "slim interlock 6052 / 6053, 23.7 mm face"] },
+  "ample-29": { clip: [38.9, "interlock clip 41054, 38.9 mm on the shutter"], slim: [25, "slim interlock 2913 / 2914, 25 mm face"] },
+  "gulf-s30": { clip: [37.1, "interlock clip AT-30007, 37.1 mm on the shutter"], slim: [25, "slim interlock AT-30009 / 30011, 25 mm face"] },
+  "bh-31": { clip: [38, "interlock clip, 38 mm on the shutter"], slim: [20.2, "slim interlock 6408 / 6409, 20.2 mm face"] },
+  "bh-35": { clip: [41, "interlock clip 6711, 41 mm on the shutter"], slim: [27.5, "slim interlock 6506 / 6508, 27.5 mm face"] },
+};
+const coverCases = (id: string): SizeCase[] => Object.entries(COVER[id] ?? {}).map(([meet, c]) => {
+  const [k, src] = c as [number, string];
+  return rule("W", 0, FROM_DRAWING_35(`each shutter covers the next by ${k} mm: ${src}`), {
+    when: { mode: "equal", glass: "3", tracks: "3", ...(meet === "any" ? {} : { meet }) }, pre: mm(k), den: 3,
+  });
+});
+const sameCase = (a: SizeCase | undefined, b: SizeCase | undefined) => !!a && !!b && a.base === b.base && (a.den ?? 1) === (b.den ?? 1) && (a.num ?? 1) === (b.num ?? 1) && (a.pre ?? 0) === (b.pre ?? 0) && a.add === b.add;
+/** The 66% choice on a series; a shop's own copy takes it too, unless the shop cuts its shutter width its own way. */
+export function withShare(sys: StudioSystem): StudioSystem {
+  const id = sys.basedOn?.id ?? sys.id, add = coverCases(id);
+  const width = sys.sizes.find((x) => x.id === "shutterW");
+  if (!add.length || !width) return sys;
+  const has = (c: SizeCase) => width.cases.some((x) => x.when?.mode === "equal" && x.when.meet === c.when!.meet && x.when.tracks === "3");
+  const missing = add.filter((c) => !has(c));
+  if (!missing.length) return sys;
+  if (sys.basedOn && !sameCase(width.cases.at(-1), HALF)) return sys;
+  return {
+    ...sys,
+    switches: sys.switches.some((x) => x.id === "mode") ? sys.switches : [...sys.switches, MODE_SWITCH],
+    sizes: sys.sizes.map((x) => (x.id === "shutterW" ? { ...x, cases: [...missing, ...x.cases] } : x)),
+  };
+}
+for (const s of [DOMAL_27, EURO_27, MINI_DOMAL_20, AMPLE_22, DOMAL_35, EURO_35, EURO_25, GULF_25, EURO_26, AMPLE_29, GULF_S30, BH_31, BH_35]) Object.assign(s, withShare(s));
 
 export const TEMPLATES: StudioSystem[] = [
   withJoint(NORMAL_18), withJoint(NORMAL_18_60), DOMAL_27,

@@ -276,16 +276,24 @@ function usualNormal(): WinChoice | undefined {
   const base = usualWay(NORMAL, "section");
   return base ? windowChoices("bombay").find((c) => c.base === base) : undefined;
 }
+/** The track counts a system is offered in: only those it has a frame section for. */
+function tracksOf(sys: WinSys): string[] {
+  if (sys === "z_section") return [];
+  if (!sys.startsWith("studio:")) return TRACKS.map(([v]) => v);
+  const s = studioSystem(sys.slice(7));
+  return s ? s.layouts.filter((l) => cutMixes(s, l.tracks, {}).length).map((l) => String(l.tracks)) : [];
+}
 /** The choices a picked system sets: its first layout for a Studio system. */
 function sysPatch(sys: WinSys): Partial<Opts> {
   if (sys.startsWith("studio:")) {
-    const ls = studioSystem(sys.slice(7))?.layouts;
+    const made = answered.tracks ? tracksOf(sys) : [];
+    const ls = studioSystem(sys.slice(7))?.layouts.filter((l) => !made.length || made.includes(String(l.tracks)));
     // a window from a quotation keeps its track count where this system is made in it
     const l = (answered.tracks && ls?.find((x) => String(x.tracks) === answered.tracks)) || ls?.[0];
     return { sys, tracks: String(l?.tracks ?? 2), mix: l?.mixes[0] ?? "GG", studioSw: "{}", studioPer: "[]", own: "" };
   }
   if (sys === "z_section") return { sys, own: "" };
-  const t = answered.tracks && MIXES[answered.tracks] ? answered.tracks : "2";
+  const t = answered.tracks && tracksOf(sys).includes(answered.tracks) ? answered.tracks : "2";
   return { sys, tracks: t, mix: MIXES[t][0][0], own: "" };
 }
 
@@ -829,8 +837,7 @@ function stepsFor(type: OpeningType, o: Opts): StepId[] {
   return all.filter((st) => {
     if (!answered.skip.has(st)) return true;
     // the quotation's track count stands only where this system is made in it
-    if (st === "tracks" && o.sys.startsWith("studio:")) return !studioSystem(o.sys.slice(7))?.layouts.some((l) => String(l.tracks) === o.tracks);
-    return false;
+    return st === "tracks" && !tracksOf(o.sys).includes(answered.tracks ?? "");
   });
 }
 function allSteps(type: OpeningType, o: Opts): StepId[] {
@@ -849,7 +856,7 @@ function allSteps(type: OpeningType, o: Opts): StepId[] {
     const opts: StepId[] = st && otherSwitches(st).length ? ["studioOpts"] : [];
     const sides = st ? meetChoices(st, o.tracks, o.mix, parseSw(o.studioSw)) : [];
     const meet: StepId[] = sides.length > 1 ? ["meet"] : [];
-    const opening: StepId[] = st && glassOf(o.mix) >= 3 && canShare(st) ? ["opening"] : [];
+    const opening: StepId[] = st && glassOf(o.mix) >= 3 && canShare(st, o.tracks) ? ["opening"] : [];
     return [...head, ...opts, "tracks", "mix", ...opening, ...meet, ...(takesFixTop(st) ? ["domalFix" as const] : []), ...checkStep(o), "size"];
   }
   if (o.sys === "z_section") {
@@ -862,11 +869,9 @@ function allSteps(type: OpeningType, o: Opts): StepId[] {
       "size",
     ];
   }
-  // Normal sliding: glass or mesh uses the same aluminium, so it is not
-  // asked — each track count takes its usual set (3 track = 2 glass + 1 mesh).
-  const mixStep: StepId[] = o.sys === "domal" || o.tracks === "3" ? ["mix"] : [];
-  const opening: StepId[] = mixStep.length && glassOf(o.mix) >= 3 ? ["opening"] : [];
-  return [...head, "tracks", ...mixStep, ...opening, "domalFix", ...checkStep(o), "size"];
+  // glass or mesh is asked on every track count (founder 2026-12-31: a 2-track Normal took 2 glass by itself)
+  const opening: StepId[] = glassOf(o.mix) >= 3 ? ["opening"] : [];
+  return [...head, "tracks", "mix", ...opening, "domalFix", ...checkStep(o), "size"];
 }
 
 /**
@@ -1321,23 +1326,21 @@ function JobScreen({
     const isZ = /^z/.test(series);
     let next: Opts = { ...o };
     const skip = new Set<StepId>();
+    // known before a system is picked: it starts on this track count where it is made in it
+    const tracks = g.type === "window" && g.tracks ? String(g.tracks) : undefined;
+    setAnswered(skip, tracks);
+    if (tracks) skip.add("tracks");
     if (g.type === "window") {
       // the series names the family; one system in it is that system, more are shown alone
       const kind = isZ ? "casement" : series.startsWith("domal") ? "domal" : series.startsWith("euro") ? "euro" : series.startsWith("gulf") ? "gulf" : series.startsWith("normal") ? "bombay" : "";
       const choices = kind ? windowChoices(kind) : [];
       if (choices.length === 1) { next = { ...next, kind, ...sysPatch(choices[0].sys) }; skip.add("system"); next = withUsual(next, "system"); }
       else if (kind && choices.length) setSysTab(kind);
-      if (g.tracks && MIXES[String(g.tracks)]) {
-        const t = String(g.tracks);
-        next = { ...next, tracks: t, mix: MIXES[t].some(([m]) => m === next.mix) ? next.mix : MIXES[t][0][0] };
-        skip.add("tracks");
-      }
     } else if (g.type === "door" && (isZ || series.startsWith("normal"))) {
       next = { ...next, doorSys: isZ ? "z" : "normal" }; skip.add("doorSys");
     } else if (g.type === "partition" && (isZ || series.startsWith("normal"))) {
       next = { ...next, partSys: isZ ? "z" : "spdp" }; skip.add("partSys");
     }
-    setAnswered(skip, g.type === "window" && g.tracks ? String(g.tracks) : undefined);
     setO(next);
     setType(g.type);
     setRows([...g.sizes.map((x) => ({ w: formatSizeIn(x.w, unit), h: formatSizeIn(x.h, unit), fix: "", qty: x.qty })), emptyRow()]);
@@ -1682,6 +1685,12 @@ function JobScreen({
           );
         })()}
 
+        {/* asked again only because this series is not made in the quotation's track count */}
+        {flow.step === "tracks" && answered.skip.has("tracks") && answered.tracks && (
+          <p className="mb-3 text-sm font-semibold" style={{ color: "var(--ink-2)" }}>
+            The quotation says {answered.tracks} track. This series is made in {tracksOf(o.sys).join(" or ")} track.
+          </p>
+        )}
         {flow.step === "tracks" && o.sys.startsWith("studio:") && (() => {
           const s = studioSystem(o.sys.slice(7));
           return (

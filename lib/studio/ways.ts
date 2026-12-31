@@ -86,8 +86,9 @@ export function meetChoices(s: StudioSystem, tracks: string, mix: string, sw: Re
 }
 /** The other choices a system asks (its track, its shutter…), not the meeting side. */
 export const glassOf = (mix: string) => [...mix].filter((k) => k !== "J").length;
-/** the system has its own share-the-width cut (else every shutter is half the window) */
-export const canShare = (s: StudioSystem) => !!s.sizes.find((x) => x.id === "shutterW")?.cases.some((k) => k.when?.mode === "equal");
+/** the system has its own share-the-width cut on this track count (else every shutter is half the window) */
+export const canShare = (s: StudioSystem, tracks?: string | number) => !!s.sizes.find((x) => x.id === "shutterW")?.cases
+  .some((k) => k.when?.mode === "equal" && (tracks === undefined || k.when.tracks === undefined || [k.when.tracks].flat().includes(String(tracks))));
 export function otherSwitches(s: StudioSystem) {
   // not asked here: the meeting side, shutter width (its own step) and the frame joint (on the cutting sheet)
   return s.switches.filter((x) => x.id !== "meet" && x.id !== "mode" && x.id !== "joint" && x.id !== "sash" && !x.id.startsWith("pick_") && x.options.length > 1);

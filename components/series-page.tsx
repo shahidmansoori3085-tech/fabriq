@@ -275,7 +275,7 @@ function TypePicker({ sys, win, onChange }: { sys: StudioSystem; win: Win; onCha
           </button>
         ))}
       </div>
-      {canShare(sys) && glassOf(win.mix) >= 3 && simple("mode", "Opening", (v) => (v === "equal" ? "66%" : "50%"))}
+      {canShare(sys, win.tracks) && glassOf(win.mix) >= 3 && simple("mode", "Opening", (v) => (v === "equal" ? "66%" : "50%"))}
       {rare.length > 0 && (more ? rare : (
         <button type="button" onClick={() => setMore(true)} className="mt-2 py-1 text-[13px] font-semibold" style={{ color: "var(--accent)" }}>+ More</button>
       ))}

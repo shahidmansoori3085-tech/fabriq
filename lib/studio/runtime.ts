@@ -6,7 +6,7 @@
 import type { ProfileDef, StudioSystem } from "./model";
 import type { JobItem } from "../engine/types";
 import { evaluate, type StudioJob } from "./evaluate";
-import { TEMPLATES, WINDOW_SYSTEMS, withJoint, withDomalSlim, withoutDoubleGlass } from "./templates";
+import { TEMPLATES, WINDOW_SYSTEMS, withJoint, withDomalSlim, withDomal35Slim, withShare, withoutDoubleGlass } from "./templates";
 
 let systems: StudioSystem[] = [];
 let shopProfiles: ProfileDef[] = [];
@@ -15,9 +15,10 @@ let shopProfiles: ProfileDef[] = [];
 export function registerShopProfiles(list: ProfileDef[]): void { shopProfiles = list; }
 export function shopProfile(id: string): ProfileDef | undefined { return shopProfiles.find((p) => p.id === id); }
 
-/** a shop's own Domal 27 made before its slim interlock choice gets that choice too; and no
- *  shop system offers double glass any more */
-const upgrade = (s: StudioSystem) => withNewLayouts(withoutDoubleGlass(s.basedOn?.id === "domal-27" ? withDomalSlim(s) : s));
+/** a shop's own Domal 27 / 35 made before its slim interlock choice gets that choice too, every
+ *  copy the 66% opening of its series; and no shop system offers double glass any more */
+const withSlim = (s: StudioSystem) => (s.basedOn?.id === "domal-27" ? withDomalSlim(s) : s.basedOn?.id === "domal-35" ? withDomal35Slim(s) : s);
+const upgrade = (s: StudioSystem) => withNewLayouts(withoutDoubleGlass(withShare(withSlim(s))));
 
 /** does a case's condition name one of these track counts? */
 const forTracks = (when: Record<string, string | string[]> | undefined, tracks: Set<string>) => {
@@ -92,9 +93,10 @@ export function draftOf(templateId: string): StudioSystem | undefined {
 
 export { WINDOW_SYSTEMS };
 
-/** Systems built like Domal 27 and Normal 18, whose fixed glass on top is the founder-checked
- *  SP band (founder 2026-11-23: a shop's changed Domal 27 lost the choice). */
-const FIX_TOP = new Set(["domal-27", "normal-18", "normal-18-60"]);
+/** Every sliding series the app offers takes the fixed glass on top (founder 2026-12-31): the
+ *  founder-checked SP band stands on the window's own frame top, so its cuts are the same whatever
+ *  slides below it. */
+const FIX_TOP = new Set(WINDOW_SYSTEMS.filter((w) => w.kind !== "casement").map((w) => w.id));
 export function takesFixTop(sys: StudioSystem | undefined): boolean {
   return !!sys && sys.family !== "casement" && FIX_TOP.has(sys.basedOn?.id ?? sys.id);
 }
