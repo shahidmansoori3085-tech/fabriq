@@ -344,7 +344,7 @@ function NewSystem({ lib, onPick, onBack }: { lib: StudioLibrary; onPick: (id: s
 
   return (
     <>
-      <button onClick={onBack} className="text-sm font-semibold" style={{ color: "var(--ink-3)" }}>← Systems</button>
+      <button onClick={onBack} className="-ml-2 h-11 px-2 text-sm font-semibold" style={{ color: "var(--ink-3)" }}>← Window settings</button>
       <h1 className="mt-4 text-[28px] font-bold leading-tight tracking-tight">New system</h1>
       <p className="mt-1 text-sm" style={{ color: "var(--ink-3)" }}>Pick your window. Sections, pieces, angles and cuts can all be changed after.</p>
 

@@ -6,6 +6,7 @@
  */
 import { jsPDF } from "jspdf";
 import html2canvas from "html2canvas";
+import { SITE_URL } from "./site";
 
 /** Phones refuse canvases past roughly 16.7 M pixels or 16 384 px a side —
  *  past that html2canvas returns a blank or throws. Stay well under both. */
@@ -33,7 +34,7 @@ export async function elementToPdfBlob(el: HTMLElement, opts: {
   // Every page carries a small "Made with FabriQ" in its bottom corner — a
   // real link, drawn by the PDF itself (the page body is a picture), so a
   // dealer or karigar who opens the PDF can tap straight into the app.
-  const appUrl = typeof window !== "undefined" ? window.location.origin : "";
+  const appUrl = SITE_URL; // never the address it happened to be opened on (the old one is still in use)
   // Wait for fonts and catalogue images to paint, each capped so a
   // backgrounded tab (rAF suspended) can never hang the share forever.
   const withTimeout = <T,>(p: Promise<T>, ms: number) =>

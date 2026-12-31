@@ -91,7 +91,7 @@ export function SeriesPage({ base, lib, unit, onUnit, onSave, onReset, onBack }:
 
   return (
     <div>
-      <button onClick={onBack} className="flex items-center gap-1 py-1 text-sm font-semibold" style={{ color: "var(--ink-3)" }}>← Window settings</button>
+      <button onClick={onBack} className="-ml-2 flex h-11 items-center gap-1 px-2 text-sm font-semibold" style={{ color: "var(--ink-3)" }}>← Window settings</button>
       <div className="mt-3 flex items-center gap-4">
         <span className="w-[88px] shrink-0"><StudioThumb sys={sys} find={(id) => findProfile(lib, id)} withTrack /></span>
         <span className="min-w-0">
@@ -157,7 +157,7 @@ export function SeriesPage({ base, lib, unit, onUnit, onSave, onReset, onBack }:
       <button type="button" onClick={() => setHardware(true)} className="card mt-5 flex w-full items-center gap-3 px-4 py-3.5 text-left">
         <span className="min-w-0 flex-1">
           <span className="block text-[15px] font-semibold">Hardware</span>
-          <span className="block truncate text-xs" style={{ color: "var(--ink-3)" }}>{hwList.map((x) => x.name.split(" /")[0]).join(", ") || "Abhi set nahi hai"}</span>
+          <span className="line-clamp-2 text-xs leading-snug" style={{ color: "var(--ink-3)" }}>{hwList.map((x) => x.name.split(" /")[0]).join(", ") || "Abhi set nahi hai"}</span>
         </span>
         <Chevron />
       </button>
@@ -277,7 +277,7 @@ function TypePicker({ sys, win, onChange }: { sys: StudioSystem; win: Win; onCha
       </div>
       {canShare(sys, win.tracks) && glassOf(win.mix) >= 3 && simple("mode", "Opening", (v) => (v === "equal" ? "66%" : "50%"))}
       {rare.length > 0 && (more ? rare : (
-        <button type="button" onClick={() => setMore(true)} className="mt-2 py-1 text-[13px] font-semibold" style={{ color: "var(--accent)" }}>+ More</button>
+        <button type="button" onClick={() => setMore(true)} className="-ml-2 mt-1 h-11 px-2 text-[13px] font-semibold" style={{ color: "var(--accent)" }}>+ More</button>
       ))}
     </div>
   );
@@ -291,7 +291,7 @@ function SizeBoxes({ unit, W, H, onChange, onUnit }: { unit: SizeUnit; W: Um; H:
     <div className="mt-3 border-t pt-3" style={{ borderColor: "var(--line)" }}>
       <div className="mb-2 flex items-center justify-between">
         <span className="px-1 text-[13px] font-semibold" style={{ color: "var(--ink-3)" }}>Window size</span>
-        <Seg small value={unit} onChange={onUnit} options={[{ value: "ft", label: "Feet" }, { value: "in", label: "Inch" }, { value: "mm", label: "MM" }]} />
+        <Seg value={unit} onChange={onUnit} options={[{ value: "ft", label: "Feet" }, { value: "in", label: "Inch" }, { value: "mm", label: "MM" }]} />
       </div>
       <div className="flex gap-2">
         {(["W", "H"] as const).map((k) => {
@@ -375,7 +375,7 @@ function CutSheet({ row, rows, sys, std, job, unit, title, drawing, onSave, onCl
       {off && <button type="button" onClick={() => put(row.standard!)} className="mt-1 py-2 text-[13px] font-semibold" style={{ color: "var(--accent)" }}>FabriQ wala wapas: {len(row.standard, unit)}</button>}
 
       {(row.pieces.length > 1 || canSplit) && (!more ? (
-        <button type="button" onClick={() => setMore(true)} className="mt-1 block py-2 text-[13px] font-semibold" style={{ color: "var(--ink-3)" }}>+ More</button>
+        <button type="button" onClick={() => setMore(true)} className="-ml-2 mt-1 block h-11 px-2 text-[13px] font-semibold" style={{ color: "var(--ink-3)" }}>+ More</button>
       ) : (
         <div className="mt-3 flex flex-col gap-3">
           {row.pieces.length > 1 && (

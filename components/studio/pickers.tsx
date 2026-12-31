@@ -68,8 +68,8 @@ export function SectionPicker({ lib, kind, title, onPick, onAdd, onClose }: {
           <button key={p.id} onClick={() => onPick(p.id)} className="card flex items-center justify-between gap-3 px-3 py-2.5 text-left">
             <span className="h-11 w-14 shrink-0 overflow-hidden rounded-md"><SectionSketch p={p} /></span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate font-semibold">{sectionTitle(p.name)}</span>
-              <span className="block truncate text-xs" style={{ color: "var(--ink-3)" }}>
+              <span className="block font-semibold leading-snug">{sectionTitle(p.name)}</span>
+              <span className="block text-xs leading-snug" style={{ color: "var(--ink-3)" }}>
                 {[PROFILE_KINDS.find((k) => k.id === p.kind)?.label.split(" (")[0] ?? "", p.codes ? [...new Set(Object.values(p.codes).map((v) => noMaker(v)).filter(Boolean))].join(" / ") : "", p.size, `${p.stockFt[0] ?? 16} ft pipe`].filter(Boolean).join(" · ")}
               </span>
             </span>

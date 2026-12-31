@@ -11,6 +11,8 @@ import { studioJobOf, systemOfItem } from "../studio/runtime";
 
 /** A single door shutter wider than this is made as two in every shop. */
 const DOOR_ONE_LEAF = mm(1219.2);
+/** A sliding shutter smaller than this either way (10 inch) is a size typed wrong, or one track too many. */
+const SHUTTER_SMALL = mm(254);
 /** Glass longer than this (8 ft) is asked for before it is ordered. */
 const GLASS_LONG = mm(2438.4);
 
@@ -143,6 +145,17 @@ export function reviewEstimate(items: JobItem[], list: MaterialList): ReviewResu
     // height the cut list uses, or this check talks about a shutter 2 ft taller
     // than the one being made.
     const shutterH = domalFix(item).slidingH - d.shutterHeightDeduction;
+
+    // too small to make: the list was printed without a word (2026-12-31)
+    const high = sys ? computeSizes(sys, { ...studioJobOf(item), H: domalFix(item).slidingH }).values.shutterH ?? shutterH : shutterH;
+    if (Math.min(shutterW, high) < SHUTTER_SMALL) {
+      findings.push({
+        severity: "warning",
+        category: "shutter-size",
+        message: `${item.id}: each shutter is only ${formatFtInSut(shutterW)}×${formatFtInSut(high)}. Check the size${domalFix(item).hasFix ? ", the fixed glass on top" : ""} and the number of tracks.`,
+      });
+      confidence -= 8;
+    }
 
     // Sanity: shutter too wide
     if (shutterW > mm(1400)) {

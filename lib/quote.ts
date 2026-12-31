@@ -166,6 +166,9 @@ export interface QuoteJob {
   hardware?: string;
   /** "15 days after advance" */
   delivery?: string;
+  /** a job's quotation: the rates typed for it, and all of them once it is sent. The shop's usual
+   *  rates move on with the next job, and an older quotation's total moved with them (2026-12-31) */
+  rates?: Record<string, number>;
   /** what was changed for this quotation, or stood when it was sent: a later change
    *  of the shop's usual terms does not rewrite a quotation the customer already has */
   own?: QuoteOwn;
@@ -219,13 +222,26 @@ export const saveDefaults = (d: QuoteDefaults) => write(DKEY, d);
 /** Q-2611-07: year-month and the next running number on this phone. It is only used up when the
  *  quotation is kept: opening the costing or an empty quotation took a number each time (2026-12-31). */
 function nextNo(): string {
-  const n = (read<number>(NKEY) ?? 0) + 1;
+  const n = Math.max(read<number>(NKEY) ?? 0, lastNo()) + 1;
   const d = new Date();
   return `Q-${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, "0")}-${String(n).padStart(2, "0")}`;
 }
+const numberOf = (no: unknown): number => parseInt(/^Q-\d{4}-(\d+)$/.exec(String(no ?? ""))?.[1] ?? "", 10) || 0;
+/** The highest number on the quotations this phone has: after logging in on a new phone the counter
+ *  is at 0 while the quotations are back, and the numbers began again from 01. */
+function lastNo(): number {
+  let top = Math.max(0, ...loadQuotes().map((q) => numberOf(q.job.no)));
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k?.startsWith(JKEY)) top = Math.max(top, numberOf(read<{ no?: string }>(k)?.no));
+    }
+  } catch { /* storage blocked */ }
+  return top;
+}
 /** A kept quotation uses its number up. */
 function takeNo(no: string | undefined): void {
-  const n = parseInt(/^Q-\d{4}-(\d+)$/.exec(no ?? "")?.[1] ?? "", 10);
+  const n = numberOf(no);
   if (n > (read<number>(NKEY) ?? 0)) write(NKEY, n);
 }
 
@@ -265,11 +281,13 @@ export function loadJobQuote(jobId: string | null, items: JobItem[], jobName: st
 export const saveJobQuote = (jobId: string | null, items: JobItem[], jobName: string, j: QuoteJob) =>
   saveJob(jobId ? jobKey(jobId) : jobQuoteKey(items, jobName), j);
 
+/** Each kind of window in the job, by the name its rate is kept under. */
+export const kindsOf = (items: JobItem[]): string[] => [...new Set(items.map((it) => rateKind(it, it.system === "studio" ? systemOfItem(it)?.name : undefined)))];
 /** The shop's rates with the one just settled in the costing put on this job's windows: on its one
  *  kind, or, when the job has several, only on those with no rate yet. Null = nothing changes. */
 export function ratesWith(items: JobItem[], rate: number | undefined, rates: Record<string, number>): Record<string, number> | null {
   if (!rate || !(rate > 0)) return null;
-  const kinds = [...new Set(items.map((it) => rateKind(it, it.system === "studio" ? systemOfItem(it)?.name : undefined)))];
+  const kinds = kindsOf(items);
   const put = kinds.length === 1 ? kinds.filter((k) => rates[k] !== rate) : kinds.filter((k) => !(rates[k] > 0));
   return put.length ? { ...rates, ...Object.fromEntries(put.map((k) => [k, rate])) } : null;
 }
@@ -278,7 +296,7 @@ export function ratesWith(items: JobItem[], rate: number | undefined, rates: Rec
 export const gstOf = (j: Pick<QuoteJob, "gst"> | undefined, d: { gst?: boolean }): boolean => j?.gst ?? !!d.gst;
 
 /** The shop's usual settings with this quotation's own over them. */
-export const settingsOf = (d: QuoteDefaults, j: Pick<QuoteJob, "own">): QuoteDefaults => (j.own ? { ...d, ...j.own } : d);
+export const settingsOf = (d: QuoteDefaults, j: Pick<QuoteJob, "own" | "rates">): QuoteDefaults => (j.own || j.rates ? { ...d, ...j.own, rates: { ...d.rates, ...j.rates } } : d);
 export const ownOf = (d: QuoteDefaults): QuoteOwn => ({ includes: d.includes, excludes: d.excludes, terms: d.terms, advance: d.advance, validDays: d.validDays, hsn: d.hsn ?? "" });
 /** The quotation has gone to the customer: its date, kind and terms stay as he got them. */
 export const asSent = (j: QuoteJob, d: QuoteDefaults): QuoteJob => ({ ...j, date: dateOf(j), gst: gstOf(j, d), own: ownOf(settingsOf(d, j)) });
@@ -494,7 +512,7 @@ export function quotedForJob(items: JobItem[], jobName: string, jobId: string | 
   const d = loadDefaults(), linked = jobId ? loadQuotes().find((q) => q.jobId === jobId) : undefined;
   const job = linked?.job ?? loadJobQuote(jobId, items, jobName);
   const t = quoteTotals({
-    ...(linked ? quickPricing(linked.items, d.rates) : { rates: d.rates, lines: items.map((it) => ({ id: it.id, kind: rateKind(it, it.system === "studio" ? systemOfItem(it)?.name : undefined), qty: it.qty, sqft: sqftOf(it) })) }),
+    ...(linked ? quickPricing(linked.items, d.rates) : { rates: { ...d.rates, ...job.rates }, lines: items.map((it) => ({ id: it.id, kind: rateKind(it, it.system === "studio" ? systemOfItem(it)?.name : undefined), qty: it.qty, sqft: sqftOf(it) })) }),
     extras: job.extras, discount: job.discount, gst: false,
   });
   return t.missing.length || !t.taxable ? null : t.taxable;

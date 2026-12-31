@@ -48,17 +48,47 @@ export function loadProjects(): ProjectRec[] {
     const raw = JSON.parse(localStorage.getItem(KEY) || "[]");
     if (!Array.isArray(raw)) return [];
     // Drops anything written by an older shape that cannot be reopened.
-    return raw.filter(isProject).sort((a, b) => b.updated - a.updated);
+    return raw.filter(isProject).map(unpack).sort((a, b) => b.updated - a.updated);
   } catch {
     return [];
   }
 }
 
+/**
+ * Every window keeps the series it was cut with, about 9 KB of it, so a shop's 50 jobs overran what a
+ * phone gives one app (some 300 to 600 windows) and new work was then not kept, unsaid (2026-12-31).
+ * A job is stored with each series once: its windows only point to it ("@0", "@1"…).
+ */
+type Packed = ProjectRec & { series?: string[] };
+export function pack(p: ProjectRec): Packed {
+  const series: string[] = [];
+  const items = p.items.map((it) => {
+    const s = it.meta?.studio;
+    if (!s || s.startsWith("@")) return it;
+    let at = series.indexOf(s);
+    if (at < 0) at = series.push(s) - 1;
+    return { ...it, meta: { ...it.meta, studio: `@${at}` } };
+  });
+  return series.length ? { ...p, items, series } : p;
+}
+export function unpack(p: ProjectRec): ProjectRec {
+  const { series, ...rest } = p as Packed;
+  if (!series) return p;
+  return { ...rest, items: rest.items.map((it) => {
+    const m = /^@(\d+)$/.exec(it.meta?.studio ?? "");
+    return m && series[+m[1]] ? { ...it, meta: { ...it.meta, studio: series[+m[1]] } } : it;
+  }) };
+}
+
+let kept = true;
+/** false: the phone's storage is full (or blocked) and the last change is only on this screen. */
+export const jobsKept = (): boolean => kept;
+
 function write(list: ProjectRec[]): ProjectRec[] {
   const sorted = list.sort((a, b) => b.updated - a.updated);
   const next = sorted.slice(0, MAX);
   noteTrimmed("project", sorted.slice(MAX).map((p) => p.id));
-  try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* quota — keep the in-memory copy */ }
+  try { localStorage.setItem(KEY, JSON.stringify(next.map(pack))); kept = true; } catch { kept = false; }
   return next;
 }
 
@@ -91,6 +121,8 @@ export function patchProject(id: string, patch: Partial<Omit<ProjectRec, "id" | 
 }
 
 export function removeProject(id: string): ProjectRec[] {
+  // its quotation goes with it (lib/quote.ts keeps it under the job)
+  try { localStorage.removeItem(`fabriq.quote.job.v1.job:${id}`); } catch { /* storage blocked */ }
   return write(loadProjects().filter((p) => p.id !== id));
 }
 

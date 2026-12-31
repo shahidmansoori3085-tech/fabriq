@@ -310,7 +310,7 @@ export default function StudioEditor({ sys, lib, unit, onUnit, onChange: save, o
   return (
     <div>
       <div className="flex items-center justify-between gap-2">
-        <button onClick={onBack} className="text-sm font-semibold" style={{ color: "var(--ink-3)" }}>← Systems</button>
+        <button onClick={onBack} className="-ml-2 h-11 px-2 text-sm font-semibold" style={{ color: "var(--ink-3)" }}>← Window settings</button>
         <div className="relative">
           <button onClick={() => setMenu((m) => !m)} className="btn-ghost px-3 py-1.5 text-sm" aria-haspopup="menu">More</button>
           {menu && (

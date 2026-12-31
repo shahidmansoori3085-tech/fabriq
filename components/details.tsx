@@ -176,7 +176,8 @@ export function SectionSheet({ sectionId, pieces, onClose, onEdit }: {
   sectionId: string; pieces?: { len: number; count: number; forWhat: string }[]; onClose: () => void; onEdit?: () => void;
 }) {
   const sec = getSection(sectionId);
-  const codes = [sec.omeo && `OMEO ${sec.omeo}`, sec.alpro && `Alpro ${sec.alpro}`, sec.napl && `NAPL ${sec.napl}`].filter(Boolean).join(" · ");
+  // the numbers alone: no company is named anywhere in the app
+  const codes = [...new Set([sec.omeo, sec.alpro, sec.napl].filter(Boolean))].join(" / ");
   const p = findProfile(loadLibrary(), sectionId);
   return (
     <Sheet title={sec.name} sub={[codes || codeText(p), sec.size ? `${sec.size} mm` : ""].filter(Boolean).join(" · ")} onClose={onClose}>

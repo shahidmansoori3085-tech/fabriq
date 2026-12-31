@@ -135,7 +135,7 @@ const half = (ft: number) => (Math.round(ft * 2) / 2).toString();
 /**
  * What the material list was made for — counted as views of made-up paths so
  * the report can say what fabricators build most:
- *   /made/<type>/<system>/<how it is built>   once per opening, weighted by qty
+ *   /made/<type>/<system>/<how it is built>   once per size (its qty is in /job/pcs)
  *   /size/<type>/<w>x<h>                      size to the nearest half foot
  *   /job/pcs/<n>, /job/unit/<ft|in|mm>        size of the job, unit typed in
  * No customer name, shop or price leaves the phone. The same job shown again
@@ -150,11 +150,11 @@ export function markMade(items: MadeItem[], unit: string): void {
   } catch { /* storage blocked — count it anyway */ }
   let pcs = 0;
   for (const it of items) {
-    const n = Math.min(Math.max(1, it.qty), 50);
     pcs += it.qty;
     const made = `/made/${slug(it.type)}/${slug(it.system)}/${slug(it.label)}`;
     const size = `/size/${slug(it.type)}/${half(it.wFt)}x${half(it.hFt)}`;
-    for (let i = 0; i < n; i++) { view(made); view(size); }
+    // once per size: 50 of one window sent 100 views, and the month's free count is shared by all shops
+    view(made); view(size);
   }
   const bucket = pcs <= 1 ? "1" : pcs <= 3 ? "2-3" : pcs <= 5 ? "4-5" : pcs <= 10 ? "6-10" : pcs <= 20 ? "11-20" : "21+";
   view(`/job/pcs/${bucket}`);

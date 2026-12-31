@@ -9,6 +9,25 @@
 // drawing is a new URL and can never be answered from an old copy.
 const CACHE = "fabriq-v5";
 
+/** the app's own pages: each opens without internet (only "/" did, and a quotation showed the home page) */
+const PAGES = ["/", "/quote", "/studio"];
+let warmed = false;
+
+/** a page and the scripts and styles it names, so it opens offline even if it was never visited */
+async function keepPage(path) {
+  const res = await fetch(path, { credentials: "same-origin" });
+  if (!res.ok || res.redirected) return;
+  const cache = await caches.open(CACHE);
+  const html = await res.clone().text();
+  await cache.put(path, res);
+  const files = [...new Set(html.match(/\/_next\/static\/[^"'\\\s)]+?\.(?:js|css)/g) || [])];
+  await Promise.all(files.map(async (f) => {
+    if (await cache.match(f)) return;
+    const r = await fetch(f);
+    if (r.ok) await cache.put(f, r);
+  }));
+}
+
 self.addEventListener("install", () => self.skipWaiting());
 
 self.addEventListener("activate", (event) => {
@@ -26,18 +45,25 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (req.mode === "navigate") {
+    // the other pages are fetched beside this one, never before it: a weak line is not held up
+    if (!warmed) {
+      warmed = true;
+      event.waitUntil(Promise.all(PAGES.filter((p) => p !== url.pathname).map(async (p) => {
+        if (!(await caches.match(p))) await keepPage(p).catch(() => undefined);
+      })));
+    }
     event.respondWith(
       fetch(req)
         .then((res) => {
-          // Only the app's own page is kept for offline. A redirect (the /i
+          // Only the app's own pages are kept for offline. A redirect (the /i
           // short link) or an error page stored as "/" broke the offline app.
-          if (url.pathname === "/" && res.ok && res.type === "basic" && !res.redirected) {
+          if (PAGES.includes(url.pathname) && res.ok && res.type === "basic" && !res.redirected) {
             const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put("/", copy));
+            caches.open(CACHE).then((c) => c.put(url.pathname, copy));
           }
           return res;
         })
-        .catch(() => caches.match("/").then((r) => r || Response.error())),
+        .catch(() => caches.match(url.pathname).then((r) => r || caches.match("/")).then((r) => r || Response.error())),
     );
     return;
   }

@@ -89,7 +89,7 @@ export function FeedbackCard({ system, jobKey, fix }: {
           <div className="text-sm font-semibold">Kya galat tha? <span style={{ color: "var(--bad)" }}>*</span></div>
           <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={120}
             placeholder="Jaise: Interlock 1 inch chhota aaya"
-            className="dim-input w-full px-3 py-2.5 text-sm" />
+            className="dim-input w-full px-3 py-2.5 text-base" />
           {reason && note.trim().length < 3 && (
             <div className="text-xs" style={{ color: "var(--ink-3)" }}>Kaunsa piece aur kitna fark, ek line likhein — tabhi hum theek kar paayenge</div>
           )}

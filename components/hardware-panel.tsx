@@ -13,6 +13,7 @@ import {
   type HwGroup, type HwItem,
 } from "@/lib/hardware";
 import { OrderSend } from "@/components/order-edit";
+import { fileSlug } from "@/lib/slug";
 
 const fmt = (n: number, unit: string) => `${n.toLocaleString("en-IN", { maximumFractionDigits: 1 })} ${unit === "pcs" && n === 1 ? "pc" : unit}`;
 const kinds = (g: HwGroup) => `${g.m.each} ${g.kind}${g.m.each === 1 ? "" : "s"}`;
@@ -117,7 +118,7 @@ export function HardwarePanel({ items, shop, jobName, jobId, brand }: { items: J
 }
 
 function pdfFile(jobName: string): string {
-  const slug = jobName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+  const slug = fileSlug(jobName);
   const date = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short" }).replace(/\s+/g, "").toLowerCase();
   return `${slug ? `${slug}-` : ""}hardware-order-${date}.pdf`;
 }
@@ -153,7 +154,7 @@ export function HardwareSetup({ g, start, example, onSave, onCancel }: {
             <div key={it.id} className="py-3" style={{ borderTop: "1px solid var(--line)" }}>
               <div className="flex items-center gap-2">
                 <input value={it.name} onChange={(e) => set(it.id, { name: e.target.value })} placeholder="Item name" aria-label="Item name"
-                  className="dim-input min-w-0 flex-1 px-2.5 py-2 text-[15px] font-semibold" />
+                  className="dim-input min-w-0 flex-1 px-2.5 py-2 text-base font-semibold" />
                 <button type="button" aria-label={`Remove ${it.name || "item"}`} onClick={() => setList((l) => l.filter((x) => x.id !== it.id))}
                   className="grid h-9 w-8 shrink-0 place-items-center text-xl" style={{ color: "var(--ink-3)" }}>×</button>
               </div>
@@ -166,11 +167,11 @@ export function HardwareSetup({ g, start, example, onSave, onCancel }: {
                 )}
                 <select value={it.rule} aria-label={`${it.name} counted by`}
                   onChange={(e) => { const rule = e.target.value as HwItem["rule"]; set(it.id, { rule, unit: rule === "auto" ? it.unit : rule === "shutterEdge" || rule === "jaliEdge" ? "ft" : rule === "jaliArea" ? "sq ft" : it.unit === "ft" || it.unit === "sq ft" ? "pcs" : it.unit }); }}
-                  className="dim-input min-w-0 flex-1 px-2 py-2 text-sm">
+                  className="dim-input min-w-0 flex-1 px-2 py-2 text-base">
                   {ruleChoices(it).map((r) => <option key={r} value={r}>{RULE_TEXT(r, g.kind)}</option>)}
                 </select>
                 <select value={it.unit} aria-label={`${it.name} unit`} onChange={(e) => set(it.id, { unit: e.target.value })}
-                  className="dim-input w-[76px] px-2 py-2 text-sm">
+                  className="dim-input w-[80px] px-1.5 py-2 text-base">
                   {[...new Set([it.unit, ...UNITS])].map((u) => <option key={u} value={u}>{u}</option>)}
                 </select>
               </div>

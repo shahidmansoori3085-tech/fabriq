@@ -14,6 +14,7 @@
 import { useEffect, useState } from "react";
 import { OpenInChromeSheet, openJob, useInApp } from "@/components/open-in-browser";
 import { chromeLink, isOtherAndroidBrowser, takeInstallAsk } from "@/lib/inapp";
+import { useBackClose } from "@/components/studio-ui";
 
 interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -90,6 +91,7 @@ export function InstallButton() {
 
 /** The sheet's frame: icon, title, one line under it. */
 function Sheet({ title, sub, onClose, children }: { title: string; sub: string; onClose: () => void; children: React.ReactNode }) {
+  useBackClose(onClose); // the phone's Back closed the whole page under it
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={onClose}>
       <div className="w-full max-w-md rounded-t-2xl p-5 sm:rounded-2xl"
@@ -138,6 +140,7 @@ function ReadySheet({ onInstall, onClose }: { onInstall: () => void; onClose: ()
 
 /** Step-by-step, with the same icons the browser shows. */
 function InstallHelp({ kind, onClose }: { kind: "ios" | "samsung" | "other"; onClose: () => void }) {
+  useBackClose(onClose);
   const steps: [React.ReactNode, React.ReactNode][] = kind === "ios"
     ? [
         [<ShareIcon key="s" />, /CriOS/.test(navigator.userAgent)

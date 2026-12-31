@@ -79,8 +79,8 @@ export function SectionLibrary({ lib, onSave, onRemove, onBack, onOpenSystem, in
     <button key={p.id} onClick={() => { setOpen(p.id); setNotice(null); }} className="flex w-full items-center gap-3 px-3 py-2.5 text-left">
       <span className="h-12 w-16 shrink-0 overflow-hidden rounded-md" style={{ background: "#fff", border: "1px solid var(--line)" }}><SectionSketch p={p} /></span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-semibold">{sectionTitle(p.name)}</span>
-        <span className="block truncate text-xs" style={{ color: "var(--ink-3)" }}>
+        <span className="block font-semibold leading-snug">{sectionTitle(p.name)}</span>
+        <span className="block text-xs leading-snug" style={{ color: "var(--ink-3)" }}>
           {[kindLabel(p), codeOf(p), p.size].filter(Boolean).join(" · ")}
         </span>
         <span className="block truncate text-[11px]" style={{ color: "var(--ink-3)" }}>
@@ -97,13 +97,13 @@ export function SectionLibrary({ lib, onSave, onRemove, onBack, onOpenSystem, in
 
   return (
     <>
-      <button onClick={onBack} className="text-sm font-semibold" style={{ color: "var(--ink-3)" }}>← Systems</button>
+      <button onClick={onBack} className="-ml-2 h-11 px-2 text-sm font-semibold" style={{ color: "var(--ink-3)" }}>← Window settings</button>
       <h1 className="mt-4 text-[28px] font-bold leading-tight tracking-tight">Section Library</h1>
       <p className="mt-1 text-sm" style={{ color: "var(--ink-3)" }}>
         Every aluminium section with its drawing, size, code, weight and bar length — and the systems that use it. Tap a section to see or change it.
       </p>
       <button className="btn-primary mt-5 w-full py-3.5" onClick={() => setForm({})}>+ Add a section</button>
-      <input className="field mt-4 w-full px-3 py-2.5" placeholder="Search by name, code, size or type" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input className="field mt-4 w-full px-3 py-2.5 text-base" aria-label="Search sections" placeholder="Search by name, code, size or type" value={q} onChange={(e) => setQ(e.target.value)} />
       {yours.length > 0 && (
         <>
           <SectionTitle>Added by you</SectionTitle>

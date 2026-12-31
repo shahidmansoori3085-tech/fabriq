@@ -37,6 +37,8 @@ export function CloudCard() {
   );
 
   const last = loadCloudLocal().lastSync;
+  // eslint-disable-next-line react-hooks/purity -- only whether it is a day old
+  const old = !!last && Date.now() - last > 86_400_000;
   const s = who.shop;
   return (
     <div className="card mt-5 p-4">
@@ -47,8 +49,9 @@ export function CloudCard() {
           <span className="block truncate text-xs tabnum" style={{ color: "var(--ink-3)" }}>{["+91 " + who.mobile, s?.city].filter(Boolean).join(" · ")}</span>
         </span>
       </div>
-      <p className="mt-3 text-xs" style={{ color: "var(--good)" }}>
-        Saved online{last ? ` · ${new Date(last).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}` : ""}
+      {/* the day too, and in red when it is an old one: "4:30 pm" looked like today's */}
+      <p className="mt-3 text-xs" style={{ color: !last || old ? "var(--bad)" : "var(--good)" }}>
+        {!last ? "Not saved online yet. Tap Save now." : `${old ? "Last saved online" : "Saved online"} · ${new Date(last).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "numeric", minute: "2-digit" })}${old ? ". Check the internet and tap Save now." : ""}`}
       </p>
       <div className="mt-3 grid grid-cols-2 gap-2">
         <button className="btn-ghost py-2.5 text-sm" disabled={busy} onClick={() => run(async () => { const r = await syncNow(); setMsg(r.applied ? "Updated from your other phone." : "Everything is saved."); if (r.applied) window.location.reload(); })}>Save now</button>

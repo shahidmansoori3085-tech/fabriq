@@ -359,7 +359,7 @@ function ItemSheet({ start, d, onSave, onClose, onDelete }: {
         <span className="text-[15px] font-bold">{per === "rft" ? "Lambai kitni hai?" : "Size kya hai?"}{per === "nos" && <span className="ml-1 text-xs font-semibold" style={{ color: "var(--ink-3)" }}>optional</span>}</span>
         <div className="flex rounded-full p-0.5" style={{ background: "var(--surface-3)" }}>
           {([["ft", "Feet"], ["in", "Inch"]] as const).map(([u, l]) => (
-            <button key={u} type="button" aria-pressed={unit === u} onClick={() => switchUnit(u)} className="rounded-full px-3 py-1 text-xs font-bold"
+            <button key={u} type="button" aria-pressed={unit === u} onClick={() => switchUnit(u)} className="h-9 rounded-full px-4 text-[13px] font-bold"
               style={unit === u ? { background: "var(--surface)" } : { color: "var(--ink-3)" }}>{l}</button>
           ))}
         </div>
@@ -379,7 +379,7 @@ function ItemSheet({ start, d, onSave, onClose, onDelete }: {
                 {(needH ? (["w", "h"] as const) : (["w"] as const)).map((k) => (
                   <div key={k} className="min-w-0 flex-1">
                     <label className="dim-input flex flex-col px-2.5 pb-1 pt-1" style={{ background: "var(--surface)" }}>
-                      <span className="text-[10px] font-semibold" style={{ color: "var(--ink-3)" }}>{k === "h" ? "Height" : needH ? "Width" : "Length"}</span>
+                      <span className="text-[11px] font-semibold" style={{ color: "var(--ink-3)" }}>{k === "h" ? "Height" : needH ? "Width" : "Length"}</span>
                       <input value={r[k]} inputMode="decimal" autoComplete="off" aria-label={`Size ${i + 1} ${k === "w" ? "width" : "height"}`}
                         onChange={(e) => setRow(i, { [k]: e.target.value.replace(/[^\d.]/g, "").slice(0, 8) })}
                         className="w-full min-w-0 bg-transparent text-lg font-semibold tabnum outline-none" />
@@ -389,7 +389,9 @@ function ItemSheet({ start, d, onSave, onClose, onDelete }: {
                 ))}
                 <div className="mt-2 flex items-center">
                   <button type="button" aria-label={`Size ${i + 1} fewer`} className="btn-ghost h-9 w-7 text-lg" onClick={() => setRow(i, { qty: Math.max(1, r.qty - 1) })}>−</button>
-                  <span className="w-6 text-center text-base font-bold tabnum" aria-label={`Size ${i + 1} quantity`}>{r.qty}</span>
+                  <input value={r.qty || ""} inputMode="numeric" autoComplete="off" aria-label={`Size ${i + 1} quantity`} onFocus={(e) => e.target.select()}
+                    onChange={(e) => setRow(i, { qty: Math.min(999, parseInt(e.target.value.replace(/\D/g, ""), 10) || 0) })} onBlur={() => { if (!r.qty) setRow(i, { qty: 1 }); }}
+                    className="h-9 w-8 bg-transparent text-center text-base font-bold tabnum outline-none" />
                   <button type="button" aria-label={`Size ${i + 1} more`} className="btn-ghost h-9 w-7 text-lg" onClick={() => setRow(i, { qty: Math.min(999, r.qty + 1) })}>+</button>
                 </div>
                 {i > 0 && !extra && (

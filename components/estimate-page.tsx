@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { jobCost, loadUsual, profit, saveUsual, usualOf, type CostRow, type CostSheet, type ExtraBy, type JobCost, type SectionCost } from "@/lib/costing";
 import { hwGroups, hwLines, setFor, standardSet } from "@/lib/hardware";
 import { loadProjects, patchProject, totalSqft } from "@/lib/projects";
-import { inr as rupees, loadDefaults, loadQuotes, quotedForJob, ratesWith, saveDefaults } from "@/lib/quote";
+import { inr as rupees, kindsOf, loadDefaults, loadJobQuote, loadQuotes, quotedForJob, ratesWith, saveDefaults, saveJobQuote } from "@/lib/quote";
 import { markStep } from "@/lib/track";
 import { Sheet, Toggle } from "@/components/studio-ui";
 import { PipeLength } from "@/components/pipe-length";
@@ -135,8 +135,15 @@ export function EstimatePage({ list, items, jobName, jobId, onQuote, onPipe }: {
       {/* how low can I go */}
       {priced && <Profit cost={c.total} area={area} sell={sheet.sell} quoted={quoted} partial={c.missing.length > 0} onSell={(v) => keep({ ...sheet, sell: v })}
         // the rate settled here is the quotation's rate: it was typed again on the quotation before
-        toQuote={linked ? null : ratesWith(items, sheet.sell, loadDefaults().rates)}
-        onQuote={(rates) => { if (rates) saveDefaults({ ...loadDefaults(), rates }); onQuote(); }} />}
+        toQuote={linked ? null : ratesWith(items, sheet.sell, { ...loadDefaults().rates, ...loadJobQuote(jobId(), items, jobName).rates })}
+        onQuote={(rates) => {
+          if (rates) {
+            const mine = Object.fromEntries(kindsOf(items).map((k) => [k, rates[k]])), id = jobId();
+            saveDefaults({ ...loadDefaults(), rates: { ...loadDefaults().rates, ...mine } });
+            saveJobQuote(id, items, jobName, { ...loadJobQuote(id, items, jobName), rates: mine });
+          }
+          onQuote();
+        }} />}
 
       {/* what it is made of */}
       <section className="card overflow-hidden" style={{ borderRadius: 20 }}>

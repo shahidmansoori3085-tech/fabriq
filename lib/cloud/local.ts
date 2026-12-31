@@ -4,6 +4,7 @@
  * keep reading localStorage as today — cloud save sits beside them.
  */
 import { keyOf, emptyState, type Row, type SyncState, type Kind } from "./sync";
+import { pack, unpack, type ProjectRec } from "@/lib/projects";
 
 /** where each kind lives on the phone */
 const PROJECTS = "fabriq_projects";
@@ -23,13 +24,16 @@ const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.st
 const rawRead = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
 
 type Item = { id: string };
+/** a job is stored on the phone with each series once (lib/projects.ts) */
+const whole = (p: Item): Item => (Array.isArray((p as ProjectRec).items) ? unpack(p as ProjectRec) : p);
+const small = (p: Item): Item => (Array.isArray((p as ProjectRec).items) ? pack(p as ProjectRec) : p);
 interface Studio { systems?: Item[]; profiles?: Item[]; [k: string]: unknown }
 
 /** Everything this phone has now, as records. */
 export function snapshot(): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const projects = read(PROJECTS);
-  if (Array.isArray(projects)) for (const p of projects as Item[]) if (p?.id) out[keyOf("project", p.id)] = p;
+  if (Array.isArray(projects)) for (const p of projects as Item[]) if (p?.id) out[keyOf("project", p.id)] = whole(p); // online as it always was
   const studio = read(STUDIO) as Studio | undefined;
   for (const s of studio?.systems ?? []) if (s?.id) out[keyOf("system", s.id)] = s;
   for (const p of studio?.profiles ?? []) if (p?.id) out[keyOf("profile", p.id)] = p;
@@ -58,7 +62,7 @@ export function applyRows(rows: Row[]): number {
     const map = new Map(list.map((p) => [p.id, p]));
     for (const r of pr) { if (gone(r)) map.delete(r.id); else map.set(r.id, r.data as Item); }
     // newest first, as the app keeps them
-    write(PROJECTS, [...map.values()].sort((a, b) => ((b as { updated?: number }).updated ?? 0) - ((a as { updated?: number }).updated ?? 0)));
+    write(PROJECTS, [...map.values()].map(small).sort((a, b) => ((b as { updated?: number }).updated ?? 0) - ((a as { updated?: number }).updated ?? 0)));
   }
 
   const sy = by("system"), pf = by("profile");
@@ -102,7 +106,9 @@ export function applyRows(rows: Row[]): number {
  *  Call clearCloudLocal first, or the next sync would read this as the shop deleting everything. */
 export function clearRecords(): void {
   try {
-    const keys = [PROJECTS, STUDIO, QUOTES, ...PREFS, "fabriq_trimmed", "fabriq.openJob"];
+    const keys = [PROJECTS, STUDIO, QUOTES, ...PREFS, "fabriq_trimmed", "fabriq.openJob",
+      // the next person's quotation numbers start from their own
+      "fabriq.quote.counter.v1", "fabriq.quote.carry.v1", "fabriq.quote.openJob.v1", "fabriq.seriesOk", "fabriq.pinnedSystems"];
     for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k?.startsWith(JOB_QUOTE)) keys.push(k); }
     keys.forEach((k) => localStorage.removeItem(k));
   } catch { /* storage blocked */ }

@@ -7,7 +7,7 @@ import { Um, mm, inches, feet, formatFtInSut, toFeet, sqft } from "./units";
 import type {
   JobItem, CutPiece, GlassPanel, HardwareLine, MaterialList,
 } from "./types";
-import { packAllSections, summarize } from "./cutting";
+import { packAllSections, PieceTooLongError, summarize } from "./cutting";
 import { getSection } from "./sections";
 import type { ZCut } from "../studio/z-cuts";
 import { evaluate as studioEvaluate, StudioUnknownError } from "../studio/evaluate";
@@ -1062,10 +1062,13 @@ export class ImpossibleLayoutError extends Error {
 /** A leftover at least this long is kept for the next job, not scrapped. */
 export const KEEP_OFFCUT: Um = feet(2);
 
-export function estimate(items: JobItem[]): MaterialList {
+/** `count`: only what the job is made of (pieces, glass, hardware), no pipes packed: the packing is
+ *  nearly all of the work, and the hardware page or a menu does not need it. */
+export function estimate(items: JobItem[], count = false): MaterialList {
   const pieces = items.flatMap((it) => expandItem(it));
   for (const p of pieces) if (!(p.length > 0)) throw new ImpossibleLayoutError(p.itemId.replace(/\.\d+$/, ""), p.role, p.length);
-  const bars = packAllSections(pieces);
+  if (count) for (const p of pieces) { const bar = feet(getSection(p.sectionId).barLengthFt ?? 16); if (p.length > bar) throw new PieceTooLongError(p, bar); }
+  const bars = count ? [] : packAllSections(pieces);
   const sections = summarize(bars);
 
   // Glass / mesh / sheet

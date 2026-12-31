@@ -12,6 +12,8 @@ import { useBackClose } from "@/components/studio-ui";
 const KEY = "fabriq.seriesOk";
 const confirmed = (): string[] => { try { return JSON.parse(localStorage.getItem(KEY) ?? "[]") as string[]; } catch { return []; } };
 
+export const seriesConfirmed = (id: string): boolean => confirmed().includes(id);
+
 /** Leave the list: a series still unchecked is asked about first, then `go` runs. */
 export function leaveList(go: () => void) {
   const e = new CustomEvent<{ go: () => void }>("fabriq:leave-list", { cancelable: true, detail: { go } });

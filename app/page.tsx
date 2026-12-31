@@ -61,6 +61,7 @@ import { elementToPdfBlob } from "@/lib/pdf";
 import {
   loadProjects, saveProject, patchProject, removeProject, newProjectId, autoTitle, totalSqft,
   type ProjectRec,
+  jobsKept,
 } from "@/lib/projects";
 import { loadShop, saveShop, type ShopProfile } from "@/lib/shop";
 import { InstallButton } from "@/components/install";
@@ -70,8 +71,11 @@ import { asSent, gstOf, readCarry, clearCarry, takeOpenJob, patchQuote, loadQuot
 import { WhatsNewQuote } from "@/components/whats-new";
 import { Job3DCard, has3D } from "@/components/job-3d";
 import { HardwarePanel } from "@/components/hardware-panel";
-import { loadDefaults, loadJobQuote, rateKind, saveDefaults, saveJobQuote, sqftOf, type QuoteDefaults, type QuoteJob } from "@/lib/quote";
-import { SeriesCheck, leaveList } from "@/components/series-check";
+import { fileSlug } from "@/lib/slug";
+import { gstinProblem } from "@/lib/gst";
+import { SITE_URL } from "@/lib/site";
+import { kindsOf, loadDefaults, loadJobQuote, rateKind, saveDefaults, saveJobQuote, sqftOf, type QuoteDefaults, type QuoteJob } from "@/lib/quote";
+import { SeriesCheck, leaveList, seriesConfirmed } from "@/components/series-check";
 
 /* ————————————————— item options ————————————————— */
 
@@ -433,6 +437,8 @@ export default function FabriQ() {
   const [costing, setCosting] = useState(false);
   const costingNow = useRef(false);
   useEffect(() => { costingNow.current = costing; }, [costing]);
+  /** the phone had no room for the last change */
+  const [unsaved, setUnsaved] = useState(false);
   /** The saved job this screen is editing. A ref: it must be readable the
    *  moment an item is added, before any re-render. */
   const projectId = useRef<string | null>(null);
@@ -637,6 +643,8 @@ export default function FabriQ() {
       customer: jobName.trim() || undefined,
     });
     writeOpenJob(id);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- known only once it was tried
+    setUnsaved(!jobsKept());
   }, [items, jobName]);
 
   /** The system's shutter width (set in the system: half each or share the width) goes on
@@ -751,6 +759,7 @@ export default function FabriQ() {
           costing={costing}
           onCosting={openCosting}
           onHome={goHome}
+          unsaved={unsaved}
           carry={carry}
           onCarryDone={(key) => setCarry((c) => (c ? { ...c, done: [...c.done, key] } : c))}
           onCarryClose={() => setCarry(null)}
@@ -777,6 +786,7 @@ export default function FabriQ() {
         <SettingsModal
           shop={shop}
           onSave={(s) => { setShop(s); saveShop(s); closeSettings(); }}
+          onKeep={(s) => { setShop(s); saveShop(s); }}
           onClose={closeSettings}
         />
       )}
@@ -1006,8 +1016,10 @@ interface KeptFlow {
 
 function JobScreen({
   items, shopName, jobName, onJobName, onAdd, onReplace, onRemove, onDone, onSettings, onDemo,
-  recent, onOpenRecent, onRemoveRecent, onHome, costing, onCosting, carry, onCarryDone, onCarryClose,
+  recent, onOpenRecent, onRemoveRecent, onHome, costing, onCosting, carry, onCarryDone, onCarryClose, unsaved,
 }: {
+  /** the phone's storage is full: this job is only on the screen */
+  unsaved?: boolean;
   /** the screen was opened for a job's cost: the cost comes first on it */
   costing: boolean;
   onCosting: () => void;
@@ -1542,13 +1554,13 @@ function JobScreen({
         <div className="flex items-center gap-3 py-1">
           <button onClick={back} aria-label="Back" className="btn-ghost grid h-10 w-10 shrink-0 place-items-center text-lg">←</button>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-xs font-semibold" style={{ color: "var(--ink-3)" }}>
+            <div className="line-clamp-2 text-xs font-semibold leading-snug" style={{ color: "var(--ink-3)" }}>
               {/* what is being made is named once its questions are answered — before that it would name defaults */}
               {i >= steps.indexOf("size") ? liveLabel : flow.editing ? `Editing ${flow.editing}` : `New ${type}`} · Step {Math.max(1, i - from + 1)}
             </div>
             <h1 className="text-lg font-bold leading-snug">{flow.step === "size" ? sizeTitle(type, o) : flow.step === "zSash" && zMiddle ? "Har taraf kitne shutter?" : flow.step === "check" && checkQ ? checkQ : STEP_TITLE[flow.step]}</h1>
           </div>
-          <button onClick={leave} className="text-sm font-semibold" style={{ color: "var(--ink-3)" }}>Cancel</button>
+          <button onClick={leave} className="-mr-2 h-10 shrink-0 px-2 text-sm font-semibold" style={{ color: "var(--ink-3)" }}>Cancel</button>
         </div>
         <div className="flex gap-1">
           {shownSteps.length > 1 && shownSteps.map((s, k) => (
@@ -2155,8 +2167,13 @@ function JobScreen({
               <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
               Home
             </button>
-            <span className="text-xs" style={{ color: "var(--ink-3)" }}>Saved · in Recent jobs</span>
+            {!unsaved && <span className="text-xs" style={{ color: "var(--ink-3)" }}>Saved · in Recent jobs</span>}
           </div>
+          {unsaved && (
+            <p role="alert" className="rounded-xl px-4 py-3 text-sm font-semibold" style={{ background: "var(--bad-soft)", color: "var(--bad)" }}>
+              Not saved: this phone&apos;s storage is full. Send this job&apos;s PDF now, then delete old jobs from the first screen.
+            </p>
+          )}
           {/* the next step, first on the page — never scrolled away by a long list */}
           {/* what the job was started for comes first; its other two pages are one tap away */}
           <button onClick={() => onDone(costing ? "estimate" : undefined)}
@@ -2188,7 +2205,7 @@ function JobScreen({
               </div>
               <input value={jobName} onChange={(e) => onJobName(e.target.value)} maxLength={60}
                 aria-label="Job or customer name" placeholder="Job / customer name (optional)"
-                className="dim-input mt-2 w-full px-3 py-2 text-sm" />
+                className="dim-input mt-2 w-full px-3 py-2 text-base" />
             </div>
             {items.map((it) => {
               const fresh = justAdded.includes(it.id);
@@ -2201,10 +2218,10 @@ function JobScreen({
                       <MiniElevation item={it} size={it.type === "door" ? 22 : 44} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-semibold tabnum">
+                      <span className="block text-[15px] font-semibold leading-snug tabnum">
                         <span className="mono mr-1.5 text-xs" style={{ color: "var(--ink-3)" }}>{it.id}</span>
-                        {openingText(it)}{it.qty > 1 && <span style={{ color: "var(--accent)" }}> × {it.qty}</span>}
-                        {fresh && <span className="ml-2 text-xs font-bold" style={{ color: "var(--good)" }}>✓ Added</span>}
+                        <span className="whitespace-nowrap">{openingText(it)}{it.qty > 1 && <span style={{ color: "var(--accent)" }}> × {it.qty}</span>}</span>{" "}
+                        {fresh && <span className="whitespace-nowrap text-xs font-bold" style={{ color: "var(--good)" }}>✓ Added</span>}
                       </span>
                       <span className="block text-xs leading-snug" style={{ color: "var(--ink-3)" }}>{itemLabel(it)}</span>
                     </span>
@@ -2463,7 +2480,7 @@ function SizeInput({ label, unit, value, feetBelow, example, quiet, bad, last, i
         style={wrong ? { borderColor: "var(--bad)" } : undefined}>
         <span className="flex items-baseline justify-between gap-1 text-[11px] font-semibold" style={{ color: "var(--ink-3)" }}>
           <span className="truncate">{label}</span>
-          <span className="shrink-0 rounded px-1 text-[10px] font-bold" style={{ background: "var(--surface-3)", color: "var(--ink-2)" }}>{UNIT_TAG[unit]}</span>
+          <span className={`shrink-0 rounded px-1 text-[11px] font-bold ${label.length > 8 ? "max-[359px]:hidden" : ""}`} style={{ background: "var(--surface-3)", color: "var(--ink-2)" }}>{UNIT_TAG[unit]}</span>
         </span>
         <input ref={inputRef} value={value} aria-label={label}
           type="text" inputMode="decimal" enterKeyHint={last ? "done" : "next"} autoComplete="off"
@@ -2500,12 +2517,17 @@ function UnitPicker({ unit, onChange, note }: { unit: SizeUnit; onChange: (u: Si
   );
 }
 
-/** Compact − n + for a size already added. */
+/** Compact − n + for a size already added; the number is typed too (40 windows were 39 taps). */
 function MiniQty({ value, onChange, label }: { value: number; onChange: (n: number) => void; label: string }) {
+  const [raw, setRaw] = useState<string | null>(null);
   return (
     <div className="flex items-center rounded-lg" style={{ border: "1px solid var(--line)" }}>
       <button onClick={() => onChange(Math.max(1, value - 1))} aria-label={`Fewer ${label}`} className="h-8 w-8 font-bold">−</button>
-      <span className="w-7 text-center text-sm font-bold tabnum">{value}</span>
+      <input value={raw ?? String(value)} inputMode="numeric" aria-label={`Quantity of ${label}`} autoComplete="off"
+        onFocus={(e) => { setRaw(String(value)); const el = e.target; window.setTimeout(() => el.select(), 0); }} onBlur={() => setRaw(null)}
+        onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+        onChange={(e) => { const t = e.target.value.replace(/\D/g, "").slice(0, 3); setRaw(t); if (+t >= 1) onChange(+t); }}
+        className="h-8 w-9 bg-transparent text-center text-base font-bold tabnum outline-none" />
       <button onClick={() => onChange(Math.min(999, value + 1))} aria-label={`More ${label}`} className="h-8 w-8 font-bold">+</button>
     </div>
   );
@@ -2656,18 +2678,22 @@ function Result({ items, shop, jobName, onBack, onNew, onScrap, onItems, jobId }
     );
   }
 
-  // the window system of this job, to fix a wrong cut on its drawing
-  const fixLink = (() => {
+  // the window systems of this job, to fix a wrong cut on their drawing
+  const seriesHere = (() => {
+    const out: { id: string; href: string; name: string; first: JobItem }[] = [];
     for (const it of items) {
       if (it.type !== "window") continue;
       const sys = it.system === "studio" ? systemOfItem(it) : it.system === "domal" ? systemForWindow("domal-27") : it.system.startsWith("normal") ? systemForWindow(it.meta.shutterSection === "60" ? "normal-18-60" : "normal-18") : undefined;
       const id = sys?.basedOn?.id ?? sys?.id;
-      if (id) return { id, href: `/studio?open=${encodeURIComponent(id)}`, name: sys!.name };
+      if (id && !out.some((x) => x.id === id)) out.push({ id, href: `/studio?open=${encodeURIComponent(id)}`, name: sys!.name, first: it });
     }
-    return undefined;
+    return out;
   })();
+  const fixLink = seriesHere[0];
+  // a job with two series: the one whose cuts were not confirmed yet is the one asked about
+  const toCheck = seriesHere.find((x) => !seriesConfirmed(x.id)) ?? fixLink;
   // the first window's main cuts, for the "check your first list" popup
-  const firstWin = items.find((it) => it.type === "window");
+  const firstWin = toCheck?.first ?? items.find((it) => it.type === "window");
   const keyCuts = (() => {
     if (!firstWin) return [];
     const mine = list.bars.flatMap((b) => b.pieces).filter((p) => p.itemId === firstWin.id || p.itemId.startsWith(`${firstWin.id}.`));
@@ -2774,7 +2800,7 @@ function Result({ items, shop, jobName, onBack, onNew, onScrap, onItems, jobId }
 
       {/* starting over is the last thing on the page, never one slip away at the top */}
       {/* the first list of a series asks, once looked at, whether its cuts match the shop */}
-      {(tab === "material" || tab === "cutting") && <SeriesCheck series={fixLink} size={firstWin ? `${formatFtInSut(firstWin.width)} × ${formatFtInSut(firstWin.height)}` : undefined} cuts={keyCuts} />}
+      {(tab === "material" || tab === "cutting") && <SeriesCheck series={toCheck} size={firstWin ? `${formatFtInSut(firstWin.width)} × ${formatFtInSut(firstWin.height)}` : undefined} cuts={keyCuts} />}
       <button onClick={() => leaveList(onNew)} className="no-print btn-ghost mt-2 w-full py-3 text-sm">Start a new job</button>
     </div>
   );
@@ -2926,8 +2952,11 @@ function MaterialPanel({ list, shop, items, jobName, jobId, onItems, estimate: e
         // a big slim goes with a small one only (founder): it is chosen in the window steps, not here
         for (const op of sw.options) if (op.value !== sid && !/\bbig\b/i.test(op.label)) out.set(op.value, op.label);
     }
-    return [...out.entries()].filter(([to]) => { try { estimate(swapped(sid, to)); return true; } catch { return false; } });
+    return [...out.entries()].filter(([to]) => { try { estimate(swapped(sid, to), true); return true; } catch { return false; } });
   };
+  // worked out once for a job, not on every tap: with 60 sizes this page took seconds to answer
+  const swaps = useMemo(() => new Map(list.sections.map((s) => [s.sectionId, swapsOf(s.sectionId)])), [items, list]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [library] = useState(loadStudioLibrary);
   const swapTo = (sid: string, to: string) => {
     onItems(swapped(sid, to));
     setSecSwap(null);
@@ -2979,11 +3008,11 @@ function MaterialPanel({ list, shop, items, jobName, jobId, onItems, estimate: e
       {estimateLink}
 
       {secView && <SectionSheet sectionId={secView} pieces={cutRows(list.bars.filter((b) => b.sectionId === secView))} onClose={() => setSecView(null)}
-        onEdit={findStudioProfile(loadStudioLibrary(), secView) ? () => { window.location.href = `/studio?section=${encodeURIComponent(secView)}`; } : undefined} />}
+        onEdit={findStudioProfile(library, secView) ? () => { window.location.href = `/studio?section=${encodeURIComponent(secView)}`; } : undefined} />}
       {secSwap && (
         <Sheet title="Change section" sub={`Instead of ${getSection(secSwap).name}, in every window of this job`} onClose={() => setSecSwap(null)}>
           <div className="flex flex-col gap-2">
-            {swapsOf(secSwap).map(([id, label]) => (
+            {(swaps.get(secSwap) ?? []).map(([id, label]) => (
               <button key={id} type="button" onClick={() => swapTo(secSwap, id)} className="chip flex items-center gap-3 px-3 py-2.5 text-left">
                 <span className="shrink-0" style={{ width: 84 }}><SectionProfile sectionId={id} w={80} h={52} /></span>
                 <span className="text-sm font-semibold">{label}</span>
@@ -3021,12 +3050,12 @@ function MaterialPanel({ list, shop, items, jobName, jobId, onItems, estimate: e
               <PipeLength name={sec.label} ft={sec.barLengthFt ?? 16} usual={usualBarFt(s.sectionId)} onSet={(ft) => setPipe(s.sectionId, ft)} />
               <div className="flex flex-col items-end text-right">
                 <PipeQty groups={s.stock} />
-                <div className="mt-1 text-[10px] leading-tight" style={{ color: "var(--ink-3)" }}>{groupsWord(s.stock)}</div>
+                <div className="mt-1 text-[11px] leading-tight" style={{ color: "var(--ink-3)" }}>{groupsWord(s.stock)}</div>
                 <div className="-mb-2 -mr-2">
               <DotsMenu label={`${sec.label} options`} items={[
                 { label: "View details", onClick: () => setSecView(s.sectionId) },
-                ...(findStudioProfile(loadStudioLibrary(), s.sectionId) ? [{ label: "Edit section", onClick: () => { window.location.href = `/studio?section=${encodeURIComponent(s.sectionId)}`; } }] : []),
-                ...(swapsOf(s.sectionId).length ? [{ label: "Change section", onClick: () => setSecSwap(s.sectionId) }] : []),
+                ...(findStudioProfile(library, s.sectionId) ? [{ label: "Edit section", onClick: () => { window.location.href = `/studio?section=${encodeURIComponent(s.sectionId)}`; } }] : []),
+                ...(swaps.get(s.sectionId)?.length ? [{ label: "Change section", onClick: () => setSecSwap(s.sectionId) }] : []),
               ]} />
                 </div>
               </div>
@@ -3367,7 +3396,8 @@ function QuotePanel({ shop, items, jobName, jobId, onEditItems }: { shop: ShopPr
       </button>
       <QuoteForm shop={shop} rows={rows} d={d} setD={setD} j={j} setJ={setJ} nameFallback={jobName}
         // the day it goes out is its date from then on
-        onSent={() => setJ((p) => asSent(p, d))} />
+        // and its rates: the next job's do not change what this customer was told
+        onSent={() => setJ((p) => ({ ...asSent(p, d), rates: Object.fromEntries(kindsOf(items).map((k) => [k, p.rates?.[k] ?? d.rates[k] ?? 0])) }))} />
     </>
   );
 }
@@ -3473,8 +3503,9 @@ function DemoModal({ onClose }: { onClose: () => void }) {
 
 /* ————————————————— settings ————————————————— */
 
-function SettingsModal({ shop, onSave, onClose }: {
+function SettingsModal({ shop, onSave, onKeep, onClose }: {
   shop: ShopProfile;
+  onKeep: (s: ShopProfile) => void;
   onSave: (s: ShopProfile) => void;
   onClose: () => void;
 }) {
@@ -3484,10 +3515,13 @@ function SettingsModal({ shop, onSave, onClose }: {
   const field = (k: "name" | "phone" | "address" | "gstin", label: string, ph: string, mode?: "tel") => (
     <label className="flex flex-col gap-1 text-xs font-semibold" style={{ color: "var(--ink-2)" }}>
       {label}
-      <input value={s[k] ?? ""} onChange={(e) => setS((p) => ({ ...p, [k]: e.target.value }))}
+      <input value={s[k] ?? ""}
+        // kept as it is typed: Window settings, Back or a tap outside used to drop it
+        onChange={(e) => { const next = { ...s, [k]: e.target.value }; setS(next); onKeep(next); }}
         placeholder={ph} inputMode={mode} className="dim-input w-full px-3 py-2.5 text-base font-normal" />
     </label>
   );
+  const badGstin = !!s.gstin?.trim() && gstinProblem(s.gstin);
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={onClose}>
@@ -3496,7 +3530,7 @@ function SettingsModal({ shop, onSave, onClose }: {
         onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold">Settings</h2>
-          <button onClick={onClose} aria-label="Close" className="text-2xl leading-none" style={{ color: "var(--ink-3)" }}>×</button>
+          <button onClick={onClose} aria-label="Close" className="-mr-3 -mt-2 grid h-11 w-11 place-items-center text-2xl leading-none" style={{ color: "var(--ink-3)" }}>×</button>
         </div>
         {/* one door to how the shop makes its windows (founder 2026-12-23: no section changing here) */}
         <a href="/studio" className="card mt-4 flex items-center gap-3 p-3">
@@ -3520,6 +3554,7 @@ function SettingsModal({ shop, onSave, onClose }: {
           {field("phone", "Mobile", "98765 43210", "tel")}
           {field("address", "Address", "Optional")}
           {field("gstin", "GST number", "Optional · printed on the quotation")}
+          {badGstin && <p className="-mt-1 text-xs font-semibold" style={{ color: "var(--bad)" }}>{badGstin}</p>}
         </div>
 
         <CloudCard />
@@ -3538,7 +3573,7 @@ function SettingsModal({ shop, onSave, onClose }: {
 /** "sharma-ji-2nd-floor-aluminium-order-28oct.pdf" — every job's PDF gets its
  *  own name, so a second order no longer lands on top of the first. */
 function pdfName(jobName: string, kind: string): string {
-  const slug = jobName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+  const slug = fileSlug(jobName);
   const date = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short" }).replace(/\s+/g, "").toLowerCase();
   return `${slug ? `${slug}-` : ""}${kind}-${date}.pdf`;
 }
@@ -3558,8 +3593,7 @@ function plural(n: number, word: string): string {
 
 /** The message under every order: where it was made, with a link to the app. */
 function withBrand(lines: string[]): string[] {
-  const url = typeof window !== "undefined" ? window.location.origin : "";
-  return url ? [...lines, "", `_Made with FabriQ — ${url}_`] : lines;
+  return [...lines, "", `_Made with FabriQ — ${SITE_URL}_`];
 }
 
 /** The glass shop cuts by size, not by window: same pane, one line. */

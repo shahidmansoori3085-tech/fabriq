@@ -119,7 +119,7 @@ export function hwGroups(items: JobItem[]): HwGroup[] {
   }
   for (const g of map.values()) {
     let list: MaterialList | null = null;
-    try { list = estimate(g.items); } catch { /* a size the engine refuses: counts by item only */ }
+    try { list = estimate(g.items, true); } catch { /* a size the engine refuses: counts by item only */ }
     for (const it of g.items) {
       g.m.each += it.qty;
       g.m.shutter += it.shutters.length * it.qty;

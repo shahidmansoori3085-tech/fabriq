@@ -77,6 +77,42 @@ const check = (ok: boolean, msg: string) => { if (!ok) { fails++; console.error(
   check(!/one shutter/.test(say(buildJobItem(1, "door", feet(3), feet(7), 1, {}))), "a 3 ft door says nothing");
   check(/one glass is/.test(say(buildJobItem(1, "window", feet(10), feet(6), 1, { system: "normal", tracks: "2", mix: "GG", domalFix: "yes", domalFixFt: "2" }))), "a 10 ft fixed glass is asked about");
 
+  // a sent quotation keeps what the customer was told
+  q.saveDefaults({ ...q.loadDefaults(), rates: { "Normal Sliding": 400 } });
+  const sent = q.loadJobQuote("p-20", [win(6, 4)], "Khan");
+  q.saveJobQuote("p-20", [win(6, 4)], "Khan", { ...q.asSent(sent, q.loadDefaults()), rates: { "Normal Sliding": 400 } });
+  q.saveDefaults({ ...q.loadDefaults(), rates: { "Normal Sliding": 550 } });
+  check(q.quotedForJob([win(6, 4)], "Khan", "p-20") === 9600, `the next job's rate leaves a sent quotation alone (${q.quotedForJob([win(6, 4)], "Khan", "p-20")})`);
+
+  // a new phone: the quotations are back, the counter is not
+  const top = Math.max(...q.loadQuotes().map((x) => Number(x.job.no.split("-")[2])), 3);
+  delete mem["fabriq.quote.counter.v1"];
+  check(Number(q.newQuote().job.no.split("-")[2]) > top, `numbers go on after a new login (${q.newQuote().job.no})`);
+
+  // a job is stored with each series once, and comes back exactly
+  const pr = await import("../../lib/projects");
+  const { snapshot } = await import("../../lib/cloud/local");
+  const many = Array.from({ length: 12 }, (_, i) => ({ ...win(4 + i / 4, 4, "GGJ", i % 2 ? "studio:euro-27" : "studio:domal-27"), id: `W${i + 1}` }));
+  pr.saveProject({ id: "p-30", title: "t", created: 1, updated: 1, items: many, sqft: 1, scrapPct: 0, amount: 0 });
+  const back = pr.loadProjects().find((x) => x.id === "p-30")!;
+  check(JSON.stringify(back.items) === JSON.stringify(many), "a stored job reads back the same, key for key");
+  check(JSON.stringify((snapshot()["project:p-30"] as typeof back).items) === JSON.stringify(many), "online save sees the whole job, as before");
+  const size = mem["fabriq_projects"].length, loose = JSON.stringify([back]).length;
+  check(size < loose / 3, `12 windows take ${Math.round(size / 1024)} KB, not ${Math.round(loose / 1024)}`);
+  check(pr.jobsKept(), "it says the job is kept");
+  const ls = (globalThis as unknown as { localStorage: { setItem: (k: string, v: string) => void } }).localStorage, real = ls.setItem;
+  ls.setItem = () => { throw new Error("QuotaExceededError"); };
+  pr.saveProject({ ...back, title: "again" });
+  check(!pr.jobsKept(), "a full phone is said, not hidden");
+  ls.setItem = real;
+  q.saveJobQuote("p-30", many, "", { ...sent, no: "Q-2612-77" });
+  pr.removeProject("p-30");
+  check(!mem["fabriq.quote.job.v1.job:p-30"], "a deleted job takes its quotation with it");
+
+  const { fileSlug } = await import("../../lib/slug");
+  check(fileSlug("शर्मा जी") !== "" && fileSlug("शर्मा जी") !== fileSlug("वर्मा जी") && fileSlug("Sharma ji 2nd") === "sharma-ji-2nd", "Hindi names name their files");
+  check(/only/.test(say(win(1.5, 4))) && !/only/.test(say(win(2, 2))), "an 18 inch wide sliding window is asked about, a 2 ft one is not");
+
   if (fails) process.exit(1);
   console.log("job pages: a job's own quotation, numbers, costing rate, hardware and warnings ✓");
 })();

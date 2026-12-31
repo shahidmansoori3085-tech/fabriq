@@ -139,7 +139,7 @@ const WAYS = [
   { h: "Ek sawaal, ek baar", p: "One question per screen, in Hinglish, each with a picture." },
   { h: "Jaise naapte ho, waise likho", p: "Feet-inch-sut, inch or mm." },
   { h: "Install ki zaroorat nahi", p: "Opens in the browser; add it to the home screen if you like. Works without internet after the first open." },
-  { h: "Kaam aapke phone me", p: "Your jobs and quotations stay on your phone." },
+  { h: "Kaam kabhi khoye nahi", p: "Jobs and quotations are saved on your phone and online: log in on another phone and they are there." },
 ];
 
 const NOT_YET = [

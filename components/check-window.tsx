@@ -257,6 +257,7 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
   /** compact: the smaller drawing on each of two choice cards; mark: the sections that differ,
    *  shown in the accent colour (founder 2026-11-24: "aasani se pata chal sake kya fark hai") */
   const Board = ({ s, compact, mark }: { s: StudioSystem; compact?: boolean; mark?: Set<string> }) => {
+    const uid = useId().replace(/:/g, ""); // two are drawn side by side: each its own arrow heads
     const v = look(s);
     const ps = pieces(s);
     const by = (pl: string) => ps.find((p) => p.place === pl);

@@ -128,7 +128,7 @@ function Editor({ kind, title, base, picture, qty, total, columns, small, rename
                     {rename || r.mine ? (
                       <input value={r.name} onChange={(e) => set(r.id, { name: e.target.value })} aria-label="Item name" placeholder="Item name" maxLength={60}
                         ref={(el) => { if (el && added === r.id) { el.focus(); setAdded(null); } }}
-                        className="w-full rounded-none border-b border-dashed bg-transparent pb-0.5 text-[15px] font-bold outline-none focus:border-solid" style={{ borderColor: "var(--steel)" }} />
+                        className="w-full rounded-none border-b border-dashed bg-transparent pb-0.5 text-base font-bold outline-none focus:border-solid" style={{ borderColor: "var(--steel)" }} />
                     ) : <span className="block text-[15px] font-bold tabnum">{r.name}</span>}
                     {r.sub && <span className="mt-0.5 block text-xs" style={{ color: "var(--ink-3)" }}>{r.sub}</span>}
                   </span>
@@ -140,7 +140,7 @@ function Editor({ kind, title, base, picture, qty, total, columns, small, rename
                     <div key={i} className="flex items-center gap-2.5">
                       <Count n={p.n} label={`${r.name} ${p.unit}`} onSet={(n) => setPart(r, i, { n })} />
                       {r.mine ? (
-                        <select value={p.unit} onChange={(e) => setPart(r, i, { unit: e.target.value })} aria-label="Unit" className="dim-input h-10 px-2 text-sm">
+                        <select value={p.unit} onChange={(e) => setPart(r, i, { unit: e.target.value })} aria-label="Unit" className="dim-input h-10 px-2 text-base">
                           {UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
                         </select>
                       ) : <span className="text-sm font-semibold" style={{ color: p.n ? "var(--ink-2)" : "var(--ink-3)" }}>{p.unit}</span>}
@@ -159,7 +159,7 @@ function Editor({ kind, title, base, picture, qty, total, columns, small, rename
 
       <label className="mt-1 block">
         <span className="text-xs font-semibold" style={{ color: "var(--ink-2)" }}>Note for the dealer</span>
-        <textarea value={note} onChange={(e) => keep(rows, e.target.value)} rows={2} maxLength={300} placeholder="Colour, delivery date…" className="dim-input mt-1 w-full resize-none px-3 py-2 text-[15px]" />
+        <textarea value={note} onChange={(e) => keep(rows, e.target.value)} rows={2} maxLength={300} placeholder="Colour, delivery date…" className="dim-input mt-1 w-full resize-none px-3 py-2 text-base" />
       </label>
 
       <div className="sticky -mx-5 mt-3 px-5 pt-3" style={{ bottom: "calc(-20px - env(safe-area-inset-bottom))", marginBottom: "calc(-20px - env(safe-area-inset-bottom))", paddingBottom: "calc(16px + env(safe-area-inset-bottom))", background: "var(--surface)", borderTop: "1px solid var(--line)" }}>

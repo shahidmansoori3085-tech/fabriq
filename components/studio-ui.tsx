@@ -102,16 +102,30 @@ export function Seg<T extends string | number>({ value, options, onChange, small
 /** Bottom sheet on phones, centred dialog on wide screens. */
 export function Sheet({ title, sub, onClose, children }: { title: string; sub?: string; onClose: () => void; children: ReactNode }) {
   useBackClose(onClose);
+  const box = useRef<HTMLDivElement>(null), close = useRef(onClose);
+  useEffect(() => { close.current = onClose; });
+  // on a computer: Esc closes the top one, and the keyboard is inside it
+  useEffect(() => {
+    const el = box.current;
+    if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      const open = document.querySelectorAll("[data-sheet]");
+      if (open[open.length - 1] === el) close.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={onClose}>
-      <div className="w-full max-w-md rounded-t-2xl p-5 sm:rounded-2xl" onClick={(e) => e.stopPropagation()}
+      <div ref={box} data-sheet role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} className="w-full max-w-md rounded-t-2xl p-5 outline-none sm:rounded-2xl" onClick={(e) => e.stopPropagation()}
         style={{ background: "var(--surface)", maxHeight: "88vh", overflowY: "auto", paddingBottom: "calc(20px + env(safe-area-inset-bottom))" }}>
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold leading-tight">{title}</h2>
             {sub && <p className="mt-1 text-xs" style={{ color: "var(--ink-3)" }}>{sub}</p>}
           </div>
-          <button onClick={onClose} aria-label="Close" className="-mt-1 text-2xl leading-none" style={{ color: "var(--ink-3)" }}>×</button>
+          <button type="button" onClick={onClose} aria-label="Close" className="-mr-3 -mt-3 grid h-11 w-11 shrink-0 place-items-center text-2xl leading-none" style={{ color: "var(--ink-3)" }}>×</button>
         </div>
         <div className="mt-4">{children}</div>
       </div>
@@ -141,7 +155,8 @@ export function SectionTitle({ children, aside }: { children: ReactNode; aside?:
 export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}
-      className="relative h-6 w-10 shrink-0 rounded-full transition-colors"
+      // the switch stays small; the finger has room round it
+      className="relative h-6 w-10 shrink-0 rounded-full transition-colors before:absolute before:-inset-2.5 before:content-['']"
       style={{ background: on ? "var(--accent)" : "var(--steel)" }}>
       <span className="absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all" style={{ left: on ? 18 : 2, boxShadow: "0 1px 2px rgba(0,0,0,.2)" }} />
     </button>
