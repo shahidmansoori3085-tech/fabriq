@@ -225,7 +225,9 @@ export function hwLines(groups: HwGroup[], setOf: (g: HwGroup) => HwItem[] | nul
 /* ——— kept on this phone (and online with the shop's other prefs once logged in) ——— */
 
 export const HW_KEY = "fabriq.hardware.v1";
-type Saved = Record<string, { items: HwItem[]; updated: number }>;
+/** `mesh`, `door`: the set was saved from a job that had a wire mesh shutter / a door in the partition,
+ *  so having no line for it is the shop's own choice */
+type Saved = Record<string, { items: HwItem[]; updated: number; mesh?: boolean; door?: boolean }>;
 
 function readAll(): Saved {
   try { const v = JSON.parse(localStorage.getItem(HW_KEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; }
@@ -235,8 +237,26 @@ export function savedSet(key: string): HwItem[] | null {
   const s = readAll()[key];
   return s && Array.isArray(s.items) ? s.items : null;
 }
-export function saveSet(key: string, items: HwItem[]): void {
-  const all = readAll();
-  all[key] = { items: items.filter((i) => i.name.trim()), updated: Date.now() };
+/**
+ * The shop's set for this job's windows. A set saved from a window without wire mesh has no line for
+ * the mesh and its rubber, and a later job with mesh went out without them, unsaid (2026-12-31); the
+ * same for a partition's door. Those lines come from the usual set until the shop has saved the set
+ * from a job that has them.
+ */
+export function setFor(g: HwGroup): HwItem[] | null {
+  const items = savedSet(g.key);
+  if (!items) return null;
+  const s = readAll()[g.key], out = [...items];
+  const named = (n: string) => out.some((x) => x.name.trim().toLowerCase() === n.toLowerCase());
+  const add = (want: (x: HwItem) => boolean) => { for (const x of standardSet(g)) if (want(x) && !named(x.name)) out.push(x); };
+  if (g.m.jaliShutter > 0 && !s.mesh && !items.some((x) => x.rule === "jaliEdge" || x.rule === "jaliArea" || x.rule === "jaliShutter"))
+    add((x) => x.rule === "jaliEdge" || x.rule === "jaliArea");
+  if (g.m.partDoor > 0 && !s.door && !items.some((x) => x.rule === "partDoor")) add((x) => x.rule === "partDoor");
+  return out;
+}
+export function saveSet(key: string, items: HwItem[], m?: Pick<HwGroup["m"], "jaliShutter" | "partDoor">): void {
+  const all = readAll(), was = all[key];
+  all[key] = { items: items.filter((i) => i.name.trim()), updated: Date.now(),
+    ...((was?.mesh || (m && m.jaliShutter > 0)) && { mesh: true }), ...((was?.door || (m && m.partDoor > 0)) && { door: true }) };
   try { localStorage.setItem(HW_KEY, JSON.stringify(all)); } catch { /* storage blocked: this visit only */ }
 }

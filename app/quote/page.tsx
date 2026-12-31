@@ -643,7 +643,7 @@ export default function QuotePage() {
           // what the quotations brought in this month — the reason to send them
           const now = new Date(), month = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
           const totalOf = (q: SavedQuote) => quoteTotals({ ...quickPricing(q.items, d.rates), extras: q.job.extras, discount: q.job.discount, gst: gstOf(q.job, d) }).grand;
-          const won = all.filter((q) => stageOf(q) === "won" && q.updated >= month);
+          const won = all.filter((q) => stageOf(q) === "won" && (q.wonAt ?? q.updated) >= month);
           const waiting = all.filter((q) => stageOf(q) === "sent");
           if (!won.length && !waiting.length) return null;
           return (
@@ -757,7 +757,7 @@ export default function QuotePage() {
     toQuotes();
   };
   /** the stage changes by itself when the PDF goes out; the shop marks won / lost */
-  const setStage = (stage: Stage) => setCur((c) => (c ? { ...c, stage, updated: Date.now() } : c));
+  const setStage = (stage: Stage) => setCur((c) => (c ? { ...c, stage, wonAt: stage === "won" ? Date.now() : undefined, updated: Date.now() } : c));
   const onSent = () => setCur((c) => (c ? { ...c, stage: stageOf(c) === "draft" ? "sent" : stageOf(c), sentAt: Date.now(), updated: Date.now(), job: asSent(c.job, d) } : c));
   /** its material list: open the one made, or start one from these sizes */
   const canList = cur.items.some((it) => it.type !== "other" && it.w && it.h);

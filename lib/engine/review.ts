@@ -6,6 +6,13 @@
 import { mm, formatFtInSut } from "./units";
 import type { JobItem, MaterialList, ReviewFinding, ReviewResult } from "./types";
 import { DEFAULTS, DOMAL_DEFAULTS, shutterSize, zGeometry, domalFix } from "./estimator";
+import { computeSizes } from "../studio/evaluate";
+import { studioJobOf, systemOfItem } from "../studio/runtime";
+
+/** A single door shutter wider than this is made as two in every shop. */
+const DOOR_ONE_LEAF = mm(1219.2);
+/** Glass longer than this (8 ft) is asked for before it is ordered. */
+const GLASS_LONG = mm(2438.4);
 
 /** Below this a hinged Z-section leaf is not something a shop actually builds —
  *  the hinge, the handle and the lock have nowhere to go. */
@@ -21,6 +28,24 @@ export function reviewEstimate(items: JobItem[], list: MaterialList): ReviewResu
   let zLeaves = 0;
 
   for (const item of items) {
+    if (item.type === "door" && item.width > DOOR_ONE_LEAF) {
+      findings.push({
+        severity: "warning",
+        category: "system-choice",
+        message: `${item.id}: this door is ${formatFtInSut(item.width)} wide and the list is for one shutter. FabriQ does not make a two-shutter door yet.`,
+      });
+      confidence -= 6;
+    }
+    const long = list.glass.find((g) => g.itemId === item.id && Math.max(g.width, g.height) > GLASS_LONG);
+    if (long) {
+      findings.push({
+        severity: "warning",
+        category: "glass-size",
+        message: `${item.id}: one glass is ${formatFtInSut(long.width)}×${formatFtInSut(long.height)}. Ask your glass shop if it comes in one piece.`,
+      });
+      confidence -= 4;
+    }
+
     if (item.system === "door_single") {
       findings.push({
         severity: "suggestion",
@@ -111,7 +136,9 @@ export function reviewEstimate(items: JobItem[], list: MaterialList): ReviewResu
     }
 
     const d = item.system === "domal" ? DOMAL_DEFAULTS : DEFAULTS;
-    const { shutterW } = shutterSize(item, d);
+    // a series of its own (Euro, Gulf, Domal 20…) has its own shutter width
+    const sys = item.system === "studio" ? systemOfItem(item) : undefined;
+    const shutterW = (sys && computeSizes(sys, studioJobOf(item)).values.shutterW) || shutterSize(item, d).shutterW;
     // A Domal with a fixed top only slides in the zone below it — the same
     // height the cut list uses, or this check talks about a shutter 2 ft taller
     // than the one being made.
@@ -128,11 +155,13 @@ export function reviewEstimate(items: JobItem[], list: MaterialList): ReviewResu
     }
 
     // Sanity: glass panel too big for 4mm
-    if (shutterW > mm(650) && shutterH > mm(1700)) {
+    // the size named is the one on the glass list
+    const pane = list.glass.find((g) => g.itemId === item.id);
+    if (pane && shutterW > mm(650) && shutterH > mm(1700)) {
       findings.push({
         severity: "suggestion",
         category: "glass-thickness",
-        message: `${item.id}: this glass panel is large (${formatFtInSut(shutterW - d.glassDeductionW)}×${formatFtInSut(shutterH - d.glassDeductionH)}). 5 mm glass is safer here than 4 mm.`,
+        message: `${item.id}: this glass panel is large (${formatFtInSut(pane.width)}×${formatFtInSut(pane.height)}). 5 mm glass is safer here than 4 mm.`,
       });
       confidence -= 2;
     }
@@ -185,7 +214,7 @@ function mergeRepeats(findings: ReviewFinding[]): ReviewFinding[] {
   const out: ReviewFinding[] = [];
   const byText = new Map<string, { f: ReviewFinding; ids: string[] }>();
   for (const f of findings) {
-    const m = /^(W\d+): ([\s\S]*)$/.exec(f.message);
+    const m = /^([WDP]\d+): ([\s\S]*)$/.exec(f.message);
     if (!m) { out.push(f); continue; }
     const key = `${f.severity}|${m[2]}`;
     const seen = byText.get(key);

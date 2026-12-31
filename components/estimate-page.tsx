@@ -8,9 +8,9 @@
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { jobCost, loadUsual, profit, saveUsual, usualOf, type CostRow, type CostSheet, type ExtraBy, type JobCost, type SectionCost } from "@/lib/costing";
-import { hwGroups, hwLines, savedSet, standardSet } from "@/lib/hardware";
+import { hwGroups, hwLines, setFor, standardSet } from "@/lib/hardware";
 import { loadProjects, patchProject, totalSqft } from "@/lib/projects";
-import { inr as rupees, quotedForJob } from "@/lib/quote";
+import { inr as rupees, loadDefaults, loadQuotes, quotedForJob, ratesWith, saveDefaults } from "@/lib/quote";
 import { markStep } from "@/lib/track";
 import { Sheet, Toggle } from "@/components/studio-ui";
 import { PipeLength } from "@/components/pipe-length";
@@ -39,7 +39,7 @@ function useCost(list: MaterialList, items: JobItem[], jobId: () => string | nul
   const [sheet, setSheet] = useState<CostSheet>(() => { const id = jobId(); return loadProjects().find((p) => p.id === id)?.cost ?? loadUsual(); });
   const [usual, setUsual] = useState<CostSheet>(loadUsual);
   const area = totalSqft(items), pcs = items.reduce((a, it) => a + it.qty, 0);
-  const hw = useMemo(() => hwLines(hwGroups(items), (g) => savedSet(g.key) ?? standardSet(g)), [items]);
+  const hw = useMemo(() => hwLines(hwGroups(items), (g) => setFor(g) ?? standardSet(g)), [items]);
   const cost = useMemo(() => jobCost(list, hw, { pcs, sqft: area }, sheet), [list, hw, pcs, area, sheet]);
   const keep = (next: CostSheet) => { setSheet(next); const id = jobId(); if (id) patchProject(id, { cost: next }); };
   const change = (patch: Partial<CostSheet>) => {
@@ -80,6 +80,8 @@ export function EstimatePage({ list, items, jobName, jobId, onQuote, onPipe }: {
   const [open, setOpen] = useState<string | null>(null);
   const priced = c.total > 0;
   const quoted = useMemo(() => quotedForJob(items, jobName, jobId()), [items, jobName, jobId]);
+  /** made from a quotation: that one has its own rates */
+  const linked = useMemo(() => { const id = jobId(); return !!id && loadQuotes().some((q) => q.jobId === id); }, [jobId]);
   // opened, and (below) really used: the first says it is found, the second that rates were filled
   useEffect(() => { markStep("costing-open"); }, []);
   useEffect(() => {
@@ -131,7 +133,10 @@ export function EstimatePage({ list, items, jobName, jobId, onQuote, onPipe }: {
       </section>
 
       {/* how low can I go */}
-      {priced && <Profit cost={c.total} area={area} sell={sheet.sell} quoted={quoted} partial={c.missing.length > 0} onSell={(v) => keep({ ...sheet, sell: v })} onQuote={onQuote} />}
+      {priced && <Profit cost={c.total} area={area} sell={sheet.sell} quoted={quoted} partial={c.missing.length > 0} onSell={(v) => keep({ ...sheet, sell: v })}
+        // the rate settled here is the quotation's rate: it was typed again on the quotation before
+        toQuote={linked ? null : ratesWith(items, sheet.sell, loadDefaults().rates)}
+        onQuote={(rates) => { if (rates) saveDefaults({ ...loadDefaults(), rates }); onQuote(); }} />}
 
       {/* what it is made of */}
       <section className="card overflow-hidden" style={{ borderRadius: 20 }}>
@@ -190,7 +195,7 @@ function Split({ cost }: { cost: JobCost }) {
 }
 
 /** The rate said to the customer, moved up and down while he bargains, and what is left at it. */
-function Profit({ cost, area, sell, quoted, partial, onSell, onQuote }: { cost: number; area: number; sell?: number; quoted: number | null; partial: boolean; onSell: (v: number | undefined) => void; onQuote: () => void }) {
+function Profit({ cost, area, sell, quoted, partial, onSell, toQuote, onQuote }: { cost: number; area: number; sell?: number; quoted: number | null; partial: boolean; onSell: (v: number | undefined) => void; /** the quotation's rates with this one on them; null = it changes nothing there */ toQuote: Record<string, number> | null; onQuote: (rates: Record<string, number> | null) => void }) {
   const fromQuote = quoted !== null ? quoted / area : undefined;
   const rate = sell ?? (fromQuote !== undefined ? round(fromQuote, 0) : undefined);
   const amount = sell === undefined && quoted !== null ? quoted : rate !== undefined ? rate * area : 0;
@@ -228,7 +233,7 @@ function Profit({ cost, area, sell, quoted, partial, onSell, onQuote }: { cost: 
       <p className="mt-3 border-t pt-3 text-[13px]" style={{ borderColor: "var(--line)", color: "var(--ink-2)" }}>
         {partial ? "Add the missing rates to see the lowest you can go." : <>Your cost is <b className="font-semibold tabnum">{inr(cost / area)}</b> per sq ft. Below this you lose money.</>}
       </p>
-      <button type="button" onClick={onQuote} className="btn-ghost mt-3 w-full py-3 text-sm">{quoted !== null ? "Open quotation" : "Make quotation"}</button>
+      <button type="button" onClick={() => onQuote(toQuote)} className="btn-ghost mt-3 w-full py-3 text-sm">{toQuote ? `Make quotation at ${rateText(sell!)} per sq ft` : quoted !== null ? "Open quotation" : "Make quotation"}</button>
     </section>
   );
 }
@@ -325,7 +330,9 @@ function Rates({ cost: c, sheet, onSave, onClose }: { cost: JobCost; sheet: Cost
   const labour = sheet.extras?.find((e) => e.name === LABOUR);
   const [lab, setLab] = useState<number | undefined>(labour?.rate);
   const save = () => {
-    const extras = lab ? [...(sheet.extras ?? []).filter((e) => e.name !== LABOUR), { id: labour?.id ?? "labour", name: LABOUR, by: labour?.by ?? "sqft" as const, rate: lab }] : undefined;
+    // an emptied box takes the labour out again
+    const others = (sheet.extras ?? []).filter((e) => e.name !== LABOUR);
+    const extras = lab ? [...others, { id: labour?.id ?? "labour", name: LABOUR, by: labour?.by ?? "sqft" as const, rate: lab }] : labour ? others : undefined;
     onSave({ ...d, ...(extras ? { extras } : {}) });
   };
   return (

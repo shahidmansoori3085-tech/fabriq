@@ -11,7 +11,8 @@ import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
 import type { JobItem } from "@/lib/engine/types";
 import { formatFtIn } from "@/lib/engine/units";
-import { studioJobOf, systemForWindow, systemOfItem } from "@/lib/studio/runtime";
+import { studioJobOf, systemForWindow, systemOfItem, takesFixTop } from "@/lib/studio/runtime";
+import { domalFix } from "@/lib/engine/estimator";
 import { windowGeometry } from "@/lib/studio/geometry";
 import { findProfile, loadLibrary } from "@/lib/studio/store";
 import type { StudioSystem } from "@/lib/studio/model";
@@ -72,11 +73,18 @@ export function Job3DCard({ items }: { items: JobItem[] }) {
 
 function Model({ it, sys }: { it: JobItem; sys: StudioSystem }) {
   const [pick, setPick] = useState<Pick>(null);
-  const job = useMemo(() => studioJobOf(it), [it]);
+  // fixed glass on top is its own SP frame: the sliding window under it is what stands here
+  const fix = useMemo(() => { const f = domalFix(it); return f.hasFix && takesFixTop(sys) ? f : null; }, [it, sys]);
+  const job = useMemo(() => ({ ...studioJobOf(it), ...(fix && { H: fix.slidingH }) }), [it, fix]);
   const geo = useMemo(() => {
     const lib = loadLibrary();
     try { return windowGeometry(sys, job, (id) => findProfile(lib, id)); } catch { return null; }
   }, [sys, job]);
   if (!geo) return <p className="py-10 text-center text-sm" style={{ color: "var(--ink-3)" }}>This window cannot be drawn in 3D yet.</p>;
-  return <Window3D g={geo} pick={pick} onPick={setPick} tracks={job.tracks} initialMode="full" assemble />;
+  return (
+    <>
+      {fix && <p className="mb-2 px-1 text-xs" style={{ color: "var(--ink-3)" }}>The sliding part, {formatFtIn(it.width)} × {formatFtIn(fix.slidingH)}. The {formatFtIn(fix.fixRaw)} fixed glass on top is not shown in 3D.</p>}
+      <Window3D g={geo} pick={pick} onPick={setPick} tracks={job.tracks} initialMode="full" assemble />
+    </>
+  );
 }

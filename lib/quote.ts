@@ -216,12 +216,17 @@ export function loadDefaults(): QuoteDefaults {
 }
 export const saveDefaults = (d: QuoteDefaults) => write(DKEY, d);
 
-/** Q-2611-07: year-month and a running number on this phone. */
+/** Q-2611-07: year-month and the next running number on this phone. It is only used up when the
+ *  quotation is kept: opening the costing or an empty quotation took a number each time (2026-12-31). */
 function nextNo(): string {
   const n = (read<number>(NKEY) ?? 0) + 1;
-  write(NKEY, n);
   const d = new Date();
   return `Q-${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, "0")}-${String(n).padStart(2, "0")}`;
+}
+/** A kept quotation uses its number up. */
+function takeNo(no: string | undefined): void {
+  const n = parseInt(/^Q-\d{4}-(\d+)$/.exec(no ?? "")?.[1] ?? "", 10);
+  if (n > (read<number>(NKEY) ?? 0)) write(NKEY, n);
 }
 
 export function loadJob(key: string): QuoteJob {
@@ -237,7 +242,37 @@ export function loadJob(key: string): QuoteJob {
     discount: j?.discount ?? { kind: "₹", value: 0 },
   };
 }
-export const saveJob = (key: string, j: QuoteJob) => write(JKEY + key, j);
+export const saveJob = (key: string, j: QuoteJob) => { takeNo(j.no); write(JKEY + key, j); };
+
+const jobKey = (jobId: string) => `job:${jobId}`;
+/**
+ * A saved job's own quotation. Until 2026-12-31 it was kept under the customer's name (two jobs of
+ * one customer shared one number, discount and charges) or, without a name, under the sizes (one
+ * changed size lost all of it). One kept the old way goes to the first job that asks for it.
+ */
+export function loadJobQuote(jobId: string | null, items: JobItem[], jobName: string): QuoteJob {
+  const old = jobQuoteKey(items, jobName);
+  if (!jobId) return loadJob(old);
+  if (!read(JKEY + jobKey(jobId))) {
+    const was = read<QuoteJob & { claimed?: string }>(JKEY + old);
+    if (was && !was.claimed) {
+      write(JKEY + jobKey(jobId), was);
+      write(JKEY + old, { ...was, claimed: jobId });
+    } else return { ...loadJob(jobKey(jobId)), customer: jobName.trim() };
+  }
+  return loadJob(jobKey(jobId));
+}
+export const saveJobQuote = (jobId: string | null, items: JobItem[], jobName: string, j: QuoteJob) =>
+  saveJob(jobId ? jobKey(jobId) : jobQuoteKey(items, jobName), j);
+
+/** The shop's rates with the one just settled in the costing put on this job's windows: on its one
+ *  kind, or, when the job has several, only on those with no rate yet. Null = nothing changes. */
+export function ratesWith(items: JobItem[], rate: number | undefined, rates: Record<string, number>): Record<string, number> | null {
+  if (!rate || !(rate > 0)) return null;
+  const kinds = [...new Set(items.map((it) => rateKind(it, it.system === "studio" ? systemOfItem(it)?.name : undefined)))];
+  const put = kinds.length === 1 ? kinds.filter((k) => rates[k] !== rate) : kinds.filter((k) => !(rates[k] > 0));
+  return put.length ? { ...rates, ...Object.fromEntries(put.map((k) => [k, rate])) } : null;
+}
 
 /** GST or not: the quotation's own choice; one made before the choice follows the shop's. */
 export const gstOf = (j: Pick<QuoteJob, "gst"> | undefined, d: { gst?: boolean }): boolean => j?.gst ?? !!d.gst;
@@ -339,6 +374,8 @@ export interface SavedQuote {
   stage?: Stage;
   /** when it last went out on WhatsApp */
   sentAt?: number;
+  /** when the shop marked it won */
+  wonAt?: number;
   /** the material list made from it (a saved job on this phone) */
   jobId?: string;
 }
@@ -431,6 +468,7 @@ export function loadQuotes(): SavedQuote[] {
   return Array.isArray(q) ? q.filter((x) => x && x.id && x.job && Array.isArray(x.items)).sort((a, b) => b.updated - a.updated) : [];
 }
 export function putQuote(q: SavedQuote): SavedQuote[] {
+  takeNo(q.job.no);
   const full = [q, ...loadQuotes().filter((x) => x.id !== q.id)];
   const all = full.slice(0, 100);
   noteTrimmed("quote", full.slice(100).map((x) => x.id));
@@ -447,14 +485,14 @@ export function newQuote(): SavedQuote {
   return { id: `q${Date.now().toString(36)}`, updated: Date.now(), items: [], job: { ...loadJob(`__new-${Date.now()}`) } };
 }
 
-/** A job's quotation is kept under the customer's name, or its sizes when there is none. */
+/** Where a job's quotation was kept before it had the job's own key (loadJobQuote). */
 export const jobQuoteKey = (items: JobItem[], jobName: string): string =>
   jobName.trim() || `job-${[...JSON.stringify(items.map((it) => [it.width, it.height, it.qty]))].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)}`;
 
 /** What this job's quotation brings the shop, before GST — null until every item has a rate. */
 export function quotedForJob(items: JobItem[], jobName: string, jobId: string | null): number | null {
   const d = loadDefaults(), linked = jobId ? loadQuotes().find((q) => q.jobId === jobId) : undefined;
-  const job = linked?.job ?? loadJob(jobQuoteKey(items, jobName));
+  const job = linked?.job ?? loadJobQuote(jobId, items, jobName);
   const t = quoteTotals({
     ...(linked ? quickPricing(linked.items, d.rates) : { rates: d.rates, lines: items.map((it) => ({ id: it.id, kind: rateKind(it, it.system === "studio" ? systemOfItem(it)?.name : undefined), qty: it.qty, sqft: sqftOf(it) })) }),
     extras: job.extras, discount: job.discount, gst: false,

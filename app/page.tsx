@@ -66,11 +66,11 @@ import { loadShop, saveShop, type ShopProfile } from "@/lib/shop";
 import { InstallButton } from "@/components/install";
 import { FeedbackCard } from "@/components/feedback";
 import { QuoteForm } from "@/components/quote-form";
-import { asSent, gstOf, jobQuoteKey, readCarry, clearCarry, takeOpenJob, patchQuote, loadQuotes, quickPricing, quoteTotals, inr, stageOf, STAGE_NAME, type QuoteCarry, type CarryGroup } from "@/lib/quote";
+import { asSent, gstOf, readCarry, clearCarry, takeOpenJob, patchQuote, loadQuotes, quickPricing, quoteTotals, inr, stageOf, STAGE_NAME, type QuoteCarry, type CarryGroup } from "@/lib/quote";
 import { WhatsNewQuote } from "@/components/whats-new";
 import { Job3DCard, has3D } from "@/components/job-3d";
 import { HardwarePanel } from "@/components/hardware-panel";
-import { loadDefaults, loadJob, rateKind, saveDefaults, saveJob, sqftOf, type QuoteDefaults, type QuoteJob } from "@/lib/quote";
+import { loadDefaults, loadJobQuote, rateKind, saveDefaults, saveJobQuote, sqftOf, type QuoteDefaults, type QuoteJob } from "@/lib/quote";
 import { SeriesCheck, leaveList } from "@/components/series-check";
 
 /* ————————————————— item options ————————————————— */
@@ -166,6 +166,8 @@ function doorMixOf(o: Opts): string {
 /** A partition door's size as said on site: 3' × 7'. */
 const doorSizeText = (m: { partDoorW?: string; partDoorH?: string }) =>
   `${formatFtIn(feet(parseFloat(m.partDoorW ?? "3") || 3))} × ${formatFtIn(feet(parseFloat(m.partDoorH ?? "7") || 7))}`;
+/** How high the sheet stands at the bottom of an SP / DP partition, glass above it. */
+const SHEET_FT: Opt[] = [["0", "Full glass"], ["2", "2 ft sheet"], ["2.5", "2.5 ft sheet"], ["3", "3 ft sheet"], ["3.5", "3.5 ft sheet"], ["4", "4 ft sheet"]];
 /** Gap between the partition's dividers. Any other gap can be typed in. */
 const BAY_FT: Opt[] = [["2", "2 ft"], ["2.5", "2.5 ft"], ["3", "3 ft"], ["3.5", "3.5 ft"], ["4", "4 ft"]];
 const ROW_FT: Opt[] = [["2.5", "2.5 ft"], ["3", "3 ft"], ["3.5", "3.5 ft"], ["4", "4 ft"]];
@@ -678,7 +680,10 @@ export default function FabriQ() {
     setRecent(loadProjects());
   };
 
-  const removeItem = (id: string) => {
+  const removeItem = (id: string): boolean => {
+    // the × sits beside the pencil: one slip took a window, or the whole job with its last one, away
+    const it = items.find((x) => x.id === id);
+    if (it && !window.confirm(`Remove ${id} (${openingText(it)}${it.qty > 1 ? ` × ${it.qty}` : ""})?${items.length === 1 ? " It is the last one, so this job is deleted too." : ""}`)) return false;
     const next = items.filter((x) => x.id !== id);
     setItems(next);
     // An emptied job is not kept as a saved job holding the last item removed.
@@ -687,6 +692,7 @@ export default function FabriQ() {
       setJobName("");
       forgetJob();
     }
+    return true;
   };
 
   /** Close the open job — it stays saved under Recent jobs — and show the first screen. */
@@ -821,7 +827,7 @@ type StepId =
   | "type" | "kind" | "system" | "normalSection" | "studioOpts" | "meet" | "tracks" | "mix" | "opening" | "domalFix"
   | "zType" | "zDir" | "zSash" | "zProfile" | "check"
   | "doorSys" | "doorCenters" | "zDoorCenters" | "doorFrame" | "doorSection"
-  | "partSys" | "partDoor" | "partDoorSize" | "size" | "partBays" | "partRows";
+  | "partSys" | "partDoor" | "partDoorSize" | "partSheet" | "size" | "partBays" | "partRows";
 
 /** One question per screen — only the ones this choice actually needs. */
 /**
@@ -846,7 +852,8 @@ function allSteps(type: OpeningType, o: Opts): StepId[] {
   }
   if (type === "partition") {
     const door: StepId[] = ["partDoor", ...(o.partDoor === "yes" ? ["partDoorSize" as const] : [])];
-    const kind: StepId[] = o.partSys === "z" ? ["zProfile", ...door] : door;
+    // a Z-section partition is glass from top to bottom; an SP / DP one is often sheet below, glass above
+    const kind: StepId[] = o.partSys === "z" ? ["zProfile", ...door] : [...door, "partSheet"];
     return ["type", "partSys", ...kind, "size", "partBays", "partRows"];
   }
   // Window, then one list of every window system (Normal 18 mm first, then Domal 20 mm…)
@@ -902,6 +909,7 @@ const STEP_TITLE: Record<StepId, string> = {
   partSys: "Partition kaunsa banega?",
   partDoor: "Partition me door lagega?",
   partDoorSize: "Door ka naap kya hai?",
+  partSheet: "Partition me neeche sheet lagegi?",
   size: "Naap daaliye",
   partBays: "Khadi pipe kitni doori par?",
   partRows: "Leti pipe kitni doori par?",
@@ -1016,7 +1024,8 @@ function JobScreen({
   onJobName: (v: string) => void;
   onAdd: (type: OpeningType, w: Um, h: Um, qty: number, meta: Record<string, string>) => void;
   onReplace: (id: string, type: OpeningType, w: Um, h: Um, qty: number, meta: Record<string, string>) => void;
-  onRemove: (id: string) => void;
+  /** false = the shop thought again and it stays */
+  onRemove: (id: string) => boolean;
   onDone: (tab?: "quote" | "estimate") => void;
   onSettings: () => void;
   onDemo: () => void;
@@ -1434,7 +1443,16 @@ function JobScreen({
     const fx = it.meta.domalFix === "yes" ? it.meta.domalFixFt : it.meta.zType === "combo" ? it.meta.zFixedFt : undefined;
     setRows([{ w, h, fix: fx ? formatSizeIn(feet(parseFloat(fx) || 0), unit) : "", qty: it.qty }]);
     setEditDims({ w, h, wu: it.width, hu: it.height });
+    setAnswered(new Set());
     openFlow("size", it.id);
+  };
+  /** The other answers of the window being edited (series, tracks, glass or mesh, opening…): asked
+   *  again from the first one, each with this window's own answer marked. Before 2026-12-31 only
+   *  the size could be changed, and a wrong answer meant removing the window. */
+  const editAnswers = () => {
+    const first = stepsFor(type, o)[1];
+    go(first, 0);
+    setFlow((f) => (f ? { ...f, step: first, start: first } : f));
   };
 
   /* —— typing sizes ——
@@ -1482,7 +1500,7 @@ function JobScreen({
     const liveLabel = type === "partition"
       ? o.partSys === "z"
         ? `Z-Section partition · ${o.zSize === "heavy" ? "40×55" : "40×40"}${o.partDoor === "yes" ? ` · ${doorSizeText(o)} door` : ""}`
-        : `Partition · ${o.partDoor === "yes" ? `${doorSizeText(o)} door` : "no door"}`
+        : `Partition · ${o.partDoor === "yes" ? `${doorSizeText(o)} door` : "no door"}${parseFloat(o.partSheetFt) > 0 ? ` · ${o.partSheetFt} ft sheet below` : ""}`
       // The fixed glass height is typed per window, so the header names the
       // fixed part without the sample's made-up height.
       : typeLabel(sample(type, o));
@@ -1870,6 +1888,15 @@ function JobScreen({
           </div>
         )}
 
+        {flow.step === "partSheet" && (
+          <div className="flex flex-col gap-2">
+            {SHEET_FT.map(([v, label]) => (
+              <Choice wide key={v} selected={o.partSheetFt === v} onClick={() => choose({ partSheetFt: v })} title={label}
+                picture={<MiniElevation item={sample("partition", { ...o, partSheetFt: v })} size={80} />} />
+            ))}
+          </div>
+        )}
+
         {flow.step === "partDoorSize" && (
           <DoorSizeStep o={o} unit={unit} onUnit={changeUnit} onChange={(w, h) => setO((x) => ({ ...x, partDoorW: w, partDoorH: h }))} onNext={() => go(steps[i + 1])} />
         )}
@@ -2003,7 +2030,16 @@ function JobScreen({
                 className="w-full py-2.5 text-sm font-bold" style={{ color: "var(--accent)" }}>+ Ek aur size</button>
             )}
             {flow.editing && (
-              <button onClick={() => { onRemove(flow.editing!); closeFlow(); }}
+              <button type="button" onClick={editAnswers} className="card flex w-full items-center gap-3 px-4 py-3 text-left">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-bold">Change {type === "window" ? "series, track or shutter" : type === "door" ? "door type" : "partition type"}</span>
+                  <span className="block text-xs leading-snug" style={{ color: "var(--ink-3)" }}>{liveLabel}</span>
+                </span>
+                <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
+              </button>
+            )}
+            {flow.editing && (
+              <button onClick={() => { if (onRemove(flow.editing!)) closeFlow(); }}
                 className="py-2 text-sm font-semibold" style={{ color: "var(--bad)" }}>
                 Remove {flow.editing}
               </button>
@@ -3295,11 +3331,12 @@ function CuttingPanel({ list, shop, items, jobName, onItems }: {
 function QuotePanel({ shop, items, jobName, jobId, onEditItems }: { shop: ShopProfile; items: JobItem[]; jobName: string; jobId: () => string | null; onEditItems: () => void }) {
   // a job made from a quotation: that quotation is this job's quotation (no second one)
   const [linked] = useState(() => { const id = jobId(); return id ? loadQuotes().find((q) => q.jobId === id) : undefined; });
-  const key = jobQuoteKey(items, jobName);
   const [d, setD] = useState<QuoteDefaults>(loadDefaults);
-  const [j, setJ] = useState<QuoteJob>(() => loadJob(key));
+  const [first] = useState<QuoteJob>(() => loadJobQuote(jobId(), items, jobName));
+  const [j, setJ] = useState<QuoteJob>(first);
   useEffect(() => { saveDefaults(d); }, [d]);
-  useEffect(() => { saveJob(key, j); }, [key, j]);
+  // kept once something is filled in or it is sent: a look at this page uses up no number
+  useEffect(() => { if (j !== first) saveJobQuote(jobId(), items, jobName, j); }, [j]); // eslint-disable-line react-hooks/exhaustive-deps
   const rows = items.map((it) => {
     const [name, ...rest] = itemLabel(it).split(" · ");
     return {

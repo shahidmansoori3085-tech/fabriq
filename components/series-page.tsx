@@ -178,7 +178,7 @@ export function SeriesPage({ base, lib, unit, onUnit, onSave, onReset, onBack }:
         onSave={(next) => { onSave(next); setCut(null); }} onClose={() => setCut(null)} />}
 
       {hardware && <Sheet title={`Hardware · ${std.name}`} onClose={() => setHardware(false)}>
-        <HardwareSetup g={hw} start={hwList} example="5 ft × 4 ft window" onSave={(l) => { saveSet(hw.key, l); setHardware(false); }} />
+        <HardwareSetup g={hw} start={hwList} example="5 ft × 4 ft window" onSave={(l) => { saveSet(hw.key, l, hw.m); setHardware(false); }} />
       </Sheet>}
     </div>
   );

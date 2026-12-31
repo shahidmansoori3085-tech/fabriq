@@ -9,7 +9,7 @@ import { useMemo, useState } from "react";
 import type { JobItem } from "@/lib/engine/types";
 import type { ShopProfile } from "@/lib/shop";
 import {
-  QUICK_ADD_FOR, RULES_FOR, RULE_TEXT, UNITS, hwGroups, hwLines, lineTotal, newItem, ruleLine, saveSet, savedSet, standardSet,
+  QUICK_ADD_FOR, RULES_FOR, RULE_TEXT, UNITS, hwGroups, hwLines, lineTotal, newItem, ruleLine, saveSet, setFor, standardSet,
   type HwGroup, type HwItem,
 } from "@/lib/hardware";
 import { OrderSend } from "@/components/order-edit";
@@ -28,19 +28,19 @@ export function HardwarePanel({ items, shop, jobName, jobId, brand }: { items: J
   const groups = useMemo(() => hwGroups(items), [items]);
   /** each system's saved set; null = not set yet */
   const [sets, setSets] = useState<Record<string, HwItem[] | null>>(() =>
-    Object.fromEntries(groups.map((g) => [g.key, savedSet(g.key)])));
+    Object.fromEntries(groups.map((g) => [g.key, setFor(g)])));
   /** FabriQ's usual list where it is complete: shown at once, instead of a form to fill */
   const usual = useMemo(() => Object.fromEntries(groups.map((g) => {
     const l = standardSet(g);
     return [g.key, l.length && l.every((x) => x.rule === "auto" || x.qty > 0) ? l : null];
   })) as Record<string, HwItem[] | null>, [groups]);
-  // a system with no usual list opens on its setup
-  const [editing, setEditing] = useState<string | null>(() => groups.find((g) => !savedSet(g.key) && !usual[g.key])?.key ?? null);
-  const keep = (key: string, list: HwItem[]) => { saveSet(key, list); setSets((x) => ({ ...x, [key]: list })); };
+  /** nothing to go by yet, or a line still without how many: it opens on its setup */
+  const unset = (g: HwGroup) => { const l = sets[g.key]; return l ? l.some((x) => x.rule !== "auto" && !(x.qty > 0)) : !usual[g.key]; };
+  const [editing, setEditing] = useState<string | null>(() => groups.find(unset)?.key ?? null);
+  const keep = (key: string, list: HwItem[]) => { saveSet(key, list, groups.find((g) => g.key === key)?.m); setSets((x) => ({ ...x, [key]: list })); };
 
   /** the order: same item and unit across systems added together */
   const order = useMemo(() => hwLines(groups, (g) => sets[g.key]), [groups, sets]);
-  const openings = items.reduce((a, it) => a + it.qty, 0);
 
   if (!groups.length) return null;
   const cur = groups.find((g) => g.key === editing);
@@ -50,12 +50,14 @@ export function HardwarePanel({ items, shop, jobName, jobId, brand }: { items: J
       onSave={(list) => {
         keep(cur.key, list);
         // the next system still to be set, else the list
-        setEditing(groups.find((g) => g.key !== cur.key && !sets[g.key] && !usual[g.key])?.key ?? null);
+        setEditing(groups.find((g) => g.key !== cur.key && unset(g))?.key ?? null);
         window.scrollTo({ top: 0 });
       }} />
   );
 
-  const forWhat = `${openings} window${openings === 1 ? "" : "s"} / door${openings === 1 ? "" : "s"}`;
+  // said for what the job holds: "3 windows, 1 door"
+  const forWhat = (["window", "door", "partition"] as const).map((t) => [t, items.filter((it) => it.type === t).reduce((a, it) => a + it.qty, 0)] as const)
+    .filter(([, n]) => n).map(([t, n]) => `${n} ${t}${n === 1 ? "" : "s"}`).join(", ");
 
   return (
     <div className="flex flex-col gap-3">
@@ -105,7 +107,7 @@ export function HardwarePanel({ items, shop, jobName, jobId, brand }: { items: J
       })}
 
       {order.length > 0 && (
-        <OrderSend kind="hardware" title="Hardware Order" sub={`${order.length} item${order.length === 1 ? "" : "s"} · for ${openings} window${openings === 1 ? "" : "s"}`}
+        <OrderSend kind="hardware" title="Hardware Order" sub={`${order.length} item${order.length === 1 ? "" : "s"} · for ${forWhat}`}
           base={order.map((o) => ({ id: `${o.name}|${o.unit}`, name: o.name, parts: [{ n: Math.round(o.total * 10) / 10, unit: o.unit }] }))}
           total={() => ({ label: "For", value: forWhat })} columns={["Item", "Qty"]}
           shop={shop} jobName={jobName} jobId={jobId} filename={pdfFile(jobName)} intro="Hardware order" brand={brand} />

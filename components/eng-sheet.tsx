@@ -229,13 +229,14 @@ export function EngineeringSheet({ item, others, list, shop }: { item: JobItem; 
   // header still claimed "per unit".
   const repId = item.qty > 1 ? `${item.id}.1` : item.id;
   const parts = list.pieces.filter((p) => p.itemId === repId);
-  const grouped = new Map<string, { section: string; role: string; len: number; qty: number }>();
+  const grouped = new Map<string, { section: string; role: string; len: number; qty: number; a45: boolean }>();
   for (const p of parts) {
     const role = baseRole(p.role);
-    const k = `${p.sectionId}|${role}|${p.length}`;
+    const a45 = p.angle === 45;
+    const k = `${p.sectionId}|${role}|${p.length}|${a45}`;
     const g = grouped.get(k);
     if (g) g.qty += 1;
-    else grouped.set(k, { section: sec(p.sectionId).label, role, len: p.length, qty: 1 });
+    else grouped.set(k, { section: sec(p.sectionId).label, role, len: p.length, qty: 1, a45 });
   }
   const rows = [...grouped.values()];
   // unique sections used → show their real cross-sections
@@ -308,7 +309,7 @@ export function EngineeringSheet({ item, others, list, shop }: { item: JobItem; 
                     {r.role.toLowerCase() === r.section.toLowerCase() ? "—" : r.role}
                   </td>
                   <td style={{ padding: "7px 10px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{r.qty}</td>
-                  <td style={{ padding: "7px 10px", textAlign: "right", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{formatFtInSut(r.len)}</td>
+                  <td style={{ padding: "7px 10px", textAlign: "right", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{formatFtInSut(r.len)}{r.a45 && <span style={{ marginLeft: 5, fontSize: 10, color: GLASS }}>45°</span>}</td>
                 </tr>
               ))}
             </tbody>
