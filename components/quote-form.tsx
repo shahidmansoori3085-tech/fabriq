@@ -428,7 +428,10 @@ function QuotePaper({ shop, rows, totals, j, d: usual, nameFallback, below, onSe
         )}
       </FitBox>
       <div className="sticky bottom-0 -mx-5 mt-3 flex flex-col gap-2 px-5 pb-1 pt-2" style={{ background: "var(--surface)" }}>
-        {totals.missing.length > 0 ? (
+        {!rows.length ? (
+          // a name alone is not a quotation: an empty ₹0 page went to a customer (2026-12-31)
+          <p className="text-center text-[13px] font-semibold" style={{ color: "var(--bad)" }}>No items yet. Add one before sending.</p>
+        ) : totals.missing.length > 0 ? (
           <p className="text-center text-xs font-semibold" style={{ color: "var(--bad)" }}>Some items have no rate yet. Add it before sending.</p>
         ) : noGstin ? (
           <>
