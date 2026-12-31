@@ -5,7 +5,7 @@
  * are the same pixels the workshop or the dealer receives.
  */
 import { jsPDF } from "jspdf";
-import html2canvas from "html2canvas";
+import html2canvas, { type Options as Html2CanvasOptions } from "html2canvas";
 import { SITE_URL } from "./site";
 
 /** Phones refuse canvases past roughly 16.7 M pixels or 16 384 px a side —
@@ -98,10 +98,14 @@ async function draw(el: HTMLElement, opts: { width?: number; keepEnd?: boolean }
     // own `img { display: block }` made it come out a few px low, so a page break cut through a line
     const fix = document.head.appendChild(document.createElement("style"));
     fix.textContent = "body>div>img{display:inline!important}";
-    const canvas = await html2canvas(el, {
+    // kept in the phone's own memory, not the graphics chip's: that is where a picture was lost, and it is read back row by row
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const options: Partial<Html2CanvasOptions> = {
+      canvas,
       scale,
       y: from,
-      height: Math.min(chunkCss, Math.ceil(total - from)),
+      width: cssW,
       useCORS: true,
       imageTimeout: 8000,
       backgroundColor: "#ffffff",
@@ -121,17 +125,22 @@ async function draw(el: HTMLElement, opts: { width?: number; keepEnd?: boolean }
         const box = clone.getBoundingClientRect();
         const topsOf = (sel: string) => Array.from(clone.querySelectorAll(sel), (n) => n.getBoundingClientRect().top - box.top);
         total = box.height;
+        // only as tall as what is left: a one-page order must not ask the phone for seven pages
+        const tall = Math.max(1, Math.min(chunkCss, Math.ceil(total - from)));
+        options.height = tall;
+        canvas.width = Math.floor(cssW * scale);
+        canvas.height = Math.floor(tall * scale);
         cardTops = topsOf(".card, [data-pdf-break]");
         // never between a table's heading and its first row
         rowTops = topsOf("tbody tr:not(:first-child), figure");
       },
-    }).finally(() => fix.remove());
+    };
+    await html2canvas(el, options).finally(() => fix.remove());
 
-    const ctx = canvas.getContext("2d");
     if (!drawn(ctx, canvas.width, canvas.height)) throw new EmptyPicture();
     // How many source pixels make one full PDF page at this image width.
     const pagePx = Math.floor(pageCss * scale);
-    /** what of this picture is document (the first is asked for before its height is known) */
+    /** what of this picture is document */
     const end = Math.min(canvas.height, Math.ceil((total - from) * scale));
     const last = from + end / scale >= total - 1;
 
@@ -180,7 +189,7 @@ async function draw(el: HTMLElement, opts: { width?: number; keepEnd?: boolean }
       const page = document.createElement("canvas");
       page.width = canvas.width;
       page.height = sliceH;
-      const pctx = page.getContext("2d");
+      const pctx = page.getContext("2d", { willReadFrequently: true });
       if (!pctx) throw new EmptyPicture();
       pctx.drawImage(canvas, 0, sliced, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
       if (!drawn(pctx, page.width, page.height)) throw new EmptyPicture();
