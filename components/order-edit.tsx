@@ -186,7 +186,7 @@ function Editor({ kind, title, base, picture, qty, total, columns, small, rename
           <span className="text-right font-bold tabnum">{sum.value}</span>
         </div>
         {out.length ? (
-          <SendOrder label="Send on WhatsApp" sub={`${out.length} item${out.length === 1 ? "" : "s"}`} filename={filename} text={text} build={() => elementToPdfBlob(doc.current!)} />
+          <SendOrder label="Send on WhatsApp" sub={`${out.length} item${out.length === 1 ? "" : "s"}`} filename={filename} text={text} build={(tell) => elementToPdfBlob(doc.current!, { onPart: tell })} />
         ) : <p className="py-2 text-center text-sm" style={{ color: "var(--ink-3)" }}>Nothing left to order.</p>}
       </div>
     </Sheet>

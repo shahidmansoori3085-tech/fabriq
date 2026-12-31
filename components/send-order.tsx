@@ -22,7 +22,7 @@ export function WhatsAppMark({ size = 20 }: { size?: number }) {
  * wants a fresh tap, saved-with-a-chat-link on desktop, or failed.
  */
 export function SendOrder({ label, sub, filename, text, build, compact, onSent, stamp }: {
-  label: string; sub: string; filename: string; text: string; build: () => Blob | Promise<Blob>;
+  label: string; sub: string; filename: string; text: string; build: (tell: (percent: number) => void) => Blob | Promise<Blob>;
   /** a small green button beside a list's title */
   compact?: boolean;
   /** told once the PDF has left the phone (shared, or saved to attach) */
@@ -34,6 +34,8 @@ export function SendOrder({ label, sub, filename, text, build, compact, onSent, 
   /** Instagram's browser cannot hand a PDF on: that tap goes to Chrome first. */
   const inApp = useInApp();
   const [toChrome, setToChrome] = useState(false);
+  /** how much of a long PDF is made; a short one is ready before this shows */
+  const [part, setPart] = useState(0);
   /** Kept after a "needs-tap" so the second tap shares at once, inside the tap. */
   const built = useRef<{ blob: Blob; text: string; stamp: unknown } | null>(null);
   // the order changed after its PDF was made: that PDF is old, the next tap makes a new one
@@ -58,9 +60,9 @@ export function SendOrder({ label, sub, filename, text, build, compact, onSent, 
       setState(r === "cancelled" ? "idle" : r);
       return;
     }
-    setState("working");
+    setState("working"); setPart(0);
     try {
-      built.current = { blob: await build(), text, stamp };
+      built.current = { blob: await build((n) => setPart(n < 100 ? n : 0)), text, stamp };
       const r = await sharePdfToWhatsApp(built.current.blob, filename, text);
       counted(r);
       setState(r === "cancelled" ? "idle" : r);
@@ -111,7 +113,7 @@ export function SendOrder({ label, sub, filename, text, build, compact, onSent, 
         <WhatsAppMark />
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-bold leading-tight">
-            {state === "working" ? "Preparing PDF…" : state === "needs-tap" ? "PDF ready — tap to send" : label}
+            {state === "working" ? (part ? `Preparing PDF… ${part}%` : "Preparing PDF…") : state === "needs-tap" ? "PDF ready — tap to send" : label}
           </span>
           <span className="block text-xs opacity-90">{sub} · PDF</span>
         </span>

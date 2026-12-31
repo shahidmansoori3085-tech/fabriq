@@ -47,7 +47,9 @@ async function main() {
   res.order = await pictures(await elementToPdfBlob(paper(3, 620)));
   res.orderTall = tallest;
   res.sheet = await pictures(await elementToPdfBlob(paper(10), { width: 760 }));
-  res.big = await pictures(await elementToPdfBlob(paper(60), { width: 760 }));
+  const parts: number[] = [];
+  res.big = await pictures(await elementToPdfBlob(paper(60), { width: 760, onPart: (n) => parts.push(n) }));
+  res.parts = parts;
 
   // a phone that drops the picture: once, then always
   const real = CanvasRenderingContext2D.prototype.getImageData;

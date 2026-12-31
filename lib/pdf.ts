@@ -27,6 +27,8 @@ export async function elementToPdfBlob(el: HTMLElement, opts: {
   /** when what is left is a little longer than a page, draw it slightly smaller on one
    *  page rather than leaving the signature alone on the next; several pages are numbered */
   keepEnd?: boolean;
+  /** told how much is drawn, 0 to 100 */
+  onPart?: (percent: number) => void;
 } = {}): Promise<Blob> {
   // A phone short of memory hands back an empty picture without an error, and an empty picture
   // prints as a black page. Seen, it is made again smaller; still empty, the shop is told.
@@ -50,7 +52,7 @@ function drawn(ctx: CanvasRenderingContext2D | null, w: number, h: number): bool
   return true;
 }
 
-async function draw(el: HTMLElement, opts: { width?: number; keepEnd?: boolean }, smaller: number): Promise<Blob> {
+async function draw(el: HTMLElement, opts: { width?: number; keepEnd?: boolean; onPart?: (percent: number) => void }, smaller: number): Promise<Blob> {
   // Every page carries a small "Made with FabriQ" in its bottom corner — a
   // real link, drawn by the PDF itself (the page body is a picture), so a
   // dealer or karigar who opens the PDF can tap straight into the app.
@@ -88,12 +90,17 @@ async function draw(el: HTMLElement, opts: { width?: number; keepEnd?: boolean }
   let rowTops: number[] = [];
   /** the document's height once laid out for paper */
   let total = Infinity;
+  /** the document's own cards and where each lies on paper, known after the first picture */
+  let cards: { el: Element; top: number; bottom: number }[] = [];
   /** drawn so far, in the document's px */
   let done = 0;
   let firstPage = true;
 
   while (done < total - 1) {
     const from = done;
+    // cards that are not on these pages are not copied at all: every picture used to copy the
+    // whole job, and 40 pages took over half a minute
+    const away = new Set(cards.filter((c) => c.bottom < from - 40 || c.top > from + chunkCss + 40).map((c) => c.el));
     // put text exactly where the page has it: html2canvas measures a font beside a picture, and the app's
     // own `img { display: block }` made it come out a few px low, so a page break cut through a line
     const fix = document.head.appendChild(document.createElement("style"));
@@ -109,7 +116,7 @@ async function draw(el: HTMLElement, opts: { width?: number; keepEnd?: boolean }
       useCORS: true,
       imageTimeout: 8000,
       backgroundColor: "#ffffff",
-      ignoreElements: (node) => node instanceof HTMLElement && node.classList.contains("no-print"),
+      ignoreElements: (node) => away.has(node) || (node instanceof HTMLElement && node.classList.contains("no-print")),
       ...(opts.width ? { windowWidth: opts.width + 200 } : {}),
       onclone: (cloned, clone) => {
         // html2canvas mis-spaces tabular figures ("16 '") and clips one-line
@@ -124,15 +131,25 @@ async function draw(el: HTMLElement, opts: { width?: number; keepEnd?: boolean }
         }
         const box = clone.getBoundingClientRect();
         const topsOf = (sel: string) => Array.from(clone.querySelectorAll(sel), (n) => n.getBoundingClientRect().top - box.top);
-        total = box.height;
+        if (total === Infinity) {
+          total = box.height;
+          cardTops = topsOf(".card, [data-pdf-break]");
+          // never between a table's heading and its first row
+          rowTops = topsOf("tbody tr:not(:first-child), figure");
+          const own = Array.from(el.children).filter((n) => !n.classList.contains("no-print"));
+          if (own.length > 1 && own.length === clone.children.length) {
+            cards = own.map((n, i) => { const r = clone.children[i].getBoundingClientRect(); return { el: n, top: r.top - box.top, bottom: r.bottom - box.top }; });
+          }
+        } else {
+          // what is left stands higher up without the others: look that much higher
+          const first = cards.find((c) => !away.has(c.el));
+          if (first && clone.firstElementChild) options.y = from - (first.top - (clone.firstElementChild.getBoundingClientRect().top - box.top));
+        }
         // only as tall as what is left: a one-page order must not ask the phone for seven pages
         const tall = Math.max(1, Math.min(chunkCss, Math.ceil(total - from)));
         options.height = tall;
         canvas.width = Math.floor(cssW * scale);
         canvas.height = Math.floor(tall * scale);
-        cardTops = topsOf(".card, [data-pdf-break]");
-        // never between a table's heading and its first row
-        rowTops = topsOf("tbody tr:not(:first-child), figure");
       },
     };
     await html2canvas(el, options).finally(() => fix.remove());
@@ -211,6 +228,7 @@ async function draw(el: HTMLElement, opts: { width?: number; keepEnd?: boolean }
       firstPage = false;
     }
     done = last ? total : from + sliced / scale;
+    opts.onPart?.(Math.min(100, Math.round((done / total) * 100)));
     canvas.width = canvas.height = 0;
   }
 

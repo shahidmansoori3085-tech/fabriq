@@ -3283,7 +3283,7 @@ function CuttingPanel({ list, shop, items, jobName, onItems }: {
         filename={pdfName(jobName, "cutting-sheet")}
         text={withBrand([`Cutting sheet${jobName ? ` — ${jobName}` : ""}: ${plural(totalPieces, "piece")} across ${plural(sectionGroups.length, "section")}. PDF attached.`]).join("\n")}
         stamp={list}
-        build={() => elementToPdfBlob(sheetRef.current!, { width: 760 })}
+        build={(tell) => elementToPdfBlob(sheetRef.current!, { width: 760, onPart: tell })}
       />
 
       {sectionGroups.map(([sectionId, bars]) => {
