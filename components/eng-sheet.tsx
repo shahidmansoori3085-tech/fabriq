@@ -119,9 +119,9 @@ export function DimensionedElevation({ item }: { item: JobItem }) {
     }
     for (let b = 0; b < Math.min(L.bays, 6); b++) {
       const x = x0 + (f + b * (L.cellW + f)) * sx;
-      botDims.push(<HDim key={`bd${b}`} x1={x} x2={x + L.cellW * sx} y={y0 + DH + 24} edgeY={y0 + DH} label={`${mmOf(L.cellW)} mm`} />);
+      botDims.push(<HDim key={`bd${b}`} x1={x} x2={x + L.cellW * sx} y={y0 + DH + 24} edgeY={y0 + DH} label={formatFtInSut(L.cellW)} />);
     }
-    note = `${L.bays} bay${L.bays > 1 ? "s" : ""} × ${L.glassRows} glass row${L.glassRows > 1 ? "s" : ""}${L.sheetH > 0 ? " + bottom sheet" : ""}${L.hasDoor ? ` · ${mmOf(L.doorW)} mm door` : ""}`;
+    note = `${L.bays} bay${L.bays > 1 ? "s" : ""} × ${L.glassRows} glass row${L.glassRows > 1 ? "s" : ""}${L.sheetH > 0 ? " + bottom sheet" : ""}${L.hasDoor ? ` · ${formatFtInSut(L.doorW)} door` : ""}`;
   } else if (item.type === "door") {
     const zones = item.shutters.length || 1, zh = ih / zones;
     for (let z = 0; z < zones; z++)
@@ -161,7 +161,7 @@ export function DimensionedElevation({ item }: { item: JobItem }) {
     } else {
       row(face, face, openW, openH, "zs");
     }
-    if (g.sashes.length) note = `${g.sashes.length} openable sash${g.sashes.length > 1 ? "es" : ""}, each ${mmOf(g.sashes[0].shW)} × ${mmOf(g.sashes[0].shH)} mm`;
+    if (g.sashes.length) note = `${g.sashes.length} openable sash${g.sashes.length > 1 ? "es" : ""}, each ${formatFtInSut(g.sashes[0].shW)} × ${formatFtInSut(g.sashes[0].shH)}`;
   } else {
     // Sliding (normal / Domal): every shutter is HALF the window wide — they
     // overlap in the tracks — so the panes are drawn side by side but the
@@ -171,7 +171,7 @@ export function DimensionedElevation({ item }: { item: JobItem }) {
     if (fx?.hasFix) {
       cells.push(at(mm(38.1), mm(38.1), item.width - 2 * mm(38.1), fx.fixRaw - 2 * mm(38.1), "glass", "fix"));
       top = fx.fixRaw;
-      note = `Fixed top ${mmOf(fx.fixRaw)} mm · `;
+      note = `Fixed top ${formatFtInSut(fx.fixRaw)} · `;
     }
     const n = Math.max(1, item.shutters.length);
     const each = (item.width - 2 * mm(30)) / n;
@@ -181,8 +181,8 @@ export function DimensionedElevation({ item }: { item: JobItem }) {
     const sv = ss ? computeSizes(ss, studioJobOf(item)).values : undefined;
     const sw = ss ? (sv?.shutterW ?? sv?.sashW ?? null) : slidingShutterW(item);
     note += ss
-      ? `${ss.name} · ${n} ${ss.family === "casement" ? "sash" : "shutter"}${n > 1 ? (ss.family === "casement" ? "es" : "s") : ""}${sw != null ? `, each ${mmOf(sw)} mm wide` : ""}`
-      : `${n} shutters, each ${mmOf(slidingShutterW(item))} mm wide (overlapping)`;
+      ? `${ss.name} · ${n} ${ss.family === "casement" ? "sash" : "shutter"}${n > 1 ? (ss.family === "casement" ? "es" : "s") : ""}${sw != null ? `, each ${formatFtInSut(sw)} wide` : ""}`
+      : `${n} shutters, each ${formatFtInSut(slidingShutterW(item))} wide (overlapping)`;
   }
 
   return (

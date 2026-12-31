@@ -38,6 +38,7 @@ check(/partition_frame/.test(n.cuts) && /glazing_clip/.test(n.cuts), "Normal 18 
 check(n.glass.split(",").length === cutsOf("studio:mine-normal-18", false).glass.split(",").length + 1, "Normal 18 copy: one more glass, the fixed pane");
 
 // a casement has its own fixed glass and is never given this one
+{ const { basedOn: _b, ...own } = mine[0]; void _b; check(takesFixTop({ ...own, id: "sys-own" }), "a shop's own sliding series takes the fixed top too"); }
 check(!takesFixTop(mine[2]), "Casement Z does not take the sliding fixed top");
 
 if (fails) process.exit(1);

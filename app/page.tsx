@@ -43,7 +43,7 @@ import { markInstalls, markMade, markSource, markStep, markVisitor } from "@/lib
 import { takeCarriedJob } from "@/lib/inapp";
 import { InAppNotice } from "@/components/open-in-browser";
 import { SendOrder } from "@/components/send-order";
-import { OrderSend, type OrderRow } from "@/components/order-edit";
+import { OrderSend, panelKinds, type OrderRow } from "@/components/order-edit";
 import { getSection, setJobBarLengths, jobBarLengths, jobMeta, usualBarFt } from "@/lib/engine/sections";
 import { PIPE_MAX_FT, pipeMark, pipeText } from "@/lib/engine/pipe";
 import { PipeLength } from "@/components/pipe-length";
@@ -1239,10 +1239,18 @@ function JobScreen({
     return { wu, hu, fu, empty, warn, ready: wu !== null && hu !== null && !needFix && !warn };
   }), [rows, type, o, unit]); // eslint-disable-line react-hooks/exhaustive-deps
   const filled = parsed.filter((p) => !p.empty);
-  const readyCount = parsed.filter((p) => p.ready).length;
   /** pieces, not lines: one 5' × 5' line with Qty 10 adds 10 windows */
   const readyPieces = parsed.reduce((a, p, i) => a + (p.ready ? rows[i].qty : 0), 0);
   const allReady = filled.length > 0 && filled.every((p) => p.ready);
+  /** What keeps the size page from going on, for its button: the first line that is not finished. */
+  const stillNeeds = (): string => {
+    const i = parsed.findIndex((p) => !p.empty && !p.ready);
+    if (i < 0) return "Enter width and height";
+    const p = parsed[i], line = filled.length > 1 ? `Size ${i + 1}: ` : "";
+    if (p.warn) return `${line}check this size`.replace(/^c/, "C");
+    const need = [p.wu === null ? "width" : "", p.hu === null ? "height" : "", fixLabel && p.fu === null ? fixLabel.toLowerCase() : ""].filter(Boolean);
+    return `${line}enter ${need.join(", ").replace(/, ([^,]*)$/, " and $1")}`.replace(/^e/, "E");
+  };
   /** The real size of line i — an edited item's untouched size keeps its exact value. */
   const sizeOf = (i: number) => {
     const e = editDims, p = parsed[i];
@@ -2023,7 +2031,7 @@ function JobScreen({
             })}
             {/* the next step sits right under the sizes, where the eye already is */}
             <button onClick={sizesDone} disabled={!allReady} className="btn-primary mt-1 w-full py-3 text-[15px]">
-              {!readyCount ? "Enter width and height" : afterSize.length ? "Next" : `${doneLabel} →`}
+              {!allReady ? stillNeeds() : afterSize.length ? "Next" : `${doneLabel} →`}
             </button>
             {!flow.editing && rows.length === 2 && parsed[1].empty && !manySizes && (
               <button type="button" onClick={() => { flushSync(() => setManySizes(true)); boxes.current["1-w"]?.focus(); }}
@@ -2903,6 +2911,11 @@ const pipeWord = (full: number, pieces: number) =>
   [full ? (full > 1 ? "pipes" : "pipe") : "", pieces ? (pieces > 1 ? "pieces" : "piece") : ""].filter(Boolean).join(" + ") || "pipes";
 const groupsCount = (groups: BarGroup[]) =>
   pipeCount(groups.reduce((a, g) => a + g.full, 0), groups.reduce((a, g) => a + g.pieces.length, 0));
+/** "38 pipes + 18 pieces" */
+const groupsSay = (groups: BarGroup[]) => {
+  const full = groups.reduce((a, g) => a + g.full, 0), pieces = groups.reduce((a, g) => a + g.pieces.length, 0);
+  return [full ? plural(full, "pipe") : "", pieces ? plural(pieces, "piece") : ""].filter(Boolean).join(" + ") || "0 pipes";
+};
 const groupsWord = (groups: BarGroup[]) =>
   pipeWord(groups.reduce((a, g) => a + g.full, 0), groups.reduce((a, g) => a + g.pieces.length, 0));
 
@@ -2970,7 +2983,7 @@ function MaterialPanel({ list, shop, items, jobName, jobId, onItems, estimate: e
   const panelSqft = list.glassSqft + list.mesh.sqft + list.sheet.sqft;
   const panelCount = panels.reduce((a, r) => a + r.panels.reduce((b, p) => b + p.count, 0), 0);
   /** "Glass Order", or "Glass & Sheet Order" when the shop cuts more than glass. */
-  const panelTitle = `${panels.map((r) => r.title).join(" & ")} Order`;
+  const panelTitle = `${panels.map((r) => r.title === "Wire mesh" && panels.length > 1 ? "Mesh" : r.title).join(", ").replace(/, ([^,]*)$/, " & $1")} Order`;
   const t = list.totals;
 
   return (
@@ -3031,7 +3044,7 @@ function MaterialPanel({ list, shop, items, jobName, jobId, onItems, estimate: e
           <OrderSend compact kind="aluminium" title="Aluminium Order" sub={`${total} ${groupsWord(groups)}`} columns={["Section", "Pipes"]}
             base={list.sections.map(aluRow)} picture={(r) => <OrderPicture sectionId={r.section!} />}
             qty={(r) => { const g = rowPipes(r); return { qty: pipeQty(g), sub: groupsText(g) }; }}
-            total={(rows) => { const g = pipesOf(rows); return { label: "Total", value: `${groupsCount(g)} ${groupsWord(g)}`, sub: totalLines(g).join(" + ") }; }}
+            total={(rows) => { const g = pipesOf(rows); return { label: "Total", value: groupsSay(g), sub: totalLines(g).join(" + ") }; }}
             shop={shop} jobName={jobName} jobId={jobId} filename={pdfName(jobName, "aluminium-order")} intro="Aluminium order" brand={withBrand} />
         </div>
         <div className="grid items-center gap-x-1.5 px-3 py-1.5 text-[11px] font-semibold" style={{ gridTemplateColumns: SECTION_COLS, borderTop: "1px solid var(--line)", color: "var(--ink-3)" }}>
@@ -3073,9 +3086,9 @@ function MaterialPanel({ list, shop, items, jobName, jobId, onItems, estimate: e
             {ri === 0 ? (
               <OrderSend compact kind="glass" title={panelTitle} sub={`${plural(panelCount, "piece")} · ${panelSqft.toFixed(1)} sq ft`} columns={["Size (width × height)", "Qty"]}
                 base={panels.flatMap((x) => x.panels.map((p) => ({ id: `${x.title}|${p.width}|${p.height}`, name: sizeText(p), sub: `${x.title} · ${sqft(p.width, p.height).toFixed(2)} sq ft each`, each: sqft(p.width, p.height), parts: [{ n: p.count, unit: "pcs" }] })))}
-                total={(rows) => { const n = rows.reduce((a, x) => a + (x.each ? x.parts[0].n : 0), 0), ft = rows.reduce((a, x) => a + (x.each ?? 0) * x.parts[0].n, 0); return { label: "Total", value: `${ft.toFixed(1)} sq ft`, sub: plural(n, "piece") }; }}
+                total={(rows) => { const n = rows.reduce((a, x) => a + (x.each ? x.parts[0].n : 0), 0), ft = rows.reduce((a, x) => a + (x.each ?? 0) * x.parts[0].n, 0), ks = panelKinds(rows); return { label: "Total", value: `${ft.toFixed(1)} sq ft`, sub: [...(ks.length > 1 ? ks.map((k) => `${k} ${rows.filter((x) => x.each && x.id.startsWith(`${k}|`)).reduce((a, x) => a + x.each! * x.parts[0].n, 0).toFixed(1)}`) : []), plural(n, "piece")].join(" · ") }; }}
                 rename={false} note="All sizes are finished panel sizes, in inches and sut."
-                shop={shop} jobName={jobName} jobId={jobId} filename={pdfName(jobName, "glass-order")} intro="Glass / Mesh order" brand={withBrand} />
+                shop={shop} jobName={jobName} jobId={jobId} filename={pdfName(jobName, "glass-order")} intro={panelTitle.replace(/ Order$/, " order")} brand={withBrand} />
             ) : <span className="h-9" aria-hidden />}
           </div>
           <div className="flex items-center justify-between px-4 py-1.5 text-[11px] font-semibold"
@@ -3269,6 +3282,7 @@ function CuttingPanel({ list, shop, items, jobName, onItems }: {
         sub={`${plural(totalPieces, "piece")} · ${plural(sectionGroups.length, "section")}`}
         filename={pdfName(jobName, "cutting-sheet")}
         text={withBrand([`Cutting sheet${jobName ? ` — ${jobName}` : ""}: ${plural(totalPieces, "piece")} across ${plural(sectionGroups.length, "section")}. PDF attached.`]).join("\n")}
+        stamp={list}
         build={() => elementToPdfBlob(sheetRef.current!, { width: 760 })}
       />
 

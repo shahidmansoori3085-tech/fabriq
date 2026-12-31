@@ -12,6 +12,7 @@ import type { WindowGeo, Member } from "../../lib/studio/geometry";
 import { matches, meshInfill } from "../../lib/studio/evaluate";
 import { findProfile, type StudioLibrary } from "../../lib/studio/store";
 import { fmtLen, shopName, type StudioUnit } from "../../lib/studio/format";
+import { partLabel } from "../../lib/studio/edit";
 import type { Pick } from "../studio-drawing";
 
 
@@ -218,7 +219,10 @@ export function WindowParts({ sys, lib, unit, geo, values, vars, mix, pick, onPi
     const seen = new Set<string>();
     const ORDER = ["frame-top", "frame-bottom", "frame-left", "frame-right", "sash-lock", "sash-meet", "sash-top", "sash-bottom", "meeting"];
     const rowsOf = ms.filter((m) => (seen.has(m.partId) ? false : (seen.add(m.partId), true))).sort((x, y) => ORDER.indexOf(x.place) - ORDER.indexOf(y.place)).map((m) => {
-      return { m, name: lab[m.partId]?.name ?? "Pipe", where: lab[m.partId]?.where, value: lab[m.partId]?.value ?? "—" };
+      // no cut yet: the piece's own name says which pipe it is
+      const part = sys.parts.find((p) => p.id === m.partId);
+      const own = part ? partLabel(part) : "Pipe";
+      return { m, name: lab[m.partId]?.name ?? own, where: lab[m.partId]?.where, value: lab[m.partId]?.value ?? "" };
     });
     return (
       <div className="border-t" style={{ borderColor: "var(--line)" }}>
@@ -229,7 +233,8 @@ export function WindowParts({ sys, lib, unit, geo, values, vars, mix, pick, onPi
               <span className="block truncate text-[15px] font-semibold">{r.name}</span>
               {r.where && <span className="block text-xs" style={{ color: "var(--ink-3)" }}>{r.where}</span>}
             </span>
-            <span className="mono shrink-0 text-[15px] font-semibold">{r.value}</span>
+            {r.value ? <span className="mono shrink-0 text-[15px] font-semibold">{r.value}</span>
+              : <span className="shrink-0 text-xs font-semibold" style={{ color: "var(--warn)" }}>Not set</span>}
             {/* a plain, visible Change: neutral colours, the whole line taps (founder 2026-11-18) */}
             <span className="flex shrink-0 items-center gap-0.5 rounded-lg px-2.5 py-1 text-xs font-semibold" style={{ background: "var(--surface-2)", color: "var(--ink-2)", border: "1px solid var(--line)" }}>
               Change
@@ -374,6 +379,15 @@ export function WindowParts({ sys, lib, unit, geo, values, vars, mix, pick, onPi
                   </div>
                 )}
                 {sections([...geo.sash.filter((m) => m.shutter === s.index), ...geo.patti.filter((m) => m.shutter === s.index)], mesh ? meshLabels : labels)}
+                {/* the glass is cut to a size too: a series is not finished without it */}
+                {(values[sys.infill.w] == null || values[sys.infill.h] == null) && (
+                  <button type="button" onClick={() => onPick({ type: "shutter", index: s.index })} aria-label="Set the glass size"
+                    className="flex w-full items-center gap-3 px-4 py-3 text-left" style={{ borderTop: "1px solid var(--line)" }}>
+                    <span className="min-w-0 flex-1 text-[15px] font-semibold">Glass size</span>
+                    <span className="shrink-0 text-xs font-semibold" style={{ color: "var(--warn)" }}>Not set</span>
+                    <span className="shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold" style={{ background: "var(--surface-2)", color: "var(--ink-2)", border: "1px solid var(--line)" }}>Set</span>
+                  </button>
+                )}
               </div>
             );
           })}

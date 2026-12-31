@@ -113,6 +113,16 @@ const check = (ok: boolean, msg: string) => { if (!ok) { fails++; console.error(
   check(fileSlug("शर्मा जी") !== "" && fileSlug("शर्मा जी") !== fileSlug("वर्मा जी") && fileSlug("Sharma ji 2nd") === "sharma-ji-2nd", "Hindi names name their files");
   check(/only/.test(say(win(1.5, 4))) && !/only/.test(say(win(2, 2))), "an 18 inch wide sliding window is asked about, a 2 ft one is not");
 
+  // an openable window: stays and hinges to add, no rollers; its rubber runs round the real shutters
+  const z = { id: "W1", type: "window", width: 5 * 304800, height: 4 * 304800, qty: 2, system: "z_section", shutters: [{ kind: "glass" }, { kind: "glass" }],
+    meta: { system: "z_section", zType: "openable", zSize: "light", zDoor: "no", zLayout: "openable", zSashCount: "2" } } as unknown as Parameters<typeof hw.hwGroups>[0][number];
+  const zg = hw.hwGroups([z])[0], adds = hw.quickAddFor(zg).map((x) => x.name);
+  check(adds.includes("Friction stay") && !adds.some((x) => /Roller|Wool/.test(x)), "openable window: friction stay offered, no rollers or wool pile");
+  // 2 windows × 2 shutters, each a little under 2.5 × 4 ft
+  check(zg.m.shutterEdge > 40 && zg.m.shutterEdge < 53, `openable window: rubber round every shutter is ${zg.m.shutterEdge} ft`);
+  const slide = hw.hwGroups([win(5, 4)])[0];
+  check(hw.quickAddFor(slide).some((x) => /Roller/.test(x.name)) && slide.m.shutterEdge > 0, "sliding window keeps rollers and wool pile");
+
   if (fails) process.exit(1);
   console.log("job pages: a job's own quotation, numbers, costing rate, hardware and warnings ✓");
 })();

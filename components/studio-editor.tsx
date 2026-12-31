@@ -330,7 +330,9 @@ export default function StudioEditor({ sys, lib, unit, onUnit, onChange: save, o
       </div>
       {state.tone !== "good" && (
         <p className="mt-1.5 rounded-lg px-3 py-2 text-[13px] leading-snug" style={{ background: "var(--warn-soft)", color: "var(--ink-2)" }}>
-          This change is a draft. Your windows keep using {sys.lastReady ? "the last finished version" : sys.basedOn ? "FabriQ's standard series" : "nothing from it"} until you finish it — nothing changes in your jobs till then.
+          {sys.lastReady || (sys.basedOn && !sys.basedOn.id.startsWith("blank"))
+            ? `This change is a draft. Your windows keep using ${sys.lastReady ? "the last finished version" : "FabriQ's standard series"} until you finish it — nothing changes in your jobs till then.`
+            : "Not finished yet. Tap each pipe below and type its cut, then the glass size. After that you can use this series in a job."}
         </p>
       )}
       {/* Normal 18 comes with two shutter sets: which one this is, and the other a tap away (founder 2026-11-23) */}

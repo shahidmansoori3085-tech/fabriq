@@ -30,6 +30,9 @@ export interface OrderRow {
 export interface SavedOrder { base: string; rows: OrderRow[]; note: string }
 export interface OrderTotal { label: string; value: string; sub?: string }
 
+/** glass, wire mesh, sheet: the kinds of panel on an order, from each size's own id */
+export const panelKinds = (rows: OrderRow[]) => [...new Set(rows.filter((r) => r.each).map((r) => r.id.split("|")[0]))];
+
 export const partText = (p: OrderPart) => `${p.n.toLocaleString("en-IN", { maximumFractionDigits: 1 })} ${p.n === 1 && p.unit === "pcs" ? "pc" : p.unit}`;
 const has = (r: OrderRow) => r.parts.some((p) => p.n > 0);
 
@@ -78,12 +81,18 @@ type Props = Parameters<typeof OrderSend>[0];
 function Editor({ kind, title, base, picture, qty, total, columns, small, rename, shop, jobName, jobId, filename, intro, brand, onClose }: Pick<Props, "kind" | "title" | "base" | "picture" | "qty" | "total" | "columns" | "rename" | "shop" | "jobName" | "jobId" | "filename" | "intro" | "brand"> & { small?: string; onClose: () => void }) {
   const sig = useMemo(() => JSON.stringify(base.map((r) => [r.id, r.parts])), [base]);
   const [saved] = useState(() => { const id = jobId(); return loadProjects().find((p) => p.id === id)?.orders?.[kind]; });
-  const [rows, setRows] = useState<OrderRow[]>(() => (saved?.base === sig ? saved.rows : base));
+  // the job changed since: its counts are new, the shop's own names and items stay
+  const stale = !!saved && saved.base !== sig;
+  const [rows, setRows] = useState<OrderRow[]>(() => (!saved ? base : !stale ? saved.rows : [
+    ...base.map((r) => { const was = saved.rows.find((x) => x.id === r.id); return rename && was?.name.trim() ? { ...r, name: was.name } : r; }),
+    ...saved.rows.filter((r) => r.mine),
+  ]));
+  const [seen, setSeen] = useState(false);
   const [note, setNote] = useState(saved?.note ?? "");
   const [added, setAdded] = useState<string | null>(null);
   const doc = useRef<HTMLDivElement>(null);
   const keep = (next: OrderRow[], text = note) => {
-    setRows(next); setNote(text);
+    setRows(next); setNote(text); setSeen(true);
     const id = jobId(); if (!id) return;
     patchProject(id, { orders: { ...loadProjects().find((p) => p.id === id)?.orders, [kind]: { base: sig, rows: next, note: text } } });
   };
@@ -100,9 +109,15 @@ function Editor({ kind, title, base, picture, qty, total, columns, small, rename
   const say = (r: OrderRow) => (qty && !r.mine ? qty(r) : { qty: r.parts.filter((p) => p.n > 0).map(partText).join(" + ") });
   const lines: SupplierOrderLine[] = out.map((r) => ({ picture: r.section ? picture?.(r) : undefined, label: r.name.trim(), sub: r.sub, ...(({ qty: q, sub }) => ({ qty: q, qtySub: sub }))(say(r)) }));
   const sum = total(out);
+  /** two different sections can share a name ("Interlock"): the message then says which by its size */
+  const said = (r: OrderRow) => {
+    const n = r.name.trim();
+    if (r.each) return panelKinds(out).length > 1 ? `${r.id.split("|")[0]} ${n}` : n;
+    return r.sub && out.some((x) => x !== r && x.name.trim().toLowerCase() === n.toLowerCase()) ? `${n} (${r.sub})` : n;
+  };
   const text = brand([
     `*${intro}${shop.name ? ` — ${shop.name}` : ""}*`, ...(jobName ? [`Job: ${jobName}`] : []), "",
-    ...out.map((r) => `• ${r.name.trim()} — ${qty && !r.mine ? say(r).sub ?? say(r).qty : say(r).qty}`),
+    ...out.map((r) => `• ${said(r)} — ${qty && !r.mine ? say(r).sub ?? say(r).qty : say(r).qty}`),
     "", `*${sum.label}: ${sum.value}*${sum.sub ? ` (${sum.sub})` : ""}`, ...(note.trim() ? ["", `Note: ${note.trim()}`] : []),
   ]).join("\n");
   const today = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
@@ -116,6 +131,9 @@ function Editor({ kind, title, base, picture, qty, total, columns, small, rename
         </div>
       </div>
 
+      {stale && !seen && (
+        <p className="mb-3 rounded-lg px-3 py-2 text-sm" style={{ background: "var(--surface-2)", color: "var(--ink-2)" }}>The job has changed since this order was edited. Quantities are from the new sizes.</p>
+      )}
       <div className="-mx-5 -mt-1">
         {rows.map((r) => {
           const off = !has(r);

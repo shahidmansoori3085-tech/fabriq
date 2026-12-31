@@ -439,13 +439,13 @@ function QuotePaper({ shop, rows, totals, j, d: usual, nameFallback, below, onSe
           </>
         ) : (
           <SendOrder label="Send on WhatsApp" sub={`${j.no} · ${inr(totals.grand)}`}
-            filename={pdfFile(j.customer || nameFallback, gst)} text={waText} onSent={onSent}
+            filename={pdfFile(j.customer || nameFallback, gst)} text={waText} onSent={onSent} stamp={JSON.stringify([j, d, shop])}
             build={async () => {
               // the PDF is the page at its full width: take the phone-fit zoom off while it is drawn
               const zoomed = docRef.current!.closest<HTMLElement>("[data-quote-zoom]");
               const was = zoomed?.style.zoom ?? "";
               if (zoomed) zoomed.style.zoom = "1";
-              try { return await elementToPdfBlob(docRef.current!, { width: QUOTE_DOC_WIDTH, trueText: true, keepEnd: true }); }
+              try { return await elementToPdfBlob(docRef.current!, { width: QUOTE_DOC_WIDTH, keepEnd: true }); }
               finally { if (zoomed) zoomed.style.zoom = was; }
             }} />
         )}

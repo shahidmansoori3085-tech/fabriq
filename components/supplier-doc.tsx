@@ -69,7 +69,7 @@ export function SupplierOrderDoc({
             {shop.gstin && <div>GSTIN {shop.gstin}</div>}
           </div>
         </div>
-        <div style={{ textAlign: "right", flexShrink: 0 }}>
+        <div style={{ textAlign: "right", flexShrink: 0, maxWidth: "56%", overflowWrap: "anywhere" }}>
           {shop.name && (
             <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: "0.12em", color: ACCENT }}>{title.toUpperCase()}</div>
           )}

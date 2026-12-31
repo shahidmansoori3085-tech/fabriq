@@ -24,13 +24,33 @@ export async function elementToPdfBlob(el: HTMLElement, opts: {
    *  column is too narrow for A4: blown up, its text is huge and runs to
    *  many pages */
   width?: number;
-  /** put text exactly where the page has it. html2canvas measures a font beside a
-   *  picture, and the app's own `img { display: block }` makes that come out a few px low. */
-  trueText?: boolean;
   /** when what is left is a little longer than a page, draw it slightly smaller on one
    *  page rather than leaving the signature alone on the next; several pages are numbered */
   keepEnd?: boolean;
 } = {}): Promise<Blob> {
+  // A phone short of memory hands back an empty picture without an error, and an empty picture
+  // prints as a black page. Seen, it is made again smaller; still empty, the shop is told.
+  for (const smaller of [1, 0.6, 0.4]) {
+    try { return await draw(el, opts, smaller); }
+    catch (e) { if (!(e instanceof EmptyPicture)) throw e; }
+    await new Promise((res) => setTimeout(res, 400));
+  }
+  throw new EmptyPicture();
+}
+
+class EmptyPicture extends Error {}
+
+/** Did the phone really draw this? The paper is white, so every drawn pixel is solid; a picture it dropped is see-through. */
+function drawn(ctx: CanvasRenderingContext2D | null, w: number, h: number): boolean {
+  if (!ctx) return false;
+  // not the last row or column: at an odd scale those are half drawn
+  for (const fy of [0.01, 0.25, 0.5, 0.75, 0.98]) for (const fx of [0.02, 0.5, 0.98]) {
+    if (ctx.getImageData(Math.round(fx * (w - 1)), Math.round(fy * (h - 1)), 1, 1).data[3] !== 255) return false;
+  }
+  return true;
+}
+
+async function draw(el: HTMLElement, opts: { width?: number; keepEnd?: boolean }, smaller: number): Promise<Blob> {
   // Every page carries a small "Made with FabriQ" in its bottom corner — a
   // real link, drawn by the PDF itself (the page body is a picture), so a
   // dealer or karigar who opens the PDF can tap straight into the app.
@@ -47,115 +67,142 @@ export async function elementToPdfBlob(el: HTMLElement, opts: {
   }))), 3000);
   await new Promise((res) => setTimeout(res, 30));
 
-  // Sharp (2×) where the phone allows it; a long job's sheet scales down
-  // instead of silently failing.
-  const w = el.scrollWidth || el.offsetWidth || 1;
-  const h = el.scrollHeight || el.offsetHeight || 1;
-  const scale = Math.max(0.6, Math.min(2, Math.sqrt(MAX_CANVAS_AREA / (w * h)), MAX_CANVAS_SIDE / h));
-
-  /** Where a page may break, in CSS px from the top of the document: the top
-   *  of a card (best — nothing is split), else of a table row or figure. */
-  const cardTops: number[] = [];
-  const rowTops: number[] = [];
-
-  const fix = opts.trueText ? document.head.appendChild(document.createElement("style")) : null;
-  if (fix) fix.textContent = "body>div>img{display:inline!important}";
-  const canvas = await html2canvas(el, {
-    scale,
-    useCORS: true,
-    imageTimeout: 8000,
-    backgroundColor: "#ffffff",
-    ignoreElements: (node) => node instanceof HTMLElement && node.classList.contains("no-print"),
-    ...(opts.width ? { windowWidth: opts.width + 200 } : {}),
-    onclone: (doc, clone) => {
-      // html2canvas mis-spaces tabular figures ("16 '") and clips one-line
-      // truncated text at the top; neither matters on paper, so drop both.
-      const st = doc.createElement("style");
-      st.textContent = "*{font-variant-numeric:normal!important;font-feature-settings:normal!important}" +
-        ".truncate{overflow:visible!important;text-overflow:clip!important;white-space:normal!important}";
-      doc.head.appendChild(st);
-      if (opts.width) {
-        clone.style.width = `${opts.width}px`;
-        clone.style.maxWidth = "none";
-      }
-      const top0 = clone.getBoundingClientRect().top;
-      clone.querySelectorAll(".card, [data-pdf-break]").forEach((n) => cardTops.push(n.getBoundingClientRect().top - top0));
-      // never between a table's heading and its first row
-      clone.querySelectorAll("tbody tr:not(:first-child), figure").forEach((n) => rowTops.push(n.getBoundingClientRect().top - top0));
-    },
-  }).finally(() => fix?.remove());
-
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
   const margin = 6;
   const imgW = pageW - 2 * margin;
-  // How many source pixels make one full PDF page at this image width.
-  const pagePx = Math.floor(((pageH - 2 * margin) * canvas.width) / imgW);
-  const ctx = canvas.getContext("2d");
 
-  /** Is this canvas row blank (near-white)? A page break there cuts no text.
-   *  The outer 6% each side is skipped: card and document borders run down
-   *  the edges of every row and would otherwise make no row ever "blank". */
-  const edge = Math.floor(canvas.width * 0.06);
-  const blankRow = (y: number): boolean => {
-    if (!ctx) return true;
-    const row = ctx.getImageData(edge, y, canvas.width - 2 * edge, 1).data;
-    for (let i = 0; i < row.length; i += 16) {
-      if (row[i] < 245 || row[i + 1] < 245 || row[i + 2] < 245) return false;
-    }
-    return true;
-  };
+  // The document is drawn a few pages at a time: one picture of a whole big job (30 sizes make a
+  // cutting sheet 50 pages long) is past what a phone can hold, and came out blank or blurred.
+  const cssW = opts.width ?? (el.offsetWidth || 1);
+  /** one PDF page, in the document's own px */
+  const pageCss = ((pageH - 2 * margin) * cssW) / imgW;
+  const long = (el.scrollHeight || el.offsetHeight || 1) > pageCss * 8;
+  const scale = (long ? 1.5 : 2) * smaller;
+  const chunkCss = 2 * Math.floor(Math.min(MAX_CANVAS_AREA / (cssW * scale * scale), MAX_CANVAS_SIDE / scale, pageCss * 7) / 2);
 
-  let sliced = 0;
+  /** Where a page may break, in CSS px from the top of the document: the top
+   *  of a card (best — nothing is split), else of a table row or figure. */
+  let cardTops: number[] = [];
+  let rowTops: number[] = [];
+  /** the document's height once laid out for paper */
+  let total = Infinity;
+  /** drawn so far, in the document's px */
+  let done = 0;
   let firstPage = true;
-  while (sliced < canvas.height) {
-    const rest = canvas.height - sliced;
-    const squeeze = opts.keepEnd && rest > pagePx && rest <= pagePx * 1.18 ? pagePx / rest : 1;
-    let sliceH = squeeze < 1 ? rest : Math.min(pagePx, rest);
-    // Break in the white gap between rows / cards rather than through one:
-    // look back up to a third of a page for a blank line.
-    if (sliced + sliceH < canvas.height) {
-      // Break above a card if one starts in the lower half of the page, else
-      // above a table row / figure, else in the nearest blank line.
-      const px = (css: number) => Math.round(css * scale) - 4;
-      const lastIn = (tops: number[], from: number) =>
-        tops.map(px).filter((y) => y > sliced + from && y <= sliced + sliceH).sort((a, b) => b - a)[0];
-      const at = lastIn(cardTops, pagePx * 0.45) ?? lastIn(rowTops, pagePx * 0.3);
-      if (at !== undefined) sliceH = at - sliced;
-      else {
-        for (let back = 0; back < pagePx / 3; back++) {
-          if (blankRow(sliced + sliceH - back)) { sliceH -= back; break; }
+
+  while (done < total - 1) {
+    const from = done;
+    // put text exactly where the page has it: html2canvas measures a font beside a picture, and the app's
+    // own `img { display: block }` made it come out a few px low, so a page break cut through a line
+    const fix = document.head.appendChild(document.createElement("style"));
+    fix.textContent = "body>div>img{display:inline!important}";
+    const canvas = await html2canvas(el, {
+      scale,
+      y: from,
+      height: Math.min(chunkCss, Math.ceil(total - from)),
+      useCORS: true,
+      imageTimeout: 8000,
+      backgroundColor: "#ffffff",
+      ignoreElements: (node) => node instanceof HTMLElement && node.classList.contains("no-print"),
+      ...(opts.width ? { windowWidth: opts.width + 200 } : {}),
+      onclone: (cloned, clone) => {
+        // html2canvas mis-spaces tabular figures ("16 '") and clips one-line
+        // truncated text at the top; neither matters on paper, so drop both.
+        const st = cloned.createElement("style");
+        st.textContent = "*{font-variant-numeric:normal!important;font-feature-settings:normal!important}" +
+          ".truncate{overflow:visible!important;text-overflow:clip!important;white-space:normal!important}";
+        cloned.head.appendChild(st);
+        if (opts.width) {
+          clone.style.width = `${opts.width}px`;
+          clone.style.maxWidth = "none";
+        }
+        const box = clone.getBoundingClientRect();
+        const topsOf = (sel: string) => Array.from(clone.querySelectorAll(sel), (n) => n.getBoundingClientRect().top - box.top);
+        total = box.height;
+        cardTops = topsOf(".card, [data-pdf-break]");
+        // never between a table's heading and its first row
+        rowTops = topsOf("tbody tr:not(:first-child), figure");
+      },
+    }).finally(() => fix.remove());
+
+    const ctx = canvas.getContext("2d");
+    if (!drawn(ctx, canvas.width, canvas.height)) throw new EmptyPicture();
+    // How many source pixels make one full PDF page at this image width.
+    const pagePx = Math.floor(pageCss * scale);
+    /** what of this picture is document (the first is asked for before its height is known) */
+    const end = Math.min(canvas.height, Math.ceil((total - from) * scale));
+    const last = from + end / scale >= total - 1;
+
+    /** Is this canvas row blank (near-white)? A page break there cuts no text.
+     *  The outer 6% each side is skipped: card and document borders run down
+     *  the edges of every row and would otherwise make no row ever "blank". */
+    const edge = Math.floor(canvas.width * 0.06);
+    const blankRow = (y: number): boolean => {
+      if (!ctx) return true;
+      const row = ctx.getImageData(edge, y, canvas.width - 2 * edge, 1).data;
+      for (let i = 0; i < row.length; i += 16) {
+        if (row[i] < 245 || row[i + 1] < 245 || row[i + 2] < 245) return false;
+      }
+      return true;
+    };
+
+    let sliced = 0;
+    while (sliced < end) {
+      const rest = end - sliced;
+      // too little left in this picture to fill a page, and more document after it: the next picture starts here
+      if (!last && sliced > 0 && rest < pagePx * 1.2) break;
+      const squeeze = opts.keepEnd && last && rest > pagePx && rest <= pagePx * 1.18 ? pagePx / rest : 1;
+      let sliceH = squeeze < 1 ? rest : Math.min(pagePx, rest);
+      // Break in the white gap between rows / cards rather than through one:
+      // look back up to a third of a page for a blank line.
+      if (sliced + sliceH < end || !last) {
+        // Break above a card if one starts in the lower half of the page, else
+        // above a table row / figure, else in the nearest blank line.
+        const px = (css: number) => Math.round((css - from) * scale) - 4;
+        const lastIn = (tops: number[], after: number) =>
+          tops.map(px).filter((y) => y > sliced + after && y <= sliced + sliceH).sort((p, q) => q - p)[0];
+        const at = lastIn(cardTops, pagePx * 0.45) ?? lastIn(rowTops, pagePx * 0.3);
+        if (at !== undefined) sliceH = at - sliced;
+        else {
+          for (let back = 1; back < pagePx / 3; back++) {
+            if (blankRow(sliced + sliceH - back)) { sliceH -= back; break; }
+          }
         }
       }
-    }
-    // A last sliver of white (the document's bottom padding) is not a page.
-    if (!firstPage) {
-      let blank = true;
-      for (let y = sliced; y < sliced + sliceH; y += 4) if (!blankRow(y)) { blank = false; break; }
-      if (blank) break;
-    }
-    const page = document.createElement("canvas");
-    page.width = canvas.width;
-    page.height = sliceH;
-    const pctx = page.getContext("2d");
-    if (!pctx) break;
-    pctx.drawImage(canvas, 0, sliced, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
+      // A last sliver of white (the document's bottom padding) is not a page.
+      if (!firstPage) {
+        let blank = true;
+        for (let y = sliced; y < sliced + sliceH; y += 4) if (!blankRow(y)) { blank = false; break; }
+        if (blank) { sliced += sliceH; continue; }
+      }
+      const page = document.createElement("canvas");
+      page.width = canvas.width;
+      page.height = sliceH;
+      const pctx = page.getContext("2d");
+      if (!pctx) throw new EmptyPicture();
+      pctx.drawImage(canvas, 0, sliced, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
+      if (!drawn(pctx, page.width, page.height)) throw new EmptyPicture();
 
-    if (!firstPage) doc.addPage();
-    doc.addImage(page.toDataURL("image/jpeg", 0.92), "JPEG", margin + (imgW * (1 - squeeze)) / 2, margin, imgW * squeeze, (sliceH * imgW * squeeze) / canvas.width);
-    if (appUrl) {
-      const label = "Made with FabriQ";
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(8);
-      doc.setTextColor(232, 89, 12);
-      const tw = doc.getTextWidth(label);
-      const x = pageW - margin - tw, y = pageH - 3;
-      doc.text(label, x, y);
-      doc.link(x - 1, y - 3.5, tw + 2, 5, { url: appUrl });
+      if (!firstPage) doc.addPage();
+      doc.addImage(page.toDataURL("image/jpeg", 0.92), "JPEG", margin + (imgW * (1 - squeeze)) / 2, margin, imgW * squeeze, (sliceH * imgW * squeeze) / canvas.width);
+      page.width = page.height = 0; // hand its memory back before the next page
+      if (appUrl) {
+        const label = "Made with FabriQ";
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(8);
+        doc.setTextColor(232, 89, 12);
+        const tw = doc.getTextWidth(label);
+        const x = pageW - margin - tw, y = pageH - 3;
+        doc.text(label, x, y);
+        doc.link(x - 1, y - 3.5, tw + 2, 5, { url: appUrl });
+      }
+      sliced += sliceH;
+      firstPage = false;
     }
-    sliced += sliceH;
-    firstPage = false;
+    done = last ? total : from + sliced / scale;
+    canvas.width = canvas.height = 0;
   }
 
   const pages = doc.getNumberOfPages();

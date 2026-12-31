@@ -21,19 +21,27 @@ export function WhatsAppMark({ size = 20 }: { size?: number }) {
  * truthfully: sent, cancelled (nothing said), "tap again" when the phone
  * wants a fresh tap, saved-with-a-chat-link on desktop, or failed.
  */
-export function SendOrder({ label, sub, filename, text, build, compact, onSent }: {
+export function SendOrder({ label, sub, filename, text, build, compact, onSent, stamp }: {
   label: string; sub: string; filename: string; text: string; build: () => Blob | Promise<Blob>;
   /** a small green button beside a list's title */
   compact?: boolean;
   /** told once the PDF has left the phone (shared, or saved to attach) */
   onSent?: () => void;
+  /** what the paper shows, when the message alone does not tell */
+  stamp?: unknown;
 }) {
   const [state, setState] = useState<ShareResult | "idle" | "working" | "error">("idle");
   /** Instagram's browser cannot hand a PDF on: that tap goes to Chrome first. */
   const inApp = useInApp();
   const [toChrome, setToChrome] = useState(false);
   /** Kept after a "needs-tap" so the second tap shares at once, inside the tap. */
-  const built = useRef<Blob | null>(null);
+  const built = useRef<{ blob: Blob; text: string; stamp: unknown } | null>(null);
+  // the order changed after its PDF was made: that PDF is old, the next tap makes a new one
+  const [made, setMade] = useState({ text, stamp });
+  if (made.text !== text || made.stamp !== stamp) {
+    setMade({ text, stamp });
+    if (state !== "working") setState("idle");
+  }
 
   /** an order that left the phone (shared, or saved to attach) is counted once per tap */
   const counted = (r: ShareResult) => {
@@ -44,16 +52,16 @@ export function SendOrder({ label, sub, filename, text, build, compact, onSent }
   };
   const go = async () => {
     if (inApp) { setToChrome(true); return; }
-    if (state === "needs-tap" && built.current) {
-      const r = await sharePdfToWhatsApp(built.current, filename, text);
+    if (state === "needs-tap" && built.current?.text === text && built.current.stamp === stamp) {
+      const r = await sharePdfToWhatsApp(built.current.blob, filename, text);
       counted(r);
       setState(r === "cancelled" ? "idle" : r);
       return;
     }
     setState("working");
     try {
-      built.current = await build();
-      const r = await sharePdfToWhatsApp(built.current, filename, text);
+      built.current = { blob: await build(), text, stamp };
+      const r = await sharePdfToWhatsApp(built.current.blob, filename, text);
       counted(r);
       setState(r === "cancelled" ? "idle" : r);
     } catch {

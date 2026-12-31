@@ -98,7 +98,9 @@ export { WINDOW_SYSTEMS };
  *  slides below it. */
 const FIX_TOP = new Set(WINDOW_SYSTEMS.filter((w) => w.kind !== "casement").map((w) => w.id));
 export function takesFixTop(sys: StudioSystem | undefined): boolean {
-  return !!sys && sys.family !== "casement" && FIX_TOP.has(sys.basedOn?.id ?? sys.id);
+  if (!sys || sys.family === "casement") return false;
+  // the shop's own series (no built-in behind it) takes it the same way
+  return FIX_TOP.has(sys.basedOn?.id ?? sys.id) || !TEMPLATES.some((t) => t.id === sys.id);
 }
 
 /** The system an item was built with: its frozen copy, else the live one. */

@@ -9,7 +9,7 @@ import { useMemo, useState } from "react";
 import type { JobItem } from "@/lib/engine/types";
 import type { ShopProfile } from "@/lib/shop";
 import {
-  QUICK_ADD_FOR, RULES_FOR, RULE_TEXT, UNITS, hwGroups, hwLines, lineTotal, newItem, ruleLine, saveSet, setFor, standardSet,
+  quickAddFor, RULES_FOR, RULE_TEXT, UNITS, hwGroups, hwLines, lineTotal, newItem, ruleLine, saveSet, setFor, standardSet,
   type HwGroup, type HwItem,
 } from "@/lib/hardware";
 import { OrderSend } from "@/components/order-edit";
@@ -19,9 +19,9 @@ const fmt = (n: number, unit: string) => `${n.toLocaleString("en-IN", { maximumF
 const kinds = (g: HwGroup) => `${g.m.each} ${g.kind}${g.m.each === 1 ? "" : "s"}`;
 /** what the job holds, said for what it is: shutters and jali, panels, or doors in it */
 function holds(g: HwGroup): string {
-  const bits = g.kind === "window" ? [g.m.shutter && `${g.m.shutter} shutters`, g.m.jaliShutter && `${g.m.jaliShutter} wire mesh`]
-    : g.kind === "door" ? [g.m.panel && `${g.m.panel} panels`]
-      : [g.m.partDoor && `${g.m.partDoor} door${g.m.partDoor === 1 ? "" : "s"} in it`, g.m.glassPanel && `${g.m.glassPanel} glass panels`];
+  const bits = g.kind === "window" ? [g.m.shutter && `${g.m.shutter} shutter${g.m.shutter === 1 ? "" : "s"}`, g.m.jaliShutter && `${g.m.jaliShutter} wire mesh`]
+    : g.kind === "door" ? [g.m.panel && `${g.m.panel} panel${g.m.panel === 1 ? "" : "s"}`]
+      : [g.m.partDoor && `${g.m.partDoor} door${g.m.partDoor === 1 ? "" : "s"} in it`, g.m.glassPanel && `${g.m.glassPanel} glass panel${g.m.glassPanel === 1 ? "" : "s"}`];
   return [kinds(g), ...bits.filter(Boolean)].join(" · ");
 }
 
@@ -188,7 +188,7 @@ export function HardwareSetup({ g, start, example, onSave, onCancel }: {
       <div className="mt-2 pt-3" style={{ borderTop: "1px solid var(--line)" }}>
         <div className="mb-2 text-xs font-semibold" style={{ color: "var(--ink-3)" }}>Add</div>
         <div className="flex flex-wrap gap-1.5">
-          {QUICK_ADD_FOR[g.kind].filter((q) => !have.has(q.name.toLowerCase())).map((q) => (
+          {quickAddFor(g).filter((q) => !have.has(q.name.toLowerCase())).map((q) => (
             <button key={q.name} type="button" onClick={() => setList((l) => [...l, newItem(q.name, q.rule)])}
               className="chip px-3 py-1.5 text-sm font-semibold">+ {q.name}</button>
           ))}

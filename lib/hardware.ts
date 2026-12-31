@@ -16,8 +16,10 @@
  */
 export type HwKind = "window" | "door" | "partition";
 import type { JobItem, MaterialList } from "@/lib/engine/types";
-import { estimate } from "@/lib/engine/estimator";
-import { systemForWindow, systemOfItem } from "@/lib/studio/runtime";
+import { estimate, zGeometry } from "@/lib/engine/estimator";
+import { toFeet } from "@/lib/engine/units";
+import { computeSizes } from "@/lib/studio/evaluate";
+import { studioJobOf, systemForWindow, systemOfItem } from "@/lib/studio/runtime";
 
 /** what a line is counted by */
 export type HwRule =
@@ -108,6 +110,25 @@ function groupOf(it: JobItem): { key: string; name: string; kind: HwGroup["kind"
   return { key: `window:${id}`, name: sys?.name ?? "Window", kind: "window" };
 }
 
+/** Openable (hinged) shutters take no wool pile, so the engine has no line to read their edge from:
+ *  it is the shutters' own four sides, in feet. */
+function openableEdge(items: JobItem[]): number {
+  let um = 0;
+  for (const it of items) {
+    if (it.system === "z_section") um += zGeometry(it).sashes.reduce((a, s) => a + 2 * (s.shW + s.shH), 0) * it.qty;
+    else {
+      const sys = it.system === "studio" ? systemOfItem(it) : undefined;
+      if (sys?.family !== "casement") continue;
+      const v = computeSizes(sys, studioJobOf(it)).values, w = v.sashW ?? v.shutterW, h = v.sashH ?? v.shutterH;
+      if (w && h) um += 2 * (w + h) * it.shutters.length * it.qty;
+    }
+  }
+  return Math.ceil(toFeet(um) - 1e-6);
+}
+
+/** Is this group made of openable windows (hinged on a stay, not on rollers)? */
+const openable = (g: HwGroup) => g.kind === "window" && g.items.every((it) => it.system === "z_section" || (it.system === "studio" && systemOfItem(it)?.family === "casement"));
+
 /** The job's items by window system, each with its own counts. */
 export function hwGroups(items: JobItem[]): HwGroup[] {
   const map = new Map<string, HwGroup>();
@@ -131,7 +152,7 @@ export function hwGroups(items: JobItem[]): HwGroup[] {
     }
     if (list) {
       g.engine = list.hardware;
-      g.m.shutterEdge = list.hardware.find((h) => h.name === "Wool pile")?.qty ?? 0;
+      g.m.shutterEdge = list.hardware.find((h) => h.name === "Wool pile")?.qty ?? openableEdge(g.items);
       g.m.jaliEdge = list.hardware.find((h) => h.name === "Mesh spline / rubber")?.qty ?? 0;
       g.m.jaliArea = Math.round(list.mesh.sqft * 10) / 10;
       g.m.glassPanel = list.glass.reduce((a, x) => a + x.count, 0);
@@ -194,6 +215,19 @@ const QUICK_ADD: { name: string; rule: HwRule }[] = [
   { name: "Silicone", rule: "job" },
 ];
 QUICK_ADD_FOR.window = QUICK_ADD;
+/** an openable window has no rollers and no wool pile: its shutter hangs on stays */
+const QUICK_ADD_OPENABLE: { name: string; rule: HwRule }[] = [
+  { name: "Friction stay", rule: "shutter" },
+  { name: "Handle", rule: "shutter" },
+  { name: "Hinges", rule: "shutter" },
+  { name: "Lock", rule: "each" },
+  { name: "Cleats", rule: "each" },
+  { name: "Glass rubber", rule: "shutterEdge" },
+  { name: "Stopper", rule: "shutter" },
+  { name: "Screws", rule: "job" },
+  { name: "Silicone", rule: "job" },
+];
+export const quickAddFor = (g: HwGroup) => (openable(g) ? QUICK_ADD_OPENABLE : QUICK_ADD_FOR[g.kind]);
 export const newItem = (name: string, rule: HwRule): HwItem => ({ id: uid(), name, qty: 0, rule, unit: unitFor(rule) });
 
 /** a line's total for the group */

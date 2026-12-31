@@ -144,6 +144,7 @@ export default function StudioPage() {
     const s = copyTemplate(templateId);
     // the shop's own series stands beside the built-in one, it does not take its place
     if (SERIES_IDS.has(templateId)) { s.name = `My ${s.name}`; delete s.basedOn; }
+    else if (templateId.startsWith("blank")) s.name = "My series";
     markSystem("new", s.id, templateId);
     commit({ ...lib, systems: [...lib.systems, s] });
     go({ kind: "system", id: s.id }, view.kind === "new");
@@ -314,15 +315,9 @@ function SystemCard({ t, lib, onPick }: { t: StudioSystem; lib: StudioLibrary; o
     <button onClick={() => onPick(t.id)} className="card flex flex-col gap-2 p-2.5 text-left">
       <span className="block rounded-lg p-1.5" style={{ background: "var(--surface-2)" }}><Thumb sys={t} lib={lib} /></span>
       <span className="flex flex-wrap items-center gap-1">
-        {t.series && t.series.type !== "other" && (
-          <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "var(--accent-soft, var(--surface-3))", color: "var(--accent)" }}>
-            {TYPE_LABEL[t.series.type]}{t.series.mm ? ` ${t.series.mm} mm` : ""}
-          </span>
-        )}
         {t.status === "verified" && <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "var(--good-soft)", color: "var(--good)" }}>Checked on real jobs</span>}
       </span>
-      {/* the badge already says the kind and size: the title is the maker */}
-      <span className="block text-sm font-bold leading-tight">{t.series && t.series.type !== "other" ? (t.name.split(" — ")[1] ?? "Any maker").replace(/^./, (c) => c.toUpperCase()) : t.name}</span>
+      <span className="block text-sm font-bold leading-tight">{t.name}</span>
       <span className="line-clamp-2 text-[11px] leading-snug" style={{ color: "var(--ink-3)" }}>{noMaker(t.blurb)}</span>
     </button>
   );
