@@ -166,8 +166,6 @@ function doorMixOf(o: Opts): string {
 /** A partition door's size as said on site: 3' × 7'. */
 const doorSizeText = (m: { partDoorW?: string; partDoorH?: string }) =>
   `${formatFtIn(feet(parseFloat(m.partDoorW ?? "3") || 3))} × ${formatFtIn(feet(parseFloat(m.partDoorH ?? "7") || 7))}`;
-/** How high the sheet stands at the bottom of an SP / DP partition, glass above it. */
-const SHEET_FT: Opt[] = [["0", "Full glass"], ["2", "2 ft sheet"], ["2.5", "2.5 ft sheet"], ["3", "3 ft sheet"], ["3.5", "3.5 ft sheet"], ["4", "4 ft sheet"]];
 /** Gap between the partition's dividers. Any other gap can be typed in. */
 const BAY_FT: Opt[] = [["2", "2 ft"], ["2.5", "2.5 ft"], ["3", "3 ft"], ["3.5", "3.5 ft"], ["4", "4 ft"]];
 const ROW_FT: Opt[] = [["2.5", "2.5 ft"], ["3", "3 ft"], ["3.5", "3.5 ft"], ["4", "4 ft"]];
@@ -827,7 +825,7 @@ type StepId =
   | "type" | "kind" | "system" | "normalSection" | "studioOpts" | "meet" | "tracks" | "mix" | "opening" | "domalFix"
   | "zType" | "zDir" | "zSash" | "zProfile" | "check"
   | "doorSys" | "doorCenters" | "zDoorCenters" | "doorFrame" | "doorSection"
-  | "partSys" | "partDoor" | "partDoorSize" | "partSheet" | "size" | "partBays" | "partRows";
+  | "partSys" | "partDoor" | "partDoorSize" | "size" | "partBays" | "partRows";
 
 /** One question per screen — only the ones this choice actually needs. */
 /**
@@ -852,8 +850,8 @@ function allSteps(type: OpeningType, o: Opts): StepId[] {
   }
   if (type === "partition") {
     const door: StepId[] = ["partDoor", ...(o.partDoor === "yes" ? ["partDoorSize" as const] : [])];
-    // a Z-section partition is glass from top to bottom; an SP / DP one is often sheet below, glass above
-    const kind: StepId[] = o.partSys === "z" ? ["zProfile", ...door] : [...door, "partSheet"];
+    // sheet or glass in a panel is not asked: it does not change the pipes (founder 2026-12-31)
+    const kind: StepId[] = o.partSys === "z" ? ["zProfile", ...door] : door;
     return ["type", "partSys", ...kind, "size", "partBays", "partRows"];
   }
   // Window, then one list of every window system (Normal 18 mm first, then Domal 20 mm…)
@@ -909,7 +907,6 @@ const STEP_TITLE: Record<StepId, string> = {
   partSys: "Partition kaunsa banega?",
   partDoor: "Partition me door lagega?",
   partDoorSize: "Door ka naap kya hai?",
-  partSheet: "Partition me neeche sheet lagegi?",
   size: "Naap daaliye",
   partBays: "Khadi pipe kitni doori par?",
   partRows: "Leti pipe kitni doori par?",
@@ -1500,7 +1497,7 @@ function JobScreen({
     const liveLabel = type === "partition"
       ? o.partSys === "z"
         ? `Z-Section partition · ${o.zSize === "heavy" ? "40×55" : "40×40"}${o.partDoor === "yes" ? ` · ${doorSizeText(o)} door` : ""}`
-        : `Partition · ${o.partDoor === "yes" ? `${doorSizeText(o)} door` : "no door"}${parseFloat(o.partSheetFt) > 0 ? ` · ${o.partSheetFt} ft sheet below` : ""}`
+        : `Partition · ${o.partDoor === "yes" ? `${doorSizeText(o)} door` : "no door"}`
       // The fixed glass height is typed per window, so the header names the
       // fixed part without the sample's made-up height.
       : typeLabel(sample(type, o));
@@ -1885,15 +1882,6 @@ function JobScreen({
               picture={<MiniElevation item={sample("partition", { ...o, partDoor: "no" })} size={88} />} />
             <Choice wide selected={o.partDoor === "yes"} onClick={() => choose({ partDoor: "yes" })} title="With a door"
               picture={<MiniElevation item={sample("partition", { ...o, partDoor: "yes" })} size={88} />} />
-          </div>
-        )}
-
-        {flow.step === "partSheet" && (
-          <div className="flex flex-col gap-2">
-            {SHEET_FT.map(([v, label]) => (
-              <Choice wide key={v} selected={o.partSheetFt === v} onClick={() => choose({ partSheetFt: v })} title={label}
-                picture={<MiniElevation item={sample("partition", { ...o, partSheetFt: v })} size={80} />} />
-            ))}
           </div>
         )}
 
