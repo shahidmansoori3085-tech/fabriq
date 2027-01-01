@@ -309,6 +309,7 @@ export default function FeaturesPage() {
       <footer className="mt-12 flex flex-wrap items-center justify-between gap-3 text-xs" style={{ color: "var(--ink-3)" }}>
         <span>FabriQ · made in India for aluminium fabricators</span>
         <span className="flex gap-4">
+          <Link href="/guides">Guides</Link>
           <Link href="/quote">Quotation</Link>
           <Link href="/privacy">Privacy</Link>
         </span>

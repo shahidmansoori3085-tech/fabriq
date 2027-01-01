@@ -2312,9 +2312,10 @@ function JobScreen({
       )}
       {/* everything FabriQ does, on one page (founder 2026-12-01) */}
       {items.length === 0 && !costing && (
-        <a href="/features" className="-mt-1 self-center py-1 text-xs font-semibold" style={{ color: "var(--ink-3)" }}>
-          Everything FabriQ does →
-        </a>
+        <div className="-mt-1 flex justify-center gap-5 text-xs font-semibold" style={{ color: "var(--ink-3)" }}>
+          <a href="/features" className="py-1">Everything FabriQ does →</a>
+          <a href="/guides" className="py-1">Guides →</a>
+        </div>
       )}
     </div>
   );

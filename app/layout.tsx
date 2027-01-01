@@ -10,13 +10,15 @@ import { SITE_PHOTO_LD, SITE_URL } from "@/lib/site";
  *  Same rule as components/login-gate.tsx (the three app pages; /features and /privacy stay open). */
 const GATE = `(function(){try{var p=location.pathname;if((p==='/'||p==='/quote'||p==='/studio')&&localStorage.getItem('fabriq_in')!=='1'&&sessionStorage.getItem('fabriq_pass')!=='1')document.documentElement.classList.add('fq-gate')}catch(e){}})()`;
 
+/** what people type into Google comes first after the name (founder 2027-01-01) */
+const TITLE = "FabriQ: Aluminium Window Material Calculator, Cutting List & Quotation App";
 const DESCRIPTION =
-  "Enter window, door and partition sizes — get the pipes to buy, glass sizes and a cutting sheet instantly.";
+  "Free aluminium window calculator: enter window, door or partition sizes and get the material list, cutting sheet, glass sizes, costing and quotation PDF.";
 
 export const metadata: Metadata = {
   // absolute links for the share preview (WhatsApp, Instagram) and its image
   metadataBase: new URL(SITE_URL),
-  title: "FabriQ — Aluminium material list & cutting sheet",
+  title: TITLE,
   description: DESCRIPTION,
   applicationName: "FabriQ",
   // every page names its fabriqapp.in address as the real one, also when opened on the old
@@ -53,7 +55,7 @@ const HOME_PAGE = {
   "@type": "WebPage",
   "@id": `${SITE_URL}/#page`,
   url: `${SITE_URL}/`,
-  name: "FabriQ — Aluminium material list & cutting sheet",
+  name: TITLE,
   primaryImageOfPage: SITE_PHOTO_LD,
 };
 
