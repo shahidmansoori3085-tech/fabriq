@@ -99,11 +99,11 @@ for (const [w, h] of [[3, 3], [4, 4], [5, 4], [6, 5], [8, 6]]) for (const tracks
   const own = { ...tpl, sizes: tpl.sizes.map((x) => (x.id === "trackW" ? { ...x, cases: x.cases.map((c) => (c.when ? c : { ...c, add: -25400 })) } : x)) };
   check(key(at("track", own)[0].apply(own)).includes(`3t_top ${job.W - 25400} Top`), "a shop's own track cut is kept");
   check(evaluate(full, { ...job, switches: { joint: "45" } }).pieces.find((p) => p.role === "Top")!.angle === 45, "45° frame still 45°");
-  // the mesh shutter: handle + interlock, interlock on both sides, handle on both sides
+  // the mesh shutter: handle + interlock, or handle on both sides; never an interlock on both (founder 2027-01-01)
   const m = at("mesh"), count = (s: typeof tpl) => { const p = evaluate(s, job).pieces; return [p.filter((x) => x.sectionId === "handle_std").length, p.filter((x) => x.sectionId === "interlock").length].join("+"); };
-  check(m.map((v) => count(v.apply(tpl))).join(" ") === "3+3 2+4 4+2", `mesh shutter: ${m.map((v) => `${v.title} ${count(v.apply(tpl))}`).join(", ")}`);
+  check(m.map((v) => count(v.apply(tpl))).join(" ") === "3+3 4+2", `mesh shutter: ${m.map((v) => `${v.title} ${count(v.apply(tpl))}`).join(", ")}`);
   for (const v of m) for (const w of m) { const s = w.apply(v.apply(tpl)); check(m.filter((x) => x.on(s)).length === 1 && w.on(s) && count(s) === count(w.apply(tpl)), `mesh: ${v.key} then ${w.key}`); }
-  check(evaluate(m[1].apply(tpl), job).pieces.some((p) => p.role === "S3 Interlock 2 (Mesh)"), "a piece is named by the section it is cut from");
+  check(evaluate(m[1].apply(tpl), job).pieces.some((p) => p.role === "S3 Handle 2 (Mesh)"), "a piece is named by the section it is cut from");
   // three glass sharing the width, every series: a hooking upright on both sides of the middle one, and the drawing says the same
   let series = 0;
   for (const s of TEMPLATES) {

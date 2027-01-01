@@ -92,11 +92,8 @@ export function variantsOf({ draft, tpl, lib, job, mix, perShutter }: Ctx, at: P
   if (isMesh(i)) {
     // Normal: the mesh shutter's meeting side — the interlock, or a second handle
     if (bombay && meet && lockId) return [
-      { key: "interlock", title: "Handle and interlock", apply: (s) => set(set(s, meet.id, { meshProfile: undefined }), lock!.id, { meshProfile: undefined }), on: (s) => placeOf(s, "sash-meet")?.meshProfile !== lockId && !placeOf(s, "sash-lock")?.meshProfile },
-      // it runs across the whole window and meets a glass shutter at either end: two shops wrote
-      // "interlock 4, handle 2" under a 3-track list (2027-01-01)
-      { key: "both", title: "Interlock on both sides", apply: (s) => set(set(s, meet.id, { meshProfile: undefined }), lock!.id, { meshProfile: meet.profile[caseOf(meet, vars)]?.id }), on: (s) => !!placeOf(s, "sash-lock")?.meshProfile },
-      { key: "handle", title: "Handle on both sides", apply: (s) => set(set(s, meet.id, { meshProfile: lockId }), lock!.id, { meshProfile: undefined }), on: (s) => placeOf(s, "sash-meet")?.meshProfile === lockId },
+      { key: "interlock", title: "Handle and interlock", apply: (s) => set(s, meet.id, { meshProfile: undefined }), on: (s) => placeOf(s, "sash-meet")?.meshProfile !== lockId },
+      { key: "handle", title: "Handle on both sides", apply: (s) => set(s, meet.id, { meshProfile: lockId }), on: (s) => placeOf(s, "sash-meet")?.meshProfile === lockId },
     ];
     // a slim interlock series: the mesh shutter is its mesh section all round, or some shops put the
     // slim interlock on its meeting side too (founder 2026-11-24: "slim me bhi aise hi, 2 drawing")
@@ -132,7 +129,7 @@ function questionOf(variants: Variant[], at: Page, mix: string): string {
   if (at.kind === "frame") return keys ? "Frame ke upar kaunsa section lagta hai?" : "Frame me yahi section lagte hain?";
   const n = at.index + 1;
   if (mix[at.index] === "J") {
-    if (keys.includes("interlock")) return "Wire mesh shutter ke khade pipe kaunse lagte hain?";
+    if (keys.includes("interlock")) return "Wire mesh shutter ki interlock wali side me kya lagta hai?";
     if (keys.includes("noclip")) return "Wire mesh shutter par interlock patti lagti hai?";
     if (keys.includes("noslim")) return "Wire mesh shutter par slim interlock lagta hai?";
     return `Shutter ${n} (wire mesh) me yahi section lagte hain?`;

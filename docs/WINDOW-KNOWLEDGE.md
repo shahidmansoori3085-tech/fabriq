@@ -139,8 +139,8 @@ a side in width and 3.3 in height.
 Shops differ, so the add flow asks (founder rule: ask, never assume):
 - **Track length at 90°:** between the sides (W − 6 sut, the founder's job) or **full width W**, corners
   notched: 13 of the first 14 shops that set their own Normal 18 cut it full. Nothing else changes.
-- **Mesh shutter's uprights:** handle + interlock (3 + 3 in a 2 glass + 1 mesh window, founder), interlock
-  on both sides (2 + 4), or handle on both sides (4 + 2).
+- **Mesh shutter's uprights:** handle + interlock (3 + 3 in a 2 glass + 1 mesh window, founder), or handle
+  on both sides (4 + 2). Never an interlock on both sides: 2 + 4 belongs to the 66% window only (founder).
 - **Three glass sharing the width (66%):** the middle shutter meets one on both sides, so it takes an
   interlock (or slim interlock) on BOTH sides: 2 handles + 4 interlocks. Same in every slim series.
 
