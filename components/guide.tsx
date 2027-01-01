@@ -1,11 +1,12 @@
 /** The frame of a public page: what it is, the answer, the app as the next step, and the other pages. */
 import Link from "next/link";
 import type { Metadata } from "next";
-import { GUIDES, guide } from "@/lib/guides";
+import { GUIDES, guide, type Guide } from "@/lib/guides";
 import { SITE_PHOTO_LD, SITE_URL } from "@/lib/site";
 
-export function guideMeta(slug: string): Metadata {
-  const g = guide(slug);
+export const guideMeta = (slug: string): Metadata => pageMeta(guide(slug));
+export function pageMeta(g: Guide): Metadata {
+  const slug = g.slug;
   return { title: g.title, description: g.description, alternates: { canonical: `/${slug}` }, openGraph: { title: g.title, description: g.description, siteName: "FabriQ", type: "article", url: `/${slug}` } };
 }
 
@@ -39,7 +40,7 @@ export function Table({ head, rows, left = 1, note, caption }: { head: string[];
           {caption && <caption className="px-4 py-3 text-left text-[15px] font-bold" style={{ background: "var(--surface-2)" }}>{caption}</caption>}
           <thead><tr>{head.map((h, i) => <th key={h} scope="col" className={`px-2 py-2.5 text-[11px] leading-tight first:pl-3.5 last:pr-3.5 sm:px-4 sm:text-xs font-bold ${i < left ? "text-left" : "text-right"}`} style={{ color: "var(--ink-3)" }}>{h}</th>)}</tr></thead>
           <tbody>{rows.map((r, k) => (
-            <tr key={k} style={{ borderTop: "1px solid var(--line)" }}>{r.map((c, i) => <td key={i} className={`px-2 py-2.5 first:pl-3.5 last:pr-3.5 sm:px-4 ${i < left ? (i ? "" : "font-semibold") : "whitespace-nowrap text-right tabnum"}`}>{c}</td>)}</tr>
+            <tr key={k} style={{ borderTop: "1px solid var(--line)" }}>{r.map((c, i) => <td key={i} className={`px-2 py-2.5 first:pl-3.5 last:pr-3.5 sm:px-4 ${i < left ? (i ? "" : "font-semibold") : `${typeof c === "string" && c.length > 15 ? "" : "whitespace-nowrap "}text-right tabnum`}`}>{c}</td>)}</tr>
           ))}</tbody>
         </table>
       </div>
@@ -62,15 +63,20 @@ export function Asked({ title = "Questions", list }: { title?: string; list: [st
   );
 }
 
-export function GuidePage({ slug, h1, intro, action, actionHref, lang, end, children }: {
-  slug: string; h1: string; intro: React.ReactNode; action: string; actionHref?: string; lang?: string;
+export interface Near { title: string; links: { href: string; label: string }[] }
+export function GuidePage({ slug, page, parent, near, h1, intro, action, actionHref, lang, end, children }: {
+  slug?: string;
+  /** a page of a family (a size, a series): its own words, and the list it belongs to */
+  page?: Guide; parent?: { name: string; href: string };
+  /** the pages beside this one in its family */
+  near?: Near; h1: string; intro: React.ReactNode; action: string; actionHref?: string; lang?: string;
   /** the closing box: what the app does with this, and its line */
   end: { h: string; p: string }; children: React.ReactNode;
 }) {
-  const g = guide(slug), url = `${SITE_URL}/${slug}`;
+  const g = page ?? guide(slug!), url = `${SITE_URL}/${g.slug}`, up = parent ?? { name: "Guides", href: "/guides" };
   const ld = [
     { "@context": "https://schema.org", "@type": "Article", headline: h1, description: g.description, url, inLanguage: lang ?? "en-IN", image: SITE_PHOTO_LD, author: { "@type": "Organization", name: "FabriQ", url: `${SITE_URL}/` }, publisher: { "@type": "Organization", name: "FabriQ", logo: SITE_PHOTO_LD } },
-    { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "FabriQ", item: `${SITE_URL}/` }, { "@type": "ListItem", position: 2, name: "Guides", item: `${SITE_URL}/guides` }, { "@type": "ListItem", position: 3, name: g.label, item: url }] },
+    { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "FabriQ", item: `${SITE_URL}/` }, { "@type": "ListItem", position: 2, name: up.name, item: `${SITE_URL}${up.href}` }, { "@type": "ListItem", position: 3, name: g.label, item: url }] },
   ];
   return (
     <div className="w-full flex-1" style={{ background: "var(--surface)" }} lang={lang}>
@@ -78,7 +84,7 @@ export function GuidePage({ slug, h1, intro, action, actionHref, lang, end, chil
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
         <GuideNav />
         <header className="pb-10 pt-10">
-          <p className="text-sm" style={{ color: "var(--ink-3)" }}><Link href="/guides" className="font-semibold">Guides</Link></p>
+          <p className="text-sm" style={{ color: "var(--ink-3)" }}><Link href={up.href} className="font-semibold">{up.name}</Link></p>
           <h1 className="mt-2 text-[31px] font-extrabold leading-[1.12] tracking-tight sm:text-[42px]">{h1}</h1>
           <div className="mt-4 flex flex-col gap-3 text-[17px] leading-relaxed" style={{ color: "var(--ink-2)" }}>{intro}</div>
           <div className="mt-6"><OpenApp href={actionHref}>{action}</OpenApp></div>
@@ -89,7 +95,37 @@ export function GuidePage({ slug, h1, intro, action, actionHref, lang, end, chil
           <p className="mx-auto mt-3 max-w-md text-[15px] leading-relaxed" style={{ color: "var(--ink-2)" }}>{end.p}</p>
           <div className="mt-6"><OpenApp href={actionHref}>{action}</OpenApp></div>
         </section>
-        <GuideList skip={slug} />
+        {near && <NearLinks {...near} />}
+        <GuideList skip={g.slug} />
+        <GuideFoot />
+      </main>
+    </div>
+  );
+}
+
+export function NearLinks({ title, links }: Near) {
+  return (
+    <section className="pt-12">
+      <h2 className="mb-3 text-lg font-bold">{title}</h2>
+      <div className="flex flex-wrap gap-2">{links.map((l) => <Link key={l.href} href={l.href} className="chip flex min-h-11 items-center px-3.5 text-sm font-semibold">{l.label}</Link>)}</div>
+    </section>
+  );
+}
+
+/** The front page of a family: every page of it, in a grid. */
+export function FamilyHub({ page, h1, intro, groups, children }: { page: Guide; h1: string; intro: string; groups: Near[]; children?: React.ReactNode }) {
+  const url = `${SITE_URL}/${page.slug}`;
+  return (
+    <div className="w-full flex-1" style={{ background: "var(--surface)" }}>
+      <main className="mx-auto w-full max-w-2xl px-5 pb-16 pt-6">
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@context": "https://schema.org", "@type": "CollectionPage", name: h1, description: page.description, url }) }} />
+        <GuideNav />
+        <p className="mt-10 text-sm" style={{ color: "var(--ink-3)" }}><Link href="/guides" className="font-semibold">Guides</Link></p>
+        <h1 className="mt-2 text-[31px] font-extrabold leading-tight tracking-tight sm:text-[42px]">{h1}</h1>
+        <p className="mt-3 text-[17px] leading-relaxed" style={{ color: "var(--ink-2)" }}>{intro}</p>
+        {children}
+        {groups.map((g) => <NearLinks key={g.title} {...g} />)}
+        <GuideList skip={page.slug} />
         <GuideFoot />
       </main>
     </div>

@@ -5,7 +5,7 @@ const m: Record<string, string> = {};
 (async () => {
   const { GUIDES } = await import("../../lib/guides");
   const g = await import("../../lib/guide-math");
-  const sitemap = (await import("../../app/sitemap")).default().map((x) => x.url);
+  const sitemap = (await (await import("../../app/sitemap")).default()).map((x) => x.url);
   let fails = 0;
   const check = (ok: boolean, what: string) => { if (!ok) { fails++; console.error("✗ " + what); } };
   for (const x of GUIDES) {
@@ -24,6 +24,28 @@ const m: Record<string, string> = {};
     check(g.ruleOf(g.DOMAL(t), g.pieceLen(/Shutter Left/), IN) === "H − 2″ 5 sut", `Domal ${t} track shutter side: ${g.ruleOf(g.DOMAL(t), g.pieceLen(/Shutter Left/), IN)}`);
   }
   check(g.listKg(g.work("window", 6, 4, g.NORMAL(3)).list) !== null && g.listKg(g.work("window", 6, 4, g.DOMAL(3)).list) !== null, "every section on the calculator page has a weight");
+  // the families: every page has its own words, and its own numbers behind it
+  const fam = await (await import("../../lib/guide-families")).familyPages(), all = [...GUIDES, ...fam];
+  for (const k of ["slug", "title", "description"] as const) { const seen = new Map<string, string>(); for (const x of all) { if (seen.has(x[k])) check(false, `${x.slug} and ${seen.get(x[k])} share their ${k}`); seen.set(x[k], x.slug); } }
+  for (const x of fam) check(sitemap.some((u) => u.endsWith(`/${x.slug}`)) && x.title.length <= 95 && x.description.length >= 90 && x.description.length <= 215, `${x.slug}: sitemap, title ${x.title.length}, description ${x.description.length}`);
+  check(new Set(sitemap).size === sitemap.length, "no address twice in the sitemap");
+  const { WINDOW_SIZES, PARTITION_SIZES, DOOR_SIZES } = await import("../../lib/guide-families");
+  const numbers = new Set<string>();
+  for (const s of WINDOW_SIZES) {
+    for (const x of g.SERIES.filter((y) => !y.casement)) { const a = g.answer(x, 2, s.w, s.h); check(a.kg !== null && a.kg > 1 && a.glass.length > 0 && a.glassSqft < s.w * s.h * 1.1, `${s.slug} ${x.slug}: weight ${a.kg}, glass ${a.glassSqft}`); }
+    numbers.add(g.answer(g.SERIES[0], 2, s.w, s.h).cuts.map((c) => c.len).join());
+  }
+  check(numbers.size === WINDOW_SIZES.length, "no two window sizes give the same page");
+  for (const s of PARTITION_SIZES) check(g.answerOther("partition", s.w, s.h, { partDoor: "yes", partDoorW: "3", partDoorH: "7", partSheetFt: "0", partBayFt: "2.5", partRowFt: "3.5" }).glass.length > 0, `${s.slug} partition has glass`);
+  for (const s of DOOR_SIZES) check(g.answerOther("door", s.w, s.h, { palla: "60", chokhat: "needed", zonemix: "SS", rails: "1" }).sheet.length > 0, `${s.slug} door has sheet`);
+  // plain shapes against known weights: 25 × 25 × 1.2 pipe, 25 × 25 × 3 angle, 50 × 25 × 2 pipe
+  const { SHAPES, kgPerM } = await import("../../lib/shapes-weight"), kg = (id: string, a: number, b: number, t: number) => kgPerM(SHAPES.find((x) => x.id === id)!, { a, b, t });
+  check(Math.abs(kg("square-pipe", 25, 25, 1.2) - 0.3084) < 0.001 && Math.abs(kg("angle", 25, 25, 3) - 0.3807) < 0.001 && Math.abs(kg("rectangular-pipe", 50, 25, 2) - 0.7668) < 0.001 && Math.abs(kg("sheet", 1000, 0, 1) - 2.7) < 0.001, "weight of plain shapes");
+  const { cutPlan } = await import("../../lib/pipe-plan");
+  check(cutPlan([{ inch: "48", qty: 8 }], 16)!.full === 2 && cutPlan([{ inch: "59.2", qty: 1 }], 12)!.rest === 5 && cutPlan([], 16) === null, "pipe cutting plan");
+  const { LANG_PAGES } = await import("../../lib/guide-langs");
+  for (const p of LANG_PAGES) check(Object.entries(p).every(([, v]) => JSON.stringify(v).length > 2) && p.faq.length === 3 && p.steps.length === 3 && /5 × 4/.test(p.priceText), `${p.lang}: nothing left empty`);
+
   if (fails) process.exit(1);
-  console.log(`public pages: ${GUIDES.length} guides with their page, sitemap line and engine formulas ✓`);
+  console.log(`public pages: ${GUIDES.length} guides and ${fam.length} pages by size, series, shape and language, each with its own numbers ✓`);
 })();

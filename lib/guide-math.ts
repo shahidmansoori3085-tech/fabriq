@@ -4,7 +4,14 @@ import { estimate } from "@/lib/engine/estimator";
 import { getSection } from "@/lib/engine/sections";
 import type { JobItem, MaterialList, OpeningType } from "@/lib/engine/types";
 import { feet } from "@/lib/engine/units";
-import { PIPE_KG } from "@/lib/section-weights";
+import { kgPerFoot } from "@/lib/costing";
+import { reviewEstimate } from "@/lib/engine/review";
+import { registerProfiles } from "@/lib/studio/store";
+import { noMaker } from "@/lib/studio/format";
+import { TEMPLATES, WINDOW_SYSTEMS } from "@/lib/studio/templates";
+
+// the built-in sections of every series, as the app has them (no shop's own changes here)
+registerProfiles([]);
 
 const UM_SUT = 3175;
 /** "46 in 3 sut" */
@@ -20,6 +27,8 @@ export function work(type: OpeningType, w: number, h: number, meta: Record<strin
 export const NORMAL = (tracks: 2 | 3) => ({ system: "normal", tracks: String(tracks), mix: tracks === 3 ? "GGJ" : "GG", domalFix: "no" });
 export const DOMAL = (tracks: 2 | 3) => ({ system: "studio:domal-27", tracks: String(tracks), mix: tracks === 3 ? "GGJ" : "GG", domalFix: "no" });
 
+/** a section's name on a public page: no maker, no note, and the 25 mm sections that Euro and Gulf share named by their size */
+export const secName = (label: string) => noMaker(label).replace(/\s+—\s+(small|big)$/i, "").replace(/^Gulf 25\b/, "25 mm");
 /** pipes to buy: "1 × 16′ + 4′ piece" */
 export const buyText = (stock: MaterialList["sections"][number]["stock"]) =>
   stock.flatMap((g) => [...(g.full ? [`${g.full} × ${g.ft}′`] : []), ...g.pieces.map((p) => `${p}′ piece`)]).join(" + ") || "—";
@@ -27,7 +36,7 @@ export const buyFt = (stock: MaterialList["sections"][number]["stock"]) => stock
 /** kg of what is bought, or null when one section's weight is not known */
 export function listKg(list: MaterialList): number | null {
   let kg = 0;
-  for (const s of list.sections) { const k = PIPE_KG[s.sectionId]; if (!k) return null; kg += (k / 16) * buyFt(s.stock); }
+  for (const s of list.sections) { const k = kgPerFoot(s.sectionId, {} as Parameters<typeof kgPerFoot>[1]); if (!k) return null; kg += k.v * buyFt(s.stock); }
   return kg;
 }
 
@@ -60,3 +69,64 @@ export function ruleOf(meta: Record<string, string>, pick: (l: MaterialList) => 
   throw new Error("no single rule gives this length");
 }
 export const pieceLen = (role: RegExp) => (l: MaterialList) => l.pieces.find((p) => role.test(p.role))?.length;
+
+/* ——— every series, for the calculator and the pages by size ——— */
+
+export interface SeriesInfo { id: string; slug: string; name: string; kind: string; tracks: number[]; casement?: boolean }
+const SLUG: Record<string, string> = {
+  "normal-18": "normal-18mm", "normal-18-60": "normal-18mm-2-5-inch-shutter", "mini-domal-20": "domal-20mm", "ample-22": "mini-domal-22mm", "domal-27": "domal-27mm", "domal-35": "domal-35mm",
+  "euro-25": "euro-25mm", "euro-26": "euro-26mm", "euro-27": "euro-27mm", "ample-29": "euro-29mm", "euro-35": "euro-35mm",
+  "gulf-25": "gulf-25mm", "gulf-s30": "gulf-30mm", "bh-31": "gulf-31mm", "bh-35": "gulf-35mm", "z-40": "z-section-40mm",
+};
+export const SERIES: SeriesInfo[] = WINDOW_SYSTEMS.map((w) => {
+  const t = TEMPLATES.find((x) => x.id === w.id)!, casement = w.kind === "casement";
+  return { id: w.id, slug: SLUG[w.id], name: noMaker(t.name), kind: w.kind, tracks: casement ? [1, 2, 3, 4] : t.layouts.map((l) => l.tracks).filter((n) => n === 2 || n === 3), ...(casement ? { casement } : {}) };
+});
+/** the usual window of a series: 2 glass, or 2 glass and a wire mesh on 3 tracks; for a casement, its shutters */
+export function seriesMeta(s: SeriesInfo, tracks: number): Record<string, string> {
+  if (s.casement) return { system: "z_section", zType: "openable", zSize: "light", zDoor: "no", zLayout: "openable", zSashCount: String(tracks) };
+  const engine = WINDOW_SYSTEMS.find((w) => w.id === s.id)!.engine;
+  return { system: engine ?? `studio:${s.id}`, tracks: String(tracks), mix: tracks === 3 ? "GGJ" : "GG", domalFix: "no" };
+}
+
+/** One window, answered in plain values: what the calculator shows. */
+export interface Answer {
+  sections: { name: string; size: string; buy: string; kg: number | null }[];
+  cuts: CutRow[]; glass: { w: number; h: number; n: number }[]; mesh: { w: number; h: number; n: number }[];
+  ft: number; kg: number | null; glassSqft: number; meshSqft: number; sqft: number; scrap: number; notes: string[];
+}
+export function answer(s: SeriesInfo, tracks: number, w: number, h: number, qty = 1): Answer {
+  const { item, list } = work("window", w, h, seriesMeta(s, tracks), qty);
+  const merge = (ps: { width: number; height: number; count: number }[]) => {
+    const m = new Map<string, { w: number; h: number; n: number }>();
+    for (const p of ps) { const k = `${p.width}|${p.height}`, x = m.get(k); if (x) x.n += p.count; else m.set(k, { w: p.width, h: p.height, n: p.count }); }
+    return [...m.values()];
+  };
+  return {
+    sections: list.sections.map((x) => {
+      const sec = getSection(x.sectionId), k = kgPerFoot(x.sectionId, {} as Parameters<typeof kgPerFoot>[1]);
+      return { name: secName(sec.label), size: sec.size ?? "", buy: buyText(x.stock), kg: k ? k.v * buyFt(x.stock) : null };
+    }),
+    cuts: cutRows(list).map((r) => ({ ...r, section: secName(r.section) })),
+    glass: merge(list.glass), mesh: merge(list.mesh.panels),
+    ft: list.totals.totalPipeFt, kg: listKg(list), glassSqft: list.glassSqft, meshSqft: list.mesh.sqft, sqft: w * h * qty, scrap: list.totals.scrapPct,
+    // what the app itself would warn of, without the item's own number in front
+    notes: reviewEstimate([item], list).findings.filter((f) => (f.severity === "warning" || f.severity === "blocker") && f.category !== "section-verify").map((f) => f.message.replace(/^W1:\s*/, "").replace(/^./, (c) => c.toUpperCase())),
+  };
+}
+
+/** a door or a partition, answered the same way */
+export function answerOther(type: "door" | "partition", w: number, h: number, meta: Record<string, string>): Answer & { item: JobItem; sheet: { w: number; h: number; n: number }[]; sheetSqft: number } {
+  const { item, list } = work(type, w, h, meta);
+  const flat = (ps: { width: number; height: number; count: number }[]) => [...ps.reduce((m, p) => { const k = `${p.width}|${p.height}`, x = m.get(k); if (x) x.n += p.count; else m.set(k, { w: p.width, h: p.height, n: p.count }); return m; }, new Map<string, { w: number; h: number; n: number }>()).values()];
+  return {
+    item, sections: list.sections.map((x) => { const s = getSection(x.sectionId), k = kgPerFoot(x.sectionId, {} as Parameters<typeof kgPerFoot>[1]); return { name: secName(s.label), size: s.size ?? "", buy: buyText(x.stock), kg: k ? k.v * buyFt(x.stock) : null }; }),
+    cuts: cutRows(list), glass: flat(list.glass), mesh: [], sheet: flat(list.sheet.panels), sheetSqft: list.sheet.sqft,
+    ft: list.totals.totalPipeFt, kg: listKg(list), glassSqft: list.glassSqft, meshSqft: 0, sqft: w * h, scrap: list.totals.scrapPct,
+    notes: reviewEstimate([item], list).findings.filter((f) => f.severity === "warning" || f.severity === "blocker").filter((f) => f.category !== "section-verify").map((f) => f.message.replace(/^[A-Z]1:\s*/, "").replace(/^./, (c) => c.toUpperCase())),
+  };
+}
+/** the engine's own names for a partition's pieces, in plain words */
+export const plainWhere = (w: string) => [...new Set(w.split(", ").map((x) => x.replace(/^(SP|DP) /, "").replace(/ \d+( Clip)?$/, "$1").replace(/ Clip$/, "")
+  .replace("Glass-row", "Cross piece").replace("Vertical", "Upright").replace("Door-jamb", "Beside the door").replace("Door-head", "Over the door")
+  .replace(/^Door (Top|Bottom|Left|Right|Middle)$/, (_m, s: string) => `Door ${s.toLowerCase()}`)))].join(", ");

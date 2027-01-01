@@ -1,5 +1,6 @@
 import { Asked, GuidePage, Part, Table, guideMeta } from "@/components/guide";
-import { DOMAL, NORMAL, buyText, inSut, listKg, work } from "@/lib/guide-math";
+import { WindowCalc } from "@/components/window-calc";
+import { DOMAL, NORMAL, SERIES, answer, buyText, inSut, listKg, work } from "@/lib/guide-math";
 import { getSection } from "@/lib/engine/sections";
 import { PIPE_KG } from "@/lib/section-weights";
 
@@ -20,9 +21,10 @@ export default function Page() {
   return (
     <GuidePage slug={SLUG} h1="Aluminium window material calculator" action="Calculate my window"
       intro={<>
-        <p>How much pipe, glass and wire mesh one sliding window takes, for the usual sizes. For any other size, series or a full job, FabriQ works it out from your own sizes and gives the dealer&apos;s order.</p>
+        <p>Choose the series, type the size, and see the pipes to buy, weight, glass and every cutting size. {SERIES.length} series, from Normal 18 mm to Gulf 35 mm. No login needed here.</p>
       </>}
       end={{ h: "Your sizes, your series", p: "Enter width, height and quantity. FabriQ gives pipes to buy for the whole job, glass sizes, weight, cutting sheet and the order on WhatsApp. Free to use." }}>
+      <div className="pb-10"><WindowCalc series={SERIES} start={{ id: "normal-18", tracks: 3, w: 4, h: 4 }} first={answer(SERIES[0], 3, 4, 4)} /></div>
       <Part title="Normal 18 mm, 3 track with wire mesh">
         <Table head={head} rows={sizeRows(NORMAL(3))} caption="2 glass shutters + 1 wire mesh shutter" note="For one window, with the cut piece bought to the foot. Glass and mesh are the cut sizes, not the window's area." />
       </Part>
