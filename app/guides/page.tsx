@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { GuideFoot, GuideList, GuideNav, NearLinks } from "@/components/guide";
-import { DOOR_SIZES, HUBS, PARTITION_SIZES, SOFTWARE, TOOLS, WINDOW_SIZES, doorSizePage, partitionSizePage, seriesPage, windowSizePage, type Size } from "@/lib/guide-families";
+import { CHOOSING, DOOR_SIZES, HUBS, MAKING, PARTITION_SIZES, SOFTWARE, TOOLS, WINDOW_SIZES, doorSizePage, partitionSizePage, seriesPage, windowSizePage, type Size } from "@/lib/guide-families";
 import { LANG_PAGES } from "@/lib/guide-langs";
 import { SERIES } from "@/lib/guide-math";
 
@@ -20,6 +20,8 @@ export default function Guides() {
         <h1 className="mt-10 text-[31px] font-extrabold leading-tight tracking-tight sm:text-[42px]">Guides and calculators for aluminium fabricators</h1>
         <p className="mt-3 text-[17px] leading-relaxed" style={{ color: "var(--ink-2)" }}>Material, cutting, weight and quotation for windows, doors and partitions. Every number here is worked out by FabriQ itself.</p>
         <NearLinks title="Calculators" links={[{ href: "/aluminium-window-material-calculator", label: "Window material" }, ...TOOLS.map((t) => ({ href: `/${t.slug}`, label: t.label }))]} />
+        <NearLinks title="Kaise banayein" links={MAKING.map((t) => ({ href: `/${t.slug}`, label: t.label }))} />
+        <NearLinks title="Price, glass, sections and choices" links={CHOOSING.map((t) => ({ href: `/${t.slug}`, label: t.label }))} />
         <NearLinks title="The software" links={SOFTWARE.map((t) => ({ href: `/${t.slug}`, label: t.label }))} />
         <NearLinks title="Windows by size" links={links(usual, windowSizePage, HUBS.windows, 8)} />
         <NearLinks title="Windows by series" links={[...SERIES.map((s) => ({ href: `/${seriesPage(s).slug}`, label: s.name })), { href: `/${HUBS.series.slug}`, label: "Compare all" }]} />

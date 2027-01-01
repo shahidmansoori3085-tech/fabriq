@@ -91,3 +91,44 @@ export function PipeCalc({ first }: { first: Plan }) {
     </div>
   );
 }
+
+/** Cost and price of a window from the shop's own rates. No rate is filled in: they change by city and by day. */
+export function PriceCalc({ series, first, start }: { series: import("@/lib/guide-math").SeriesInfo[]; first: { kg: number; glass: number; mesh: number }; start: { id: string; tracks: number; w: number; h: number } }) {
+  const [s, setS] = useState({ id: start.id, t: start.tracks, w: String(start.w), h: String(start.h) }), [q, setQ] = useState<{ kg: number | null; glass: number; mesh: number } | null>(first), [r, setR] = useState({ alu: "", glass: "", mesh: "", hw: "", lab: "", mar: "20" });
+  const re = async (n: typeof s) => {
+    setS(n);
+    const x = series.find((y) => y.id === n.id)!, t = x.tracks.includes(n.t) ? n.t : 2, w = numOf(n.w), h = numOf(n.h);
+    if (w < 1 || h < 1 || w > 16 || h > 12) { setQ(null); return; }
+    try { const { answer } = await import("@/lib/guide-math"); const a = answer(x, t, w, h, 1); setQ({ kg: a.kg, glass: a.glassSqft, mesh: a.meshSqft }); } catch { setQ(null); }
+  };
+  const area = numOf(s.w) * numOf(s.h), inr = (v: number) => `₹ ${Math.round(v).toLocaleString("en-IN")}`;
+  const alu = (q?.kg ?? 0) * numOf(r.alu), glass = (q?.glass ?? 0) * numOf(r.glass), mesh = (q?.mesh ?? 0) * numOf(r.mesh), hw = numOf(r.hw), lab = area * numOf(r.lab), cost = alu + glass + mesh + hw + lab, sell = cost * (1 + numOf(r.mar) / 100);
+  const set = (k: keyof typeof r) => (v: string) => setR({ ...r, [k]: v });
+  return (
+    <div className={frame} style={line}>
+      <div className="grid grid-cols-2 gap-3">
+        <label><span className="mb-1 block text-sm font-semibold" style={{ color: "var(--ink-2)" }}>Series</span><select value={s.id} onChange={(e) => void re({ ...s, id: e.target.value })} className={`${box} text-base`}>{series.filter((x) => !x.casement).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+        <label><span className="mb-1 block text-sm font-semibold" style={{ color: "var(--ink-2)" }}>Track</span><select value={s.t} onChange={(e) => void re({ ...s, t: Number(e.target.value) })} className={`${box} text-base`}><option value={2}>2 track</option><option value={3}>3 track, mesh</option></select></label>
+        <Box label="Width, ft" v={s.w} on={(v) => void re({ ...s, w: v })} /><Box label="Height, ft" v={s.h} on={(v) => void re({ ...s, h: v })} />
+        <Box label="Aluminium, ₹ per kg" v={r.alu} on={set("alu")} /><Box label="Glass, ₹ per sq ft" v={r.glass} on={set("glass")} />
+        <Box label="Mesh, ₹ per sq ft" v={r.mesh} on={set("mesh")} /><Box label="Hardware, ₹ per window" v={r.hw} on={set("hw")} />
+        <Box label="Labour, ₹ per sq ft" v={r.lab} on={set("lab")} /><Box label="Margin, %" v={r.mar} on={set("mar")} />
+      </div>
+      {!q ? <p className="mt-4 text-sm font-semibold" style={{ color: "var(--bad)" }}>Enter a width from 1 to 16 ft and a height from 1 to 12 ft.</p>
+        : cost > 0 ? <Out rows={[["Price per sq ft", inr(sell / area)], ["Price of the window", inr(sell)], ["Your cost", `${inr(cost)}, ${inr(cost / area)} per sq ft`], ...([["Aluminium", alu], ["Glass and mesh", glass + mesh], ["Hardware", hw], ["Labour", lab]] as [string, number][]).filter(([, v]) => v > 0).map(([k, v]) => [k, inr(v)] as [string, string])]} />
+          : <Out rows={[["Aluminium in this window", q.kg === null ? "—" : `${q.kg.toFixed(1)} kg`], ["Glass", `${q.glass.toFixed(1)} sq ft`], ...(q.mesh ? [["Wire mesh", `${q.mesh.toFixed(1)} sq ft`] as [string, string]] : []), ["Price", "Type your rates"]]} />}
+    </div>
+  );
+}
+
+export function GlassCalc() {
+  const [v, setV] = useState({ w: "24", h: "48", t: "5", n: "1" });
+  const set = (k: keyof typeof v) => (x: string) => setV({ ...v, [k]: x });
+  const sqm = numOf(v.w) * 0.0254 * numOf(v.h) * 0.0254, one = sqm * numOf(v.t) * 2.5, n = numOf(v.n) || 1;
+  return (
+    <div className={frame} style={line}>
+      <div className="grid grid-cols-2 gap-3"><Box label="Width, inch" v={v.w} on={set("w")} /><Box label="Height, inch" v={v.h} on={set("h")} /><Box label="Thickness, mm" v={v.t} on={set("t")} /><Box label="Pieces" v={v.n} on={set("n")} mode="numeric" /></div>
+      <Out rows={[["Total weight", `${(one * n).toFixed(2)} kg`], ["One piece", `${one.toFixed(2)} kg`], ["Area", `${(sqm * 10.7639 * n).toFixed(2)} sq ft`], ["Per sq ft", `${(numOf(v.t) * 2.5 * 0.092903).toFixed(2)} kg`]]} />
+    </div>
+  );
+}

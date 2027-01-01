@@ -30,8 +30,8 @@ const m: Record<string, string> = {};
   for (const x of fam) check(sitemap.some((u) => u.endsWith(`/${x.slug}`)) && x.title.length <= 95 && x.description.length >= 90 && x.description.length <= 215, `${x.slug}: sitemap, title ${x.title.length}, description ${x.description.length}`);
   check(new Set(sitemap).size === sitemap.length, "no address twice in the sitemap");
   const { WINDOW_SIZES, PARTITION_SIZES, DOOR_SIZES } = await import("../../lib/guide-families");
-  const { SOFTWARE } = await import("../../lib/guide-families");
-  for (const s of SOFTWARE) check(existsSync(`app/${s.slug}/page.tsx`), `${s.slug}: has its page`);
+  const { SOFTWARE, MAKING, CHOOSING } = await import("../../lib/guide-families");
+  for (const s of [...SOFTWARE, ...MAKING, ...CHOOSING]) check(existsSync(`app/${s.slug}/page.tsx`), `${s.slug}: has its page`);
   const numbers = new Set<string>();
   for (const s of WINDOW_SIZES) {
     for (const x of g.SERIES.filter((y) => !y.casement)) { const a = g.answer(x, 2, s.w, s.h); check(a.kg !== null && a.kg > 1 && a.glass.length > 0 && a.glassSqft < s.w * s.h * 1.1, `${s.slug} ${x.slug}: weight ${a.kg}, glass ${a.glassSqft}`); }

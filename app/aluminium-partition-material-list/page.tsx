@@ -8,7 +8,7 @@ export const metadata = guideMeta(SLUG);
 const META = { partDoor: "yes", partDoorW: "3", partDoorH: "7", partSheetFt: "0", partBayFt: "2.5", partRowFt: "3.5" };
 const USE: Record<string, string> = {
   partition_frame: "Outside frame: top, sides and bottom", partition_divider: "Inside: uprights, cross pieces and around the door",
-  glazing_clip: "Holds the glass, both sides of every opening",
+  glazing_clip: "Holds the glass: one clip on each of the four sides of an opening",
 };
 
 /** the engine's own names for a partition's pieces, in plain words */

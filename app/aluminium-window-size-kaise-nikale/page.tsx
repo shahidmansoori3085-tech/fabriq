@@ -40,7 +40,7 @@ export default function Page() {
       </Part>
       <Asked title="Aksar pooche jaane wale sawal" list={[
         ["Kya ye formula har section par chalega?", "Nahi. Section badalne par minus kuch sut badal jata hai. Pehli window bana kar milayein. FabriQ me aap apna minus ek baar set kar sakte hain."],
-        ["Glass ka size shutter se kitna chhota hota hai?", `Normal 18 mm me 5 × 4 ft window ka shutter ${inSut(pieceLen(/Handle/)(nx)!)} uncha hai aur glass ${inSut(nx.glass[0].height)}. Glass groove ke andar tak jata hai, isliye khule hisse se thoda bada kat-ta hai.`],
+        ["Glass ka size shutter se kitna chhota hota hai?", `Normal 18 mm me 5 × 4 ft window ka shutter ${inSut(pieceLen(/Handle/)(nx)!)} uncha hai aur glass ${inSut(nx.glass[0].height)}. Glass groove ke andar tak jata hai, isliye khule hisse se thoda bada kaata jata hai.`],
         ["Jali ka size kaise nikalein?", "Normal 18 mm me jali ka size glass ke barabar hota hai. Uske upar spline rubber lagta hai."],
       ]} />
     </GuidePage>
