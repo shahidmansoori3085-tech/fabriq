@@ -4,6 +4,7 @@ import "./globals.css";
 import { CloudAutoSync } from "@/components/cloud";
 import { LoginGate } from "@/components/login-gate";
 import { cloudOn } from "@/lib/cloud/client";
+import { ORG_ID, ORG_LD } from "@/lib/about";
 import { SITE_PHOTO_LD, SITE_URL } from "@/lib/site";
 
 /** Before the first paint: a phone that is not logged in sees the login screen, never a flash of the app.
@@ -47,6 +48,7 @@ const SITE_NAME = {
   alternateName: ["FabriQ App", "FabriQ aluminium"],
   url: `${SITE_URL}/`,
   image: SITE_PHOTO_LD,
+  publisher: { "@id": ORG_ID },
 };
 
 /** the first page and the photo that stands for it */
@@ -75,7 +77,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col">
         {cloudOn() && <script dangerouslySetInnerHTML={{ __html: GATE }} />}
         {/* Google's site name: the name of this website, said the way Google reads it */}
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([SITE_NAME, HOME_PAGE]) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([SITE_NAME, HOME_PAGE, ORG_LD]) }} />
         {children}
         <LoginGate />
         {/* visitor counts in Vercel → Analytics (no cookies, nothing personal) */}

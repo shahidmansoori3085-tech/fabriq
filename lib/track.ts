@@ -52,6 +52,16 @@ export function markStep(step: Step): void {
   if (u && (step === "material-list" || step.startsWith("sent/"))) view(`/u/${u}/${step}`);
 }
 
+/** The AI tools people ask instead of searching (founder 2027-01-01). ChatGPT puts its name on the link;
+ *  the others are known by the page the visitor left. Counted as "ai-chatgpt", "ai-gemini" and so on. */
+const AI_TOOLS: [host: string, name: string][] = [["chatgpt.com", "chatgpt"], ["chat.openai.com", "chatgpt"], ["gemini.google.com", "gemini"], ["perplexity.ai", "perplexity"], ["copilot.microsoft.com", "copilot"], ["claude.ai", "claude"], ["grok.com", "grok"], ["meta.ai", "meta"]];
+export function aiSource(utm: string | null, referrer: string): string | null {
+  let host = (utm ?? "").toLowerCase();
+  if (!host) try { host = new URL(referrer).hostname; } catch { return null; }
+  const hit = AI_TOOLS.find(([h]) => host === h || host.endsWith(`.${h}`));
+  return hit ? `ai-${hit[1]}` : null;
+}
+
 /**
  * Where the visitor came from — the `utm_source` on the link or QR (e.g. the
  * Diwali sweet-box QR carries `diwali_box`). The free plan cannot break
@@ -61,8 +71,9 @@ export function markStep(step: Step): void {
 export function markSource(): void {
   try {
     const q = new URLSearchParams(window.location.search);
+    const ai = aiSource(q.get("utm_source"), document.referrer);
     const clean = (v: string | null) => (v ?? "").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 40);
-    const src = clean(q.get("utm_source"));
+    const src = ai ?? clean(q.get("utm_source"));
     if (!src) return;
     const camp = clean(q.get("utm_campaign"));
     // first source wins: the jump on to Chrome is not a source of its own

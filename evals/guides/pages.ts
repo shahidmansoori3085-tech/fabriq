@@ -31,7 +31,15 @@ const m: Record<string, string> = {};
   check(new Set(sitemap).size === sitemap.length, "no address twice in the sitemap");
   const { WINDOW_SIZES, PARTITION_SIZES, DOOR_SIZES } = await import("../../lib/guide-families");
   const { SOFTWARE, MAKING, CHOOSING } = await import("../../lib/guide-families");
-  for (const s of [...SOFTWARE, ...MAKING, ...CHOOSING]) check(existsSync(`app/${s.slug}/page.tsx`), `${s.slug}: has its page`);
+  const { ABOUT, FACTS, WHAT } = await import("../../lib/about");
+  const llms = await (await import("../../app/llms.txt/route")).GET().text();
+  check([ABOUT, ...GUIDES, ...SOFTWARE, ...MAKING, ...CHOOSING].every((x) => llms.includes(`/${x.slug})`)) && llms.includes(WHAT) && FACTS.every(([, v]) => llms.includes(v)) && !/undefined|\[object/.test(llms), "llms.txt names every guide and fact");
+  const { aiSource } = await import("../../lib/track");
+  const from: [string | null, string, string | null][] = [["chatgpt.com", "", "ai-chatgpt"], [null, "https://chatgpt.com/", "ai-chatgpt"], [null, "https://www.perplexity.ai/", "ai-perplexity"], [null, "https://gemini.google.com/app", "ai-gemini"], [null, "https://www.google.com/", null], [null, "", null], ["instagram", "https://chatgpt.com/", null], [null, "https://notclaude.ai/", null]];
+  for (const [u, r, want] of from) check(aiSource(u, r) === want, `came from ${u ?? r}: ${aiSource(u, r)}`);
+  const ping = readFileSync("scripts/indexnow.mjs", "utf8").match(/KEY = "([0-9a-f]{32})"/)?.[1];
+  check(!!ping && existsSync(`public/${ping}.txt`) && readFileSync(`public/${ping}.txt`, "utf8") === ping, "the IndexNow key has its file");
+  for (const s of [ABOUT, ...SOFTWARE, ...MAKING, ...CHOOSING]) check(existsSync(`app/${s.slug}/page.tsx`), `${s.slug}: has its page`);
   const numbers = new Set<string>();
   for (const s of WINDOW_SIZES) {
     for (const x of g.SERIES.filter((y) => !y.casement)) { const a = g.answer(x, 2, s.w, s.h); check(a.kg !== null && a.kg > 1 && a.glass.length > 0 && a.glassSqft < s.w * s.h * 1.1, `${s.slug} ${x.slug}: weight ${a.kg}, glass ${a.glassSqft}`); }

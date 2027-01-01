@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { GuideFoot, GuideList, GuideNav, NearLinks } from "@/components/guide";
 import { CHOOSING, DOOR_SIZES, HUBS, MAKING, PARTITION_SIZES, SOFTWARE, TOOLS, WINDOW_SIZES, doorSizePage, partitionSizePage, seriesPage, windowSizePage, type Size } from "@/lib/guide-families";
+import { ABOUT } from "@/lib/about";
 import { LANG_PAGES } from "@/lib/guide-langs";
 import { SERIES } from "@/lib/guide-math";
 
@@ -22,7 +23,7 @@ export default function Guides() {
         <NearLinks title="Calculators" links={[{ href: "/aluminium-window-material-calculator", label: "Window material" }, ...TOOLS.map((t) => ({ href: `/${t.slug}`, label: t.label }))]} />
         <NearLinks title="Kaise banayein" links={MAKING.map((t) => ({ href: `/${t.slug}`, label: t.label }))} />
         <NearLinks title="Price, glass, sections and choices" links={CHOOSING.map((t) => ({ href: `/${t.slug}`, label: t.label }))} />
-        <NearLinks title="The software" links={SOFTWARE.map((t) => ({ href: `/${t.slug}`, label: t.label }))} />
+        <NearLinks title="The software" links={[ABOUT, ...SOFTWARE].map((t) => ({ href: `/${t.slug}`, label: t.label }))} />
         <NearLinks title="Windows by size" links={links(usual, windowSizePage, HUBS.windows, 8)} />
         <NearLinks title="Windows by series" links={[...SERIES.map((s) => ({ href: `/${seriesPage(s).slug}`, label: s.name })), { href: `/${HUBS.series.slug}`, label: "Compare all" }]} />
         <NearLinks title="Doors by size" links={links(DOOR_SIZES, doorSizePage, HUBS.doors, 8)} />

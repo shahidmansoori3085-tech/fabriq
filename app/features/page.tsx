@@ -14,6 +14,8 @@
  */
 import type { Metadata } from "next";
 import { SITE_PHOTO_LD, SITE_URL } from "@/lib/site";
+import { appLd } from "@/lib/about";
+import { CountSource } from "@/components/count-source";
 import Link from "next/link";
 import { buildJobItem } from "@/lib/engine/quick-item";
 import { estimate } from "@/lib/engine/estimator";
@@ -32,18 +34,7 @@ export const metadata: Metadata = {
 };
 
 /** what Google reads about the app (no ratings: there are none to show yet) */
-const APP_LD = {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: "FabriQ",
-  applicationCategory: "BusinessApplication",
-  operatingSystem: "Web, Android, iOS",
-  url: `${SITE_URL}/`,
-  description: DESCRIPTION,
-  inLanguage: ["en-IN", "hi-IN"],
-  offers: { "@type": "Offer", price: "0", priceCurrency: "INR" },
-  image: SITE_PHOTO_LD,
-};
+const APP_LD = appLd(DESCRIPTION);
 const PAGE_LD = { "@context": "https://schema.org", "@type": "WebPage", url: `${SITE_URL}/features`, name: TITLE, primaryImageOfPage: SITE_PHOTO_LD };
 
 /* ——— one real window, worked out by the app's engine when the page is built ——— */
@@ -165,6 +156,7 @@ export default function FeaturesPage() {
     <main className="mx-auto w-full max-w-2xl px-5 pb-20 pt-6">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([APP_LD, PAGE_LD]) }} />
 
+      <CountSource />
       <nav className="flex items-center justify-between">
         <Link href="/" className="text-lg font-extrabold tracking-tight">Fabri<span style={{ color: "var(--accent)" }}>Q</span></Link>
         <Link href="/" className="text-sm font-semibold" style={{ color: "var(--ink-2)" }}>Open app →</Link>
@@ -309,6 +301,7 @@ export default function FeaturesPage() {
       <footer className="mt-12 flex flex-wrap items-center justify-between gap-3 text-xs" style={{ color: "var(--ink-3)" }}>
         <span>FabriQ · made in India for aluminium fabricators</span>
         <span className="flex gap-4">
+          <Link href="/what-is-fabriq">What is FabriQ</Link>
           <Link href="/guides">Guides</Link>
           <Link href="/quote">Quotation</Link>
           <Link href="/privacy">Privacy</Link>

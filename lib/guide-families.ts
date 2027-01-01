@@ -4,6 +4,7 @@
  * same page behind them are what Google calls doorway pages, so an area is served in its own language instead.
  */
 import type { Guide } from "@/lib/guides";
+import { ABOUT } from "@/lib/about";
 
 export interface Size { w: number; h: number; slug: string; name: string }
 const num = (n: number) => String(n).replace(".", "-");
@@ -58,7 +59,7 @@ export async function familyPages(): Promise<Guide[]> {
   const { SERIES } = await import("@/lib/guide-math");
   const { SHAPES } = await import("@/lib/shapes-weight");
   const { LANG_PAGES } = await import("@/lib/guide-langs");
-  return [...SOFTWARE, ...MAKING, ...CHOOSING, ...Object.values(HUBS), ...TOOLS, ...WINDOW_SIZES.map(windowSizePage), ...DOOR_SIZES.map(doorSizePage), ...PARTITION_SIZES.map(partitionSizePage), ...SERIES.map(seriesPage), ...SHAPES.map(weightPage),
+  return [ABOUT, ...SOFTWARE, ...MAKING, ...CHOOSING, ...Object.values(HUBS), ...TOOLS, ...WINDOW_SIZES.map(windowSizePage), ...DOOR_SIZES.map(doorSizePage), ...PARTITION_SIZES.map(partitionSizePage), ...SERIES.map(seriesPage), ...SHAPES.map(weightPage),
     ...LANG_PAGES.map((p) => ({ slug: p.slug, title: p.title, description: p.description, label: p.h1, sub: p.native }))];
 }
 

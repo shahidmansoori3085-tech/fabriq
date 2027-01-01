@@ -3,11 +3,10 @@ import { Asked, GuidePage, Part, Table, pageMeta } from "@/components/guide";
 import { SOFTWARE } from "@/lib/guide-families";
 import { SERIES, buyText, work, DOMAL } from "@/lib/guide-math";
 import { getSection } from "@/lib/engine/sections";
-import { SITE_PHOTO_LD, SITE_URL } from "@/lib/site";
+import { appLd } from "@/lib/about";
 
 const G = SOFTWARE.find((x) => x.slug === "aluminium-fabrication-software")!;
 export const metadata = pageMeta(G);
-const APP = { "@context": "https://schema.org", "@type": "SoftwareApplication", name: "FabriQ", applicationCategory: "BusinessApplication", operatingSystem: "Web, Android, iOS, Windows", url: `${SITE_URL}/`, description: G.description, offers: { "@type": "Offer", price: "0", priceCurrency: "INR" }, image: SITE_PHOTO_LD };
 export default function Page() {
   const job = work("window", 6, 4, DOMAL(2), 4).list;
   return (
@@ -15,7 +14,7 @@ export default function Page() {
       intro={<p>FabriQ is made for shops that make aluminium windows, doors and partitions. Type the sizes once. It gives the pipes to buy, every cutting size, the glass order, the cost and the quotation, on the phone you already have.</p>}
       end={{ h: "Try it on a window you have already made", p: "Enter its size and compare the list with what you bought that day. You can use the whole app once without login." }}
       near={{ title: "By what you need", links: SOFTWARE.filter((x) => x.slug !== G.slug).map((x) => ({ href: `/${x.slug}`, label: x.label })) }}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(APP) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(appLd(G.description)) }} />
       <Part title="What goes in, what comes out">
         <Table left={2} head={["You give", "You get"]} rows={[
           ["Width, height, quantity", "Pipes to buy, section by section, in 12, 15 or 16 ft"],

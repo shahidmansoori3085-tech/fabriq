@@ -3,6 +3,11 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { GUIDES, guide, type Guide } from "@/lib/guides";
 import { SITE_PHOTO_LD, SITE_URL } from "@/lib/site";
+import { ORG_ID } from "@/lib/about";
+import { CountSource } from "@/components/count-source";
+
+/** the day these pages went live */
+const PUBLISHED = "2027-01-01";
 
 export const guideMeta = (slug: string): Metadata => pageMeta(guide(slug));
 export function pageMeta(g: Guide): Metadata {
@@ -51,8 +56,12 @@ export function Table({ head, rows, left = 1, note, caption }: { head: string[];
 
 /** Questions as people ask them, answered in a line or two. */
 export function Asked({ title = "Questions", list }: { title?: string; list: [string, React.ReactNode][] }) {
+  // the same questions and answers as data, for those that are plain words
+  const plain = list.filter((x): x is [string, string] => typeof x[1] === "string");
+  const ld = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: plain.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
   return (
     <section className="border-t py-10" style={{ borderColor: "var(--line)" }}>
+      {plain.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />}
       <h2 className="text-[22px] font-extrabold leading-tight tracking-tight">{title}</h2>
       <dl className="mt-4 flex flex-col gap-5">
         {list.map(([q, a]) => (
@@ -75,7 +84,7 @@ export function GuidePage({ slug, page, parent, near, h1, intro, action, actionH
 }) {
   const g = page ?? guide(slug!), url = `${SITE_URL}/${g.slug}`, up = parent ?? { name: "Guides", href: "/guides" };
   const ld = [
-    { "@context": "https://schema.org", "@type": "Article", headline: h1, description: g.description, url, inLanguage: lang ?? "en-IN", image: SITE_PHOTO_LD, author: { "@type": "Organization", name: "FabriQ", url: `${SITE_URL}/` }, publisher: { "@type": "Organization", name: "FabriQ", logo: SITE_PHOTO_LD } },
+    { "@context": "https://schema.org", "@type": "Article", headline: h1, description: g.description, url, inLanguage: lang ?? "en-IN", image: SITE_PHOTO_LD, datePublished: PUBLISHED, author: { "@type": "Organization", "@id": ORG_ID, name: "FabriQ", url: `${SITE_URL}/` }, publisher: { "@type": "Organization", "@id": ORG_ID, name: "FabriQ", logo: SITE_PHOTO_LD } },
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "FabriQ", item: `${SITE_URL}/` }, { "@type": "ListItem", position: 2, name: up.name, item: `${SITE_URL}${up.href}` }, { "@type": "ListItem", position: 3, name: g.label, item: url }] },
   ];
   return (
@@ -135,6 +144,7 @@ export function FamilyHub({ page, h1, intro, groups, children }: { page: Guide; 
 export function GuideNav() {
   return (
     <nav className="flex items-center justify-between">
+      <CountSource />
       <Link href="/" className="text-lg font-extrabold tracking-tight">Fabri<span style={{ color: "var(--accent)" }}>Q</span></Link>
       <Link href="/" className="text-sm font-semibold" style={{ color: "var(--ink-2)" }}>Open app →</Link>
     </nav>
@@ -159,7 +169,7 @@ export function GuideFoot() {
   return (
     <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 text-xs" style={{ color: "var(--ink-3)" }}>
       <span>FabriQ · made in India for aluminium fabricators</span>
-      <span className="flex gap-4"><Link href="/features">What FabriQ does</Link><Link href="/quote">Quotation</Link><Link href="/privacy">Privacy</Link></span>
+      <span className="flex gap-4"><Link href="/what-is-fabriq">What is FabriQ</Link><Link href="/features">Features</Link><Link href="/quote">Quotation</Link><Link href="/privacy">Privacy</Link></span>
     </footer>
   );
 }
