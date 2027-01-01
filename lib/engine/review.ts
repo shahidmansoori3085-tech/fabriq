@@ -48,15 +48,7 @@ export function reviewEstimate(items: JobItem[], list: MaterialList): ReviewResu
       confidence -= 4;
     }
 
-    if (item.system === "door_single") {
-      findings.push({
-        severity: "suggestion",
-        category: "section-verify",
-        message: `${item.id}: the catalogue code for the center rail is not verified yet. The size is correct — confirm the section number with your dealer.`,
-      });
-      confidence -= 2;
-      continue;
-    }
+    if (item.system === "door_single") continue;
 
     if (item.system === "partition") {
       // Longer than one pipe: say where it is joined, so nobody hunts for a

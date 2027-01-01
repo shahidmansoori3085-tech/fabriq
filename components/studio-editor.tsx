@@ -379,7 +379,7 @@ export default function StudioEditor({ sys, lib, unit, onUnit, onChange: save, o
                 <span className="min-w-0">
                   <span className="block text-sm font-bold">{sw.id === "joint" ? "Track cutting" : "Shutter cutting"}</span>
                   <span className="block text-xs" style={{ color: "var(--ink-3)" }}>
-                    {sw.id === "joint" ? (val === "45" ? "45°: all four sides full length" : "90°: top and bottom fit between the sides")
+                    {sw.id === "joint" ? (val === "45" ? "45°: all four sides full length" : values.trackW === values.W ? "90°: top and bottom full width" : "90°: top and bottom fit between the sides")
                       : (val === "45" ? "45°: handle pipe on all four sides" : "90°: bearings fit between handle and interlock")}
                   </span>
                 </span>

@@ -143,6 +143,27 @@ export function meshInfill(sys: StudioSystem, vars: Record<string, string>, real
   return w == null || h == null ? null : { w, h };
 }
 
+/**
+ * Three glass shutters that share the width stand side by side when closed: the middle one meets a
+ * shutter on BOTH its sides, so both its uprights must hook (founder 2027-01-01, built from the
+ * sections: the hook of a handle upright is not there, the third shutter would stay loose). With the
+ * shutters half the window each, one is always parked behind another and every shutter meets once.
+ * Only where the upright itself hooks (the Normal interlock, a slim interlock); a clip is counted by
+ * the meeting already.
+ */
+export function hooksBothSides(vars: Record<string, string>, mix: string, i: number): boolean {
+  if (vars.mode !== "equal") return false;
+  const glass = [...mix].flatMap((k, n) => (k === "J" ? [] : [n]));
+  return glass.length >= 3 && i !== glass[0] && i !== glass[glass.length - 1] && glass.includes(i);
+}
+const HOOKS = new Set(["interlock", "slim-interlock"]);
+/** Normal's "S3 Handle (Mesh)" cut from the interlock pipe is an interlock: it is named by its section. */
+const WORD: Record<string, string> = { handle: "Handle", interlock: "Interlock" };
+function namedBySection(role: string, kind: string | undefined): string {
+  const word = kind && WORD[kind], is = /^S\d+ (Handle|Interlock)( \(Mesh\))?$/.exec(role)?.[1];
+  return word && is && is !== word ? role.replace(is, `${word} 2`) : role;
+}
+
 /** Build the full result. Throws StudioUnknownError if a needed size is unknown. */
 export function evaluate(sys: StudioSystem, job: StudioJob, opts: { allowUnknown?: boolean } = {}): StudioResult {
   const vars = jobVars(sys, job);
@@ -186,14 +207,19 @@ export function evaluate(sys: StudioSystem, job: StudioJob, opts: { allowUnknown
         // a slim interlock is never on a mesh shutter (founder 2026-11-16): the mesh shutter is its
         // mesh section all round; where the series has none, its meeting side is its other upright
         const lockPart = parts.find((x) => x.scope === "shutter" && x.place === "sash-lock");
-        const main = profileFor(p, i);
-        const slimHere = sys.profiles.find((x) => x.id === main)?.kind === "slim-interlock";
+        const kindOf = (id: string) => sys.profiles.find((x) => x.id === id)?.kind;
+        // the middle one of three side by side: its outer upright is a meeting one too
+        const meetPart = p.place === "sash-lock" && hooksBothSides(vars, job.mix, i) ? parts.find((x) => x.scope === "shutter" && x.place === "sash-meet") : undefined;
+        const second = meetPart && HOOKS.has(kindOf(profileFor(meetPart, i)) ?? "") ? meetPart : undefined;
+        const main = profileFor(second ?? p, i);
+        const slimHere = kindOf(main) === "slim-interlock";
         const sec = kind !== "jali" ? main
           : p.meshProfile ? p.meshProfile
           : slimHere && lockPart ? lockPart.meshProfile ?? profileFor(lockPart, i)
           : main;
         // the outer (lock) upright: left on the first shutter, right on the others
-        const role = p.role.replace("{s}", `S${i + 1}`).replace("{lr}", i === 0 ? "Left" : "Right").replace("{tag}", kind === "jali" ? " (Mesh)" : "");
+        const raw = second && !/\bHandle\b/.test(p.role) ? second.role.replace("{tag}", " 2{tag}") : p.role;
+        const role = namedBySection(raw.replace("{s}", `S${i + 1}`).replace("{lr}", i === 0 ? "Left" : "Right").replace("{tag}", kind === "jali" ? " (Mesh)" : ""), kindOf(sec));
         // a Normal shutter chosen 45° on the cutting sheet: all four corners mitred, handle pipe top and bottom
         const s45 = vars.sash === "45" && !!p.place?.startsWith("sash");
         const name = s45 ? role.replace(/Bearing (Top|Bottom)/, "Shutter $1") : role;
@@ -222,7 +248,16 @@ export function evaluate(sys: StudioSystem, job: StudioJob, opts: { allowUnknown
       const m = meshInfill(sys, { ...vars, ...sw }, real);
       if (m) return m;
     }
-    return { w: real[sys.infill.w] ?? 0, h: real[sys.infill.h] ?? 0 };
+    const w = real[sys.infill.w] ?? 0, h = real[sys.infill.h] ?? 0;
+    // a slim interlock on both sides: its glass goes into two slim pockets, not one slim and one shutter pocket
+    const meetP = parts.find((x) => x.scope === "shutter" && x.place === "sash-meet");
+    if (w && meetP && hooksBothSides({ ...vars, ...sw }, job.mix, i) && sys.profiles.find((x) => x.id === profileFor(meetP, i))?.kind === "slim-interlock") {
+      const clip = computeSizes(sys, { ...job, switches: { ...sw, meet: "clip" } }).values;
+      const take = (v: Record<string, Um | null>) => (v.shutterW != null && v[sys.infill.w] != null ? v.shutterW - v[sys.infill.w]! : null);
+      const slim = take(real), both = take(clip);
+      if (slim != null && both != null && both !== slim) return { w: real.shutterW! - 2 * slim + both, h };
+    }
+    return { w, h };
   };
   for (const kind of ["glass", "jali", "sheet"] as ShutterKind[]) {
     const groups = new Map<string, { w: Um; h: Um; n: number }>();

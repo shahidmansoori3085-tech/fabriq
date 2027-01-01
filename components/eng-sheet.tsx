@@ -9,7 +9,7 @@
 import { formatFtInSut, toFeet, mm } from "@/lib/engine/units";
 import type { JobItem, MaterialList } from "@/lib/engine/types";
 import { getSection } from "@/lib/engine/sections";
-import { partitionLayout, zGeometry, domalFix, slidingShutterW } from "@/lib/engine/estimator";
+import { partitionLayout, zGeometry, domalFix, slidingShutterW, doorGeometry, doorFrameOf } from "@/lib/engine/estimator";
 import { systemOfItem, studioJobOf } from "@/lib/studio/runtime";
 import { computeSizes } from "@/lib/studio/evaluate";
 import { SectionDrawing } from "./section-profiles";
@@ -114,8 +114,10 @@ export function DimensionedElevation({ item }: { item: JobItem }) {
       const dh = L.innerH - top;
       cells.push(<rect key="door" x={x0 + dx * sx} y={y0 + (f + top) * sy} width={L.doorW * sx} height={dh * sy}
         fill="#e7efe9" stroke="#0f6e56" strokeWidth={1.5} />);
-      cells.push(<line key="door-mid" x1={x0 + dx * sx} x2={x0 + (dx + L.doorW) * sx} y1={y0 + (f + top + dh / 2) * sy}
-        y2={y0 + (f + top + dh / 2) * sy} stroke="#0f6e56" strokeWidth={1.5} />);
+      for (let r = 1; r <= L.doorRails; r++) {
+        const y = y0 + (f + top + (dh * r) / (L.doorRails + 1)) * sy;
+        cells.push(<line key={`door-mid${r}`} x1={x0 + dx * sx} x2={x0 + (dx + L.doorW) * sx} y1={y} y2={y} stroke="#0f6e56" strokeWidth={1.5} />);
+      }
     }
     for (let b = 0; b < Math.min(L.bays, 6); b++) {
       const x = x0 + (f + b * (L.cellW + f)) * sx;
@@ -124,7 +126,13 @@ export function DimensionedElevation({ item }: { item: JobItem }) {
     note = `${L.bays} bay${L.bays > 1 ? "s" : ""} × ${L.glassRows} glass row${L.glassRows > 1 ? "s" : ""}${L.sheetH > 0 ? " + bottom sheet" : ""}${L.hasDoor ? ` · ${formatFtInSut(L.doorW)} door` : ""}`;
   } else if (item.type === "door") {
     const zones = item.shutters.length || 1, zh = ih / zones;
-    for (let z = 0; z < zones; z++)
+    if (item.system === "door_single") {
+      // to scale, from the cut list's own sizes: the leaf, its two uprights and its rails
+      const d = doorGeometry(item), lx = (item.width - d.leafW) / 2, ly = doorFrameOf(item) ? lx : 0;
+      cells.push(<rect key="leaf" x={x0 + lx * sx} y={y0 + ly * sy} width={d.leafW * sx} height={d.leafH * sy} fill="#eef1f5" stroke={INK} strokeWidth={1} />);
+      for (let z = 0; z < zones; z++) cells.push(at(lx + d.face, ly + d.face + z * (d.paneH + d.face), d.railW, d.paneH, item.shutters[z]?.kind ?? "sheet", `d${z}`));
+      note = `Shutter ${formatFtInSut(d.leafW)} × ${formatFtInSut(d.leafH)}`;
+    } else for (let z = 0; z < zones; z++)
       cells.push(panelFill(ix + 0.5, iy + z * zh + 0.5, iw - 1, zh - 1, item.shutters[z]?.kind ?? "sheet", `d${z}`));
   } else if (item.system === "z_section") {
     const g = zGeometry(item);

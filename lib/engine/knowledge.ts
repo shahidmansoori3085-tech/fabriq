@@ -263,29 +263,26 @@ An optional outer frame (chokhat) plus a single shutter leaf (palla). The leaf
 is a four-sided frame from one profile, divided by horizontal centre rails into
 zones, each zone filled with sheet or mesh.
 
-PROFILE SIZE DRIVES THE CLEARANCE
-The palla comes in three sizes, and the fitting clearance scales with it:
-   75mm profile (3")   → 2.5" clearance
-   60mm profile (2.5") → 2.0" clearance
-   50mm profile (2")   → 1.5" clearance
-The rule is (profile width in inches − 0.5"). This SAME clearance is used
-twice, which is the part people miss.
+THE FRAME DECIDES THE LEAF, THE LEAF'S PIPE DECIDES ITS RAILS
+The leaf sits in the step of the frame, whatever pipe it is made of:
+   63 × 40 frame (thick) → leaf = width − 2.5", height − 2.5"
+   50 × 25 frame (thin)  → leaf = width − 1.5", height − 1"
+   frame already there   → leaf = its clear seat − 2 sut wide, − 3 sut high
+Inside the leaf every pipe takes its full size: 75, 63 or 50 mm.
 
 PIECES AND HOW EACH LENGTH IS FOUND
 • Frame (chokhat) — 3 pieces: top at full opening width, left and right at
   full height. There is NO bottom piece (nothing across the doorway). Only cut when
   the door needs a new frame; a door going into an existing frame skips these
   entirely, which is a large material difference.
-• Leaf left/right — opening HEIGHT minus the clearance.
-• Leaf top/bottom and every centre rail — opening WIDTH minus the clearance,
-  then minus the clearance AGAIN. The second subtraction is because these
-  horizontals span between the inner faces of the two verticals. (Verified on
-  a real 30"×84" job: a 27.5" palla gives a 25" centre rail, the same 2.5"
-  twice.)
+• Leaf left/right — the leaf height.
+• Leaf top/bottom and every centre rail — leaf WIDTH minus the two uprights
+  (2 × 75, 63 or 50 mm): they stand between them. (A 37"×79" door with a thick
+  frame and 2" pipe: rails 30.5".)
 • Centre rails — one fewer than the number of zones. They use a different,
   double-grooved die in the same size class as the palla.
-• Zone infill — the leaf height divided by the zone count, then each zone
-  reduced by the clearance on both axes.
+• Zone infill — the open space between the rails plus 5 sut each way: it goes
+  into the 10 mm groove of every pipe.
 
 WHAT MUST BE KNOWN
 Whether a frame is needed or one already exists; the palla profile size; the
@@ -325,7 +322,8 @@ PIECES AND HOW EACH LENGTH IS FOUND
   an inch) on BOTH width and height. Video-confirmed as the safe value; 3 sut
   only if the frame is perfectly square.
 • Door column (optional) — reserves its own width, adds a DP jamb, and a leaf
-  built from the standard door palla profile with one middle rail. The leaf is
+  built from the standard door palla profile, with as many middle rails as the
+  shop says (usually one). The leaf is
   the clear door opening minus 3 sut in height and 2 sut in width (standard
   gaps). The door leaf takes NO glazing clip.
 

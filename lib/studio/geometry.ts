@@ -5,7 +5,7 @@
  * source, so the drawing can never show a different window from the cut list.
  */
 import type { PartDef, Place, ProfileDef, StudioSystem } from "./model";
-import { jobVars, matches, computeSizes, type StudioJob } from "./evaluate";
+import { hooksBothSides, jobVars, matches, computeSizes, type StudioJob } from "./evaluate";
 import { shapeOf, type Shape } from "./shapes";
 import { faceStops, type Stop } from "./relief";
 
@@ -106,7 +106,9 @@ export function windowGeometry(
     const mesh = shutter !== undefined && job.mix[shutter] === "J" && pl.startsWith("sash");
     const lockP = at("sash-lock");
     const slimHere = find(own(p))?.kind === "slim-interlock";
-    const id = !mesh ? own(p) : p.meshProfile ? p.meshProfile : slimHere && lockP ? lockP.meshProfile ?? own(lockP) : own(p);
+    const meetP = pl === "sash-lock" && shutter !== undefined && hooksBothSides(vars, job.mix, shutter) ? at("sash-meet") : undefined;
+    const second = meetP && /interlock$/.test(find(own(meetP))?.kind ?? "") ? meetP : undefined;
+    const id = second ? own(second) : !mesh ? own(p) : p.meshProfile ? p.meshProfile : slimHere && lockP ? lockP.meshProfile ?? own(lockP) : own(p);
     const prof = find(id);
     const shape = shapeOf(prof);
     const role = placeRole(pl);

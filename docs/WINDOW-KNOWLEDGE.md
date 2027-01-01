@@ -130,6 +130,32 @@ shutter H − 106.7. The interlock has its hook **in the middle** and screw port
 on **both sides**; the bearing is not the interlock. These numbers are
 *suggested* until checked on one real window.
 
+**Checked by standing the cut list up in the drawings** (2027-01-01, `evals/studio/normal-geometry.ts`):
+the two 1081 hooks catch when the closed shutters cover each other by 45.0 mm; with shutters of W ÷ 2 the
+handle then stands 9.5 mm inside the side track. The 9 mm roller leaves 5 mm free over the shutter at
+H − 13 sut (1.8 mm at H − 12 sut, which some shops cut; at H − 11 sut it does not fit). Glass has 2.0 mm
+a side in width and 3.3 in height.
+
+Shops differ, so the add flow asks (founder rule: ask, never assume):
+- **Track length at 90°:** between the sides (W − 6 sut, the founder's job) or **full width W**, corners
+  notched: 13 of the first 14 shops that set their own Normal 18 cut it full. Nothing else changes.
+- **Mesh shutter's uprights:** handle + interlock (3 + 3 in a 2 glass + 1 mesh window, founder), interlock
+  on both sides (2 + 4), or handle on both sides (4 + 2).
+- **Three glass sharing the width (66%):** the middle shutter meets one on both sides, so it takes an
+  interlock (or slim interlock) on BOTH sides: 2 handles + 4 interlocks. Same in every slim series.
+
+### Doors (hinged, SP/DP partition door)
+
+`evals/engine/door-geometry.ts` stands every door in its frame. The chain is frame → leaf → rails → panel:
+- **The frame decides the leaf**, never the shutter pipe. 63 × 40 frame: step 28.2 mm off the wall →
+  leaf = W − 2½″, H − 2½″ (founder's 30 × 84 job). 50 × 25 frame: step 13 mm → W − 1½″, H − 1″. Frame
+  already there, or a partition's door: the clear seat − 2 sut wide, − 3 sut high.
+- **Rails** (top, bottom, center) stand between the uprights: leaf W − 2 × 50, 63 or 75.
+- **Panel** = the open space + 5 sut each way (10 mm groove).
+- Checked against doors made on camera: 37 × 79 thick frame (rails 30½″, sheet 31¼″ × 35¾″), 30 × 72 thin
+  frame (upright 71″, rails W − 5½″).
+- The old rule "pipe inches − ½″, taken twice" was the thick frame's number stretched onto every pipe.
+
 Taken out on purpose (founder): Normal 25 mm and the 5-track. They are still
 known inside the code but not offered.
 

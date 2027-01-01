@@ -19,6 +19,7 @@ export const PIPE_KG: Record<string, number> = {
   // doors: 3×1 and 2½×1 moulding, 2×1 plain — handle and center
   door_palla_75: 2.8, door_center_75: 2.8, door_palla_60: 2.4, door_center_60: 2.4, door_palla_50: 1.8, door_center_50: 1.8,
   door_frame_pattam: 3, // founder 2026-12-25
+  door_frame_50: 1.39, // OMEO p.120: 1.300 kg for 15 ft
   // partition 2½ × 1½
   partition_frame: 2.8, partition_divider: 2.8,
   // Z-section

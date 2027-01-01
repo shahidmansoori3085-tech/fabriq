@@ -105,6 +105,8 @@ interface Opts {
   zSize: string;
   palla: string;
   chokhat: string;
+  /** The frame's pipe: "63" (63 × 40) or "50" (50 × 25). The shutter is cut to it. */
+  chokhatSize: string;
   doorMix: string;
   /** Center rails across the door shutter — panels = centers + 1. */
   doorCenters: string;
@@ -118,6 +120,11 @@ interface Opts {
   partDoorW: string;
   /** Door height in feet; a partition taller than it gets fixed glass over the door. */
   partDoorH: string;
+  /** Center rails across the door in a partition: SP/DP, and Z-section. */
+  partDoorCenters: string;
+  zPartDoorCenters: string;
+  /** The pipe of an SP/DP partition's door. */
+  partDoorPalla: string;
   partBayFt: string;
   partRowFt: string;
   partSheetFt: string;
@@ -128,9 +135,9 @@ interface Opts {
 const DEFAULT_OPTS: Opts = {
   kind: "bombay", sys: "normal", studioSw: "{}", studioPer: "[]", normalSection: "40", opening: "", tracks: "2", mix: "GG", domalFix: "no", domalFixFt: "2",
   zType: "openable", zComboDir: "top", zFixedFt: "2", zSash: "2", zSize: "light",
-  palla: "60", chokhat: "needed", doorMix: "SSS", doorCenters: "2", zDoorCenters: "0",
+  palla: "60", chokhat: "needed", chokhatSize: "63", doorMix: "SSS", doorCenters: "2", zDoorCenters: "0",
   doorSys: "normal", partSys: "spdp",
-  partDoor: "no", partDoorW: "3", partDoorH: "7", partBayFt: "2.5", partRowFt: "3.5", partSheetFt: "0", own: "",
+  partDoor: "no", partDoorW: "3", partDoorH: "7", partDoorCenters: "1", zPartDoorCenters: "0", partDoorPalla: "60", partBayFt: "2.5", partRowFt: "3.5", partSheetFt: "0", own: "",
 };
 
 type Opt = [value: string, label: string];
@@ -155,7 +162,12 @@ const Z_DIR_NAME: Record<string, string> = {
   top: "Fixed on Top", side: "Fixed on One Side", both: "Fixed on Both Sides", center: "Fixed in Middle",
 };
 const PALLA: Opt[] = [["60", "63 × 25"], ["75", "75 × 25"], ["50", "50 × 25"]];
-const CHOKHAT: Opt[] = [["needed", "Frame + Shutter"], ["existing", "Shutter only"]];
+/** The door's frame: the thick pipe, the thin one, or a frame that is there already. */
+const CHOKHAT: [chokhat: string, size: string, title: string, sub: string][] = [
+  ["needed", "63", "Frame 63 × 40 + Shutter", "Thick frame (chaukhat)"],
+  ["needed", "50", "Frame 50 × 25 + Shutter", "Thin frame (chaukhat)"],
+  ["existing", "", "Shutter only", "Frame is already fixed"],
+];
 /** Center rails across a door shutter; panels = rails + 1. */
 const DOOR_CENTERS: Opt[] = [["0", "Bina center"], ["1", "1 center"], ["2", "2 center"], ["3", "3 center"], ["4", "4 center"]];
 
@@ -181,18 +193,18 @@ function metaFor(type: OpeningType, o: Opts): Record<string, string> {
   if (type === "door") {
     if (o.doorSys === "z") return { system: "z_section", zDoorCenters: o.zDoorCenters };
     const mix = doorMixOf(o);
-    return { palla: o.palla, chokhat: o.chokhat, rails: String(mix.length - 1), zonemix: mix };
+    return { palla: o.palla, chokhat: o.chokhat, ...(o.chokhat === "needed" ? { chokhatSize: o.chokhatSize } : {}), rails: String(mix.length - 1), zonemix: mix };
   }
   if (type === "partition" && o.partSys === "z") {
     const m: Record<string, string> = { system: "z_section", zSize: o.zSize, partBayFt: o.partBayFt, partRowFt: o.partRowFt, partDoor: o.partDoor };
-    if (o.partDoor === "yes") { m.partDoorW = o.partDoorW; m.partDoorH = o.partDoorH; }
+    if (o.partDoor === "yes") { m.partDoorW = o.partDoorW; m.partDoorH = o.partDoorH; m.partDoorCenters = o.zPartDoorCenters; }
     return m;
   }
   if (type === "partition") {
     const m: Record<string, string> = {
       partDoor: o.partDoor, partBayFt: o.partBayFt, partRowFt: o.partRowFt, partSheetFt: o.partSheetFt,
     };
-    if (o.partDoor === "yes") { m.partDoorW = o.partDoorW; m.partDoorH = o.partDoorH; }
+    if (o.partDoor === "yes") { m.partDoorW = o.partDoorW; m.partDoorH = o.partDoorH; m.partDoorCenters = o.partDoorCenters; m.partDoorPalla = o.partDoorPalla; }
     return m;
   }
   if (o.sys === "z_section") {
@@ -316,11 +328,12 @@ function optsFromItem(it: JobItem): Opts {
   const pick = (k: keyof Opts, v: string | undefined) => { if (v) o[k] = v as never; };
   if (it.type === "door") {
     if (it.system === "z_section") { o.doorSys = "z"; pick("zDoorCenters", m.zDoorCenters); }
-    pick("palla", m.palla); pick("chokhat", m.chokhat); pick("doorMix", m.zonemix);
+    pick("palla", m.palla); pick("chokhat", m.chokhat); pick("chokhatSize", m.chokhatSize); pick("doorMix", m.zonemix);
     if (m.zonemix) o.doorCenters = String(Math.min(4, Math.max(0, m.zonemix.length - 1)));
   } else if (it.type === "partition") {
     if (it.system === "z_section") { o.partSys = "z"; pick("zSize", m.zSize); }
     pick("partDoor", m.partDoor); pick("partDoorW", m.partDoorW); pick("partDoorH", m.partDoorH); pick("partBayFt", m.partBayFt);
+    pick(it.system === "z_section" ? "zPartDoorCenters" : "partDoorCenters", m.partDoorCenters); pick("partDoorPalla", m.partDoorPalla);
     pick("partRowFt", m.partRowFt); pick("partSheetFt", m.partSheetFt);
   } else if (it.system === "studio") {
     o.sys = `studio:${m.studioId}`;
@@ -351,18 +364,18 @@ function itemLabel(it: JobItem): string {
   }
   if (it.type === "partition" && it.system === "z_section") {
     const L = partitionLayout(it);
-    const door = m.partDoor === "yes" ? ` + ${doorSizeText(m)} door` : "";
+    const door = m.partDoor === "yes" ? ` + ${doorSizeText(m)} door${L.doorRails ? ` with ${L.doorRails} center` : ""}` : "";
     return `Z-Section partition ${m.zSize === "heavy" ? "40×55" : "40×40"}${door} · ${L.bays} × ${L.glassRows} glass panels`;
   }
   if (it.type === "door") {
-    const scope = m.chokhat === "existing" ? " · shutter only" : " + frame";
+    const scope = m.chokhat === "existing" ? " · shutter only" : ` + ${m.chokhatSize === "50" ? "50 × 25" : "63 × 40"} frame`;
     const centers = Math.max(0, (m.zonemix?.length ?? 3) - 1);
     return `Door · ${labelOf(PALLA, m.palla)} shutter${scope} · ${centers ? `${centers} center rail${centers === 1 ? "" : "s"}` : "no center rail"}`;
   }
   if (it.type === "partition") {
     // What gets built — panels across × panels high — not the gap rule behind it.
     const L = partitionLayout(it);
-    const door = m.partDoor === "yes" ? ` + ${doorSizeText(m)} door` : "";
+    const door = m.partDoor === "yes" ? ` + ${doorSizeText(m)} door, ${labelOf(PALLA, m.partDoorPalla ?? "60")}, ${L.doorRails ? `${L.doorRails} center` : "no center"}` : "";
     const sheet = parseFloat(m.partSheetFt ?? "0") > 0 ? ` · ${m.partSheetFt} ft bottom sheet` : "";
     return `Partition${door}${sheet} · ${L.bays} × ${L.glassRows} glass panels`;
   }
@@ -835,7 +848,7 @@ type StepId =
   | "type" | "kind" | "system" | "normalSection" | "studioOpts" | "meet" | "tracks" | "mix" | "opening" | "domalFix"
   | "zType" | "zDir" | "zSash" | "zProfile" | "check"
   | "doorSys" | "doorCenters" | "zDoorCenters" | "doorFrame" | "doorSection"
-  | "partSys" | "partDoor" | "partDoorSize" | "size" | "partBays" | "partRows";
+  | "partSys" | "partDoor" | "partDoorSize" | "partDoorCenters" | "partDoorPipe" | "size" | "partBays" | "partRows";
 
 /** One question per screen — only the ones this choice actually needs. */
 /**
@@ -859,7 +872,7 @@ function allSteps(type: OpeningType, o: Opts): StepId[] {
     return ["type", "doorSys", ...(o.doorSys === "z" ? ["zDoorCenters"] as const : ["doorFrame", "doorCenters", "doorSection"] as const), "size"];
   }
   if (type === "partition") {
-    const door: StepId[] = ["partDoor", ...(o.partDoor === "yes" ? ["partDoorSize" as const] : [])];
+    const door: StepId[] = ["partDoor", ...(o.partDoor === "yes" ? ["partDoorSize" as const, "partDoorCenters" as const, ...(o.partSys === "z" ? [] : ["partDoorPipe" as const])] : [])];
     // sheet or glass in a panel is not asked: it does not change the pipes (founder 2026-12-31)
     const kind: StepId[] = o.partSys === "z" ? ["zProfile", ...door] : door;
     return ["type", "partSys", ...kind, "size", "partBays", "partRows"];
@@ -912,11 +925,13 @@ const STEP_TITLE: Record<StepId, string> = {
   doorSys: "Door kaunsa banega?",
   doorCenters: "Door me kitne center lagenge?",
   zDoorCenters: "Door me kitne center lagenge?",
-  doorFrame: "Chaukhat bhi banani hai?",
+  doorFrame: "Chaukhat kaunsi lagegi?",
   doorSection: "Door ka shutter kis pipe ka banega?",
   partSys: "Partition kaunsa banega?",
   partDoor: "Partition me door lagega?",
   partDoorSize: "Door ka naap kya hai?",
+  partDoorCenters: "Partition ke door me kitne center lagenge?",
+  partDoorPipe: "Partition ka door kis pipe ka banega?",
   size: "Naap daaliye",
   partBays: "Khadi pipe kitni doori par?",
   partRows: "Leti pipe kitni doori par?",
@@ -970,7 +985,7 @@ const checkSystem = (o: Opts) => (o.sys.startsWith("studio:") ? studioSystem(o.s
  *  reads like the door size asked just before it. */
 function sizeTitle(type: OpeningType, o: Opts): string {
   if (type === "partition") return "Partition ka poora naap daaliye";
-  if (type === "door") return o.doorSys === "normal" && o.chokhat !== "needed" ? "Chaukhat ka khula naap daaliye" : "Door ka naap daaliye";
+  if (type === "door") return o.doorSys === "normal" && o.chokhat !== "needed" ? "Chaukhat me door baithne ki jagah ka naap daaliye" : "Door ka naap daaliye";
   return "Window ka naap daaliye";
 }
 
@@ -1879,10 +1894,9 @@ function JobScreen({
 
         {flow.step === "doorFrame" && (
           <div className="flex flex-col gap-2">
-            {CHOKHAT.map(([v, label]) => (
-              <Choice wide key={v} selected={o.chokhat === v} onClick={() => choose({ chokhat: v })} title={label}
-                sub={v === "needed" ? "New frame (chaukhat) and shutter" : "Frame is already fixed"}
-                picture={<DoorScopePicture item={sample("door", o)} withFrame={v === "needed"} size={44} />} />
+            {CHOKHAT.map(([v, size, label, sub]) => (
+              <Choice wide key={label} selected={o.chokhat === v && (!size || o.chokhatSize === size)} onClick={() => choose({ chokhat: v, ...(size ? { chokhatSize: size } : {}) })} title={label} sub={sub}
+                picture={size ? <SectionProfile sectionId={size === "50" ? "door_frame_50" : "door_frame_pattam"} w={60} h={48} /> : <DoorScopePicture item={sample("door", o)} withFrame={false} size={30} />} />
             ))}
           </div>
         )}
@@ -1907,6 +1921,27 @@ function JobScreen({
 
         {flow.step === "partDoorSize" && (
           <DoorSizeStep o={o} unit={unit} onUnit={changeUnit} onChange={(w, h) => setO((x) => ({ ...x, partDoorW: w, partDoorH: h }))} onNext={() => go(steps[i + 1])} />
+        )}
+
+        {flow.step === "partDoorCenters" && (() => {
+          const key = o.partSys === "z" ? "zPartDoorCenters" : "partDoorCenters";
+          return (
+            <div className="flex flex-col gap-2">
+              {DOOR_CENTERS.map(([v, label]) => (
+                <Choice wide key={v} selected={o[key] === v} onClick={() => choose({ [key]: v })} title={label}
+                  picture={<MiniElevation item={sample("partition", { ...o, [key]: v })} size={88} />} />
+              ))}
+            </div>
+          );
+        })()}
+
+        {flow.step === "partDoorPipe" && (
+          <div className="flex flex-col gap-2">
+            {PALLA.map(([v, label]) => (
+              <Choice wide key={v} selected={o.partDoorPalla === v} onClick={() => choose({ partDoorPalla: v })} title={`${label} mm`}
+                picture={<SectionProfile sectionId={`door_palla_${v}`} w={60} h={48} />} />
+            ))}
+          </div>
         )}
 
         {(flow.step === "partBays" || flow.step === "partRows") && (
@@ -3207,6 +3242,9 @@ function CuttingPanel({ list, shop, items, jobName, onItems }: {
     return { ...it, meta };
   }));
   const setJoint = setCorner("joint");
+  // at 90° the tracks fit between the sides, or run the full width: as each window was answered
+  const trackFull = normals.map((it) => list.pieces.some((p) => p.itemId.replace(/\.\d+$/, "") === it.id && p.role === "Top" && p.length === it.width));
+  const joint90 = trackFull.every(Boolean) ? "90°: top and bottom full width" : trackFull.some(Boolean) ? "90°: as set on each window" : "90°: top and bottom fit between the sides";
   // shutter corners (founder 2026-11-17): 45° = handle pipe on all four sides, mitred
   const sash = normals.length && normals.every((it) => cornerOf(it, "sash") === "45") ? "45" : "90";
   const setSash = setCorner("sash");
@@ -3236,7 +3274,7 @@ function CuttingPanel({ list, shop, items, jobName, onItems }: {
       {normals.length > 0 && (
         <div className="no-print card flex flex-col px-4 py-1">
           {([
-            ["Track cutting", joint, setJoint, joint === "45" ? "45°: all four sides full length" : "90°: top and bottom fit between the sides"],
+            ["Track cutting", joint, setJoint, joint === "45" ? "45°: all four sides full length" : joint90],
             ["Shutter cutting", sash, setSash, sash === "45" ? "45°: handle pipe on all four sides, full length" : "90°: bearings fit between handle and interlock"],
           ] as const).map(([title, val, set, sub], i) => (
             <div key={title} className="flex items-center justify-between gap-3 py-2.5" style={i ? { borderTop: "1px solid var(--line)" } : undefined}>

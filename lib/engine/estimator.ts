@@ -10,7 +10,7 @@ import type {
 import { packAllSections, PieceTooLongError, summarize } from "./cutting";
 import { getSection } from "./sections";
 import type { ZCut } from "../studio/z-cuts";
-import { evaluate as studioEvaluate, StudioUnknownError } from "../studio/evaluate";
+import { evaluate as studioEvaluate, hooksBothSides, StudioUnknownError } from "../studio/evaluate";
 import { systemOfItem, studioJobOf, takesFixTop } from "../studio/runtime";
 
 /** A System Studio window: pieces, panels and hardware from the shop's own system. */
@@ -126,20 +126,55 @@ export function domalFix(item: JobItem): DomalFix {
 }
 
 /**
- * Door (single, hinged) deductions — fabricator-verified 2026-07-27 against
- * a real 30"×84" job (palla perimeter totalled 218" exactly with a 2.5"
- * clearance on the 75mm/3" palla profile). Clearance scales with profile
- * size: (profile width in inches) − 0.5". Same clearance value applies to
- * BOTH the palla-from-opening deduction AND the infill-from-palla deduction
- * (confirmed: infill 25" from a 27.5" palla is the same 2.5").
+ * A hinged door, worked out from its own sections (founder 2027-01-01: "apne geometry me banao aur us
+ * se sab verify karo"); evals/engine/door-geometry.ts builds it from the catalogue drawings.
+ *
+ *  1. FRAME → LEAF. The leaf sits in the step of the frame (chaukhat), so what is taken off the door
+ *     size belongs to the FRAME, not to the shutter pipe. 63 × 40 frame: its step stands 28.2 mm off
+ *     the wall, both sides 56.4, and 3.5 mm of gap a side = 2½″, the founder's own job (30 × 84 →
+ *     27½ × 81½) and the thick-frame video (Work Factory: 37 → rails 30½ = 37 − 2½ − 4). 50 × 25 frame:
+ *     step 13 mm off the wall → 1½″ in width and 1″ in height (2″×1″ door videos: 30 × 72 → 71 high;
+ *     rails = width − 5½″). Until now 2½″ shrank with the shutter pipe (2″, 1½″), and a 50 mm shutter
+ *     came out wider than the space in its frame.
+ *  2. LEAF → RAILS. The top, bottom and center rails stand between the two uprights, and an upright
+ *     shows its full width: rail = leaf − 2 × 75, 63 or 50. The same in four shop videos ("2 inch idhar
+ *     ka, 2 inch udhar ka"). It was leaf − 2½″, 2″ or 1½″: a rail up to 3½″ too long.
+ *  3. RAILS → PANEL. Every pipe has a 10 mm groove: the sheet, glass or mesh is the open space + 5 sut
+ *     (8 mm held, 2 mm free, on each side), the same as a Normal window's glass.
  */
-const PALLA_PROFILE_INCHES: Record<"75" | "60" | "50", number> = {
-  "75": 3, "60": 2.5, "50": 2,
-};
+type PallaKey = "75" | "60" | "50";
+const SUT_UM = mm(3.175);
+/** how wide a shutter pipe (and its center rail) stands in the door: its catalogue size */
+const DOOR_FACE: Record<PallaKey, Um> = { "75": mm(75), "60": mm(63), "50": mm(50) };
+/** a door frame's section and what the leaf is smaller by, in width and height */
+export const DOOR_FRAMES = {
+  "63": { section: "door_frame_pattam", w: inches(2.5), h: inches(2.5) },
+  "50": { section: "door_frame_50", w: inches(1.5), h: inches(1) },
+} as const;
+/** a leaf in a clear space (a frame that is there already, a partition's door): 2 sut in width, 3 sut in
+ *  height (founder 2026-11-08) */
+const LEAF_GAP = { w: 2 * SUT_UM, h: 3 * SUT_UM };
+/** a panel goes into the grooves around it: the open space + 5 sut */
+const DOOR_PANEL = 5 * SUT_UM;
 
-function doorClearance(key: "75" | "60" | "50"): Um {
-  return mm((PALLA_PROFILE_INCHES[key] - 0.5) * 25.4);
+export interface DoorLeaf { leafW: Um; leafH: Um; face: Um; railW: Um; rails: number; paneH: Um; panelW: Um; panelH: Um }
+/** A leaf of one pipe on all four sides with `rails` center rails: everything inside it. */
+export function doorLeaf(leafW: Um, leafH: Um, key: PallaKey, rails: number): DoorLeaf {
+  const face = DOOR_FACE[key], railW = leafW - 2 * face;
+  const paneH = Math.round((leafH - (rails + 2) * face) / (rails + 1));
+  return { leafW, leafH, face, railW, rails, paneH, panelW: railW + DOOR_PANEL, panelH: paneH + DOOR_PANEL };
 }
+/** The frame a door is made with, or null when its frame is there already. */
+export const doorFrameOf = (item: JobItem) => (item.meta.chokhat !== "needed" ? null : DOOR_FRAMES[item.meta.chokhatSize === "50" ? "50" : "63"]);
+export function doorGeometry(item: JobItem): DoorLeaf {
+  const f = doorFrameOf(item) ?? LEAF_GAP;
+  return doorLeaf(item.width - f.w, item.height - f.h, pallaKey(item.meta.palla), item.shutters.length - 1);
+}
+/** the center rails of a partition's door: one, unless the shop says otherwise (none in a Z-section door) */
+const partDoorRails = (item: JobItem) => {
+  const n = parseInt(item.meta.partDoorCenters ?? "", 10);
+  return Number.isNaN(n) ? (item.system === "z_section" ? 0 : 1) : Math.max(0, Math.min(4, n));
+};
 
 export const DOOR_DEFAULTS = {
   wastagePct: 5,
@@ -233,7 +268,7 @@ function zGridLayout(item: JobItem): PartLayout {
   const rows = Math.max(1, Math.round(toFeet(innerH) / rowFt));
   return {
     hasDoor, doorW, fieldW, innerH, face, bays, sheetH: 0, glassRows: rows,
-    doorTopH: doorColumn(item, Z_FACE, 2 * Z_TRANSOM_HALF).topH,
+    doorTopH: doorColumn(item, Z_FACE, 2 * Z_TRANSOM_HALF).topH, doorRails: hasDoor ? partDoorRails(item) : 0,
     cellW: (fieldW - (bays - 1) * 2 * Z_TRANSOM_HALF) / bays,
     glassRowH: (innerH - (rows - 1) * 2 * Z_TRANSOM_HALF) / rows,
   };
@@ -395,6 +430,18 @@ function zMakeSash(
   };
 }
 
+/** A Z door leaf with center rails across it: the rails are cut, and its glass is split into equal panes. */
+function zWithCenters(g: ZGeom, leaf: ZSash, centers: number): ZSash {
+  if (centers < 1) return leaf;
+  const paneH = Math.round((leaf.pocketH - centers * 2 * Z_TRANSOM_HALF) / (centers + 1));
+  for (let c = 0; c < centers; c++) g.transoms.push(leaf.pocketW);
+  leaf.panes = Array.from({ length: centers + 1 }, () => ({
+    pocketW: leaf.pocketW, pocketH: paneH,
+    glassW: leaf.pocketW - 2 * Z_GLASS_CLEAR, glassH: paneH - 2 * Z_GLASS_CLEAR,
+  }));
+  return leaf;
+}
+
 /** A fixed glass panel filling an opening directly (no shutter). */
 function zMakeFixed(kind: ZFixed["kind"], openW: Um, openH: Um): ZFixed {
   return {
@@ -467,7 +514,7 @@ function zStandard(item: JobItem): ZGeom {
       // down to the floor, and the leaf is cut to it like a Z-section door.
       const col = doorColumn(item, Z_FACE, 2 * Z_TRANSOM_HALF);
       g.mullions.push(item.height - Z_FACE);
-      g.sashes.push(zMakeSash("glass", L.doorW, col.openH, true));
+      g.sashes.push(zWithCenters(g, zMakeSash("glass", L.doorW, col.openH, true), L.doorRails));
       if (col.topH > 0) {
         // a Z center over the door, fixed glass above it
         g.transoms.push(L.doorW);
@@ -508,16 +555,7 @@ function zStandard(item: JobItem): ZGeom {
   // A Z door's center rails: Z center pieces across the leaf, inside its
   // Z-pipe frame, splitting the glass into equal panes top to bottom. Each
   // center takes half its face from the pane on either side, like a transom.
-  const centers = isDoor ? Math.max(0, Math.min(4, parseInt(item.meta.zDoorCenters ?? "0", 10) || 0)) : 0;
-  if (centers > 0) {
-    const leaf = g.sashes[0];
-    const paneH = Math.round((leaf.pocketH - centers * 2 * Z_TRANSOM_HALF) / (centers + 1));
-    for (let c = 0; c < centers; c++) g.transoms.push(leaf.pocketW);
-    leaf.panes = Array.from({ length: centers + 1 }, () => ({
-      pocketW: leaf.pocketW, pocketH: paneH,
-      glassW: leaf.pocketW - 2 * Z_GLASS_CLEAR, glassH: paneH - 2 * Z_GLASS_CLEAR,
-    }));
-  }
+  if (isDoor) zWithCenters(g, g.sashes[0], Math.max(0, Math.min(4, parseInt(item.meta.zDoorCenters ?? "0", 10) || 0)));
   return g;
 }
 
@@ -644,7 +682,9 @@ function expandNormalItem(item: JobItem): CutPiece[] {
       const tag = sh.kind === "jali" ? " (Mesh)" : "";
       const sp = (sectionId: string, length: Um, role: string) =>
         pieces.push({ sectionId, length, itemId: wId, role, label: `${wId} ${sizeLabel} — ${role}`, angle: sa });
-      sp(set.handle, shutterH, `${sn} Handle${tag}`);
+      // three glass sharing the width: the middle one meets a shutter on both sides (see hooksBothSides)
+      if (hooksBothSides({ mode: item.meta.shutterSplit ?? "half" }, item.shutters.map((x) => (x.kind === "jali" ? "J" : "G")).join(""), i)) sp(set.interlock, shutterH, `${sn} Interlock 2${tag}`);
+      else sp(set.handle, shutterH, `${sn} Handle${tag}`);
       sp(set.interlock, shutterH, `${sn} Interlock${tag}`);
       sp(sash45 ? set.handle : set.bearing, bearingLen, `${sn} ${sash45 ? "Shutter" : "Bearing"} Top${tag}`);
       sp(sash45 ? set.handle : set.bearing, bearingLen, `${sn} ${sash45 ? "Shutter" : "Bearing"} Bottom${tag}`);
@@ -719,9 +759,8 @@ function expandDomalItem(item: JobItem): CutPiece[] {
   return pieces;
 }
 
-/** palla size key from meta, default "60" (Moulding Handle 63×25) */
-function pallaKey(item: JobItem): "75" | "60" | "50" {
-  const p = item.meta.palla;
+/** palla size key, default "60" (Moulding Handle 63×25) */
+function pallaKey(p: string | undefined): PallaKey {
   return p === "75" || p === "50" ? p : "60";
 }
 
@@ -733,15 +772,11 @@ function pallaKey(item: JobItem): "75" | "60" | "50" {
  */
 function expandDoorItem(item: JobItem): CutPiece[] {
   const pieces: CutPiece[] = [];
-  const key = pallaKey(item);
+  const key = pallaKey(item.meta.palla);
   const pallaSection = `door_palla_${key}`;
   const centerSection = `door_center_${key}`;
-  const hasChokhat = item.meta.chokhat === "needed";
-
-  const clearance = doorClearance(key);
-  const pallaW = item.width - clearance;
-  const pallaH = item.height - clearance;
-  const railCount = item.shutters.length - 1;
+  const frame = doorFrameOf(item);
+  const d = doorGeometry(item);
 
   for (let q = 0; q < item.qty; q++) {
     const wId = `${item.id}${item.qty > 1 ? `.${q + 1}` : ""}`;
@@ -752,26 +787,22 @@ function expandDoorItem(item: JobItem): CutPiece[] {
         label: `${wId} ${sizeLabel} — ${role}`,
       });
 
-    if (hasChokhat) {
-      push("door_frame_pattam", item.width, "Frame Top");
-      push("door_frame_pattam", item.height, "Frame Left");
-      push("door_frame_pattam", item.height, "Frame Right");
+    if (frame) {
+      push(frame.section, item.width, "Frame Top");
+      push(frame.section, item.height, "Frame Left");
+      push(frame.section, item.height, "Frame Right");
       // no bottom: a chokhat goes on 3 sides only — a rail across the
       // doorway trips people (fabricator-confirmed 2026-11-08)
     }
 
-    // Top/Bottom/Center rails all span the SAME horizontal gap — between
-    // the inner faces of the Left/Right verticals — so they take the same
-    // clearance reduction again (fabricator-confirmed 2026-07-27: 27.5"
-    // palla → 25" center, same 2.5" clearance reused).
-    const railW = pallaW - clearance;
-    push(pallaSection, railW, "Shutter Top");
-    push(pallaSection, railW, "Shutter Bottom");
-    push(pallaSection, pallaH, "Shutter Left");
-    push(pallaSection, pallaH, "Shutter Right");
+    // top, bottom and center rails all stand between the two uprights
+    push(pallaSection, d.railW, "Shutter Top");
+    push(pallaSection, d.railW, "Shutter Bottom");
+    push(pallaSection, d.leafH, "Shutter Left");
+    push(pallaSection, d.leafH, "Shutter Right");
 
-    for (let r = 0; r < railCount; r++) {
-      push(centerSection, railW, `Center Rail ${r + 1}`);
+    for (let r = 0; r < d.rails; r++) {
+      push(centerSection, d.railW, `Center Rail ${r + 1}`);
     }
   }
   return pieces;
@@ -833,6 +864,8 @@ export interface PartLayout {
   /** Fixed glass above the door (its pocket height), when the partition is
    *  taller than the door; 0 = the door runs the full height. */
   doorTopH: Um;
+  /** center rails across the door's leaf */
+  doorRails: number;
   bays: number; cellW: Um; sheetH: Um; glassRows: number; glassRowH: Um;
 }
 interface PartGeom { pieces: PartPiece[]; panels: PartPanel[]; layout: PartLayout }
@@ -913,27 +946,23 @@ export function partitionGeometry(item: JobItem): PartGeom {
       P("partition_divider", doorW, "DP Door-head", [doorW]);
       panels.push({ kind: "glass", w: doorW - clear, h: door.topH - clear });
     }
-    // Door leaf, built like the standalone door: stiles full height, rails
-    // fitted BETWEEN the stiles (leaf width − clearance), one middle rail.
+    // Door leaf, built like the standalone door: stiles full height, rails fitted BETWEEN the
+    // stiles. Its pipe and its center rails are asked (a shop, 2027-01-01: "door me bhi middle
+    // dena hai, uska option kahan hai").
     // Standard gaps (founder 2026-11-08; SMART ALUMINIUM partition-door video:
     // "हाइट में केवल 3 सूत … चौड़ाई में केवल 2 सूत"): the leaf is the clear door
     // opening (floor to the SP or door head above) less 3 sut in height and
     // 2 sut in width. It used to take a whole face + ¾" off the height (~2" short).
-    const SUT = mm(3.175);
-    const leafW = doorW - 2 * SUT;
-    const leafH = door.openH - 3 * SUT;
-    const dClr = doorClearance("60");
-    const railW = leafW - dClr;
-    P("door_palla_60", railW, "Door Top");
-    P("door_palla_60", railW, "Door Bottom");
-    P("door_palla_60", leafH, "Door Left");
-    P("door_palla_60", leafH, "Door Right");
-    P("door_center_60", railW, "Door Middle");
-    // Its two infill panels — glass on top, sheet below (founder-confirmed
-    // 2026-10-28: "upar glass niche sheet"). Sized like a door zone.
-    const zoneH = Math.round(leafH / 2) - dClr;
-    panels.push({ kind: "glass", w: railW, h: zoneH });
-    panels.push({ kind: "sheet", w: railW, h: zoneH });
+    const key = pallaKey(item.meta.partDoorPalla);
+    const d = doorLeaf(doorW - LEAF_GAP.w, door.openH - LEAF_GAP.h, key, partDoorRails(item));
+    P(`door_palla_${key}`, d.railW, "Door Top");
+    P(`door_palla_${key}`, d.railW, "Door Bottom");
+    P(`door_palla_${key}`, d.leafH, "Door Left");
+    P(`door_palla_${key}`, d.leafH, "Door Right");
+    for (let r = 0; r < d.rails; r++) P(`door_center_${key}`, d.railW, d.rails > 1 ? `Door Middle ${r + 1}` : "Door Middle");
+    // Its panels: glass on top, sheet below (founder-confirmed 2026-10-28: "upar glass niche
+    // sheet"); with no center rail the one panel is glass.
+    for (let r = 0; r <= d.rails; r++) panels.push({ kind: r ? "sheet" : "glass", w: d.panelW, h: d.panelH });
   }
 
   // Verticals run full height; horizontals are cut BETWEEN them, one piece
@@ -954,7 +983,7 @@ export function partitionGeometry(item: JobItem): PartGeom {
   }
   return {
     pieces, panels,
-    layout: { hasDoor, doorW, fieldW, innerH, face, bays, cellW, sheetH, glassRows, glassRowH, doorTopH: door.topH },
+    layout: { hasDoor, doorW, fieldW, innerH, face, bays, cellW, sheetH, glassRows, glassRowH, doorTopH: door.topH, doorRails: hasDoor ? partDoorRails(item) : 0 },
   };
 }
 
@@ -1101,13 +1130,8 @@ export function estimate(items: JobItem[], count = false): MaterialList {
       continue;
     }
     if (item.system === "door_single") {
-      const clearance = doorClearance(pallaKey(item));
-      const pallaW = item.width - clearance;
-      const pallaH = item.height - clearance;
       const zones = item.shutters.length;
-      const zoneH = Math.round(pallaH / zones);
-      const iW = pallaW - clearance;
-      const iH = zoneH - clearance;
+      const { panelW: iW, panelH: iH } = doorGeometry(item);
 
       const sheetZones = item.shutters.filter((s) => s.kind === "sheet").length;
       const glassZones = item.shutters.filter((s) => s.kind === "glass").length;

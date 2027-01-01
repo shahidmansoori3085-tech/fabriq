@@ -87,18 +87,15 @@ export function MiniElevation({ item, size = 60 }: { item: JobItem; size?: numbe
         cells.push(sheetFill(x + 0.5, fr + (glassBandH + L.face) * sy + 0.5, L.cellW * sx - 1, L.sheetH * sy - 1, `s${b}`));
     }
     if (L.hasDoor) {
-      // SP/DP door: glass above the middle rail, sheet below — as the cut list
-      // orders it. Z-section door: one glass leaf.
+      // the door with its center rails: SP/DP glass on top and sheet below, as the cut list
+      // orders it; Z-section glass in every pane
       const dx = fr + (L.fieldW + L.face) * sx, dw = L.doorW * sx;
       // fixed glass over a door shorter than the partition
       const top = L.doorTopH > 0 ? (L.doorTopH + L.face) * sy : 0;
       if (top) cells.push(glassFill(dx + 1, fr + 1, dw - 2, L.doorTopH * sy - 2, "dt"));
       const dy = fr + top, dh = ih - top;
-      if (item.system === "z_section") cells.push(glassFill(dx + 1, dy + 1, dw - 2, dh - 2, "dg"));
-      else {
-        cells.push(glassFill(dx + 1, dy + 1, dw - 2, dh / 2 - 2, "dg"));
-        cells.push(sheetFill(dx + 1, dy + dh / 2 + 1, dw - 2, dh / 2 - 2, "ds"));
-      }
+      const ph = dh / (L.doorRails + 1);
+      for (let r = 0; r <= L.doorRails; r++) cells.push((r && item.system !== "z_section" ? sheetFill : glassFill)(dx + 1, dy + r * ph + 1, dw - 2, ph - 2, `dg${r}`));
       cells.push(<rect key="door" x={dx + 0.5} y={dy} width={dw - 1} height={dh} fill="none" stroke="#0f6e56" strokeWidth={1.5} />);
     }
   } else if (item.type === "door") {
@@ -336,6 +333,7 @@ export function PartitionGapPicture({ item, axis, maxH = 230 }: { item: JobItem;
     const top = L.doorTopH > 0 ? L.doorTopH + f : 0;
     if (top) parts.push(<rect key="door-top" x={X(dx)} y={Y(f)} width={L.doorW * s} height={L.doorTopH * s} fill="#dbeafe" />);
     parts.push(<rect key="door" x={X(dx)} y={Y(f + top)} width={L.doorW * s} height={(L.innerH - top) * s} fill="#e7efe9" stroke="#0f6e56" strokeWidth={1.2} />);
+    for (let r = 1; r <= L.doorRails; r++) parts.push(<rect key={`door-r${r}`} x={X(dx)} y={Y(f + top + ((L.innerH - top) * r) / (L.doorRails + 1)) - 1} width={L.doorW * s} height={2} fill="#0f6e56" />);
     parts.push(<text key="door-t" x={X(dx + L.doorW / 2)} y={Y(f + top + (L.innerH - top) / 2)} textAnchor="middle" fontSize={11} fontWeight={700} fill="#0f6e56">Door</text>);
   }
 

@@ -127,23 +127,29 @@ export const SECTIONS: Record<string, Section> = {
   },
   // Door frame (chokhat) — Pattam profile, dedicated OMEO family.
   door_frame_pattam: {
-    id: "door_frame_pattam", name: "Door Frame (Pattam)", label: "Door Frame (Pattam)",
+    id: "door_frame_pattam", name: "Door Frame (Pattam)", label: "Door Frame 63×40",
     omeo: "7342", size: "63×40", tier: "VERIFIED",
   },
+  // The thin frame of a 2″×1″ door: 50 × 25, its step 13 mm off the wall (drawn on the catalogue's
+  // Pattam page, 1.300 kg for 15 ft).
+  door_frame_50: {
+    id: "door_frame_50", name: "Door Frame 50×25 (Pattam)", label: "Door Frame 50×25",
+    omeo: "7342", size: "50×25", tier: "VERIFIED",
+  },
   // Center rail — same nominal size as palla but a DIFFERENT die (grooved
-  // both sides to hold panels above and below, vs handle's one-side groove).
-  // Size confirmed by fabricator; exact OMEO sec no. within the family TBD.
+  // both sides to hold panels above and below, vs handle's one-side groove):
+  // OMEO p.49 (2031), p.76 (3081) and p.92 (5031), "both ends the same".
   door_center_75: {
     id: "door_center_75", name: "Door Center Rail 75×25 (3×1 Moulding Center)", label: "Center Rail 75×25",
     omeo: "3081", size: "75×25", tier: "VERIFIED",
   },
   door_center_60: {
     id: "door_center_60", name: "Door Center Rail 63×25", label: "Center Rail 63×25",
-    size: "63×25", tier: "NEEDS_VERIFICATION",
+    omeo: "5031", size: "63×25", tier: "VERIFIED",
   },
   door_center_50: {
     id: "door_center_50", name: "Door Center Rail 50×25", label: "Center Rail 50×25",
-    size: "50×25", tier: "NEEDS_VERIFICATION",
+    omeo: "2031", size: "50×25", tier: "VERIFIED",
   },
 
   // ---- Partition (fixed office-style, SP/DP), founder-verified 2026-07-28 ----
