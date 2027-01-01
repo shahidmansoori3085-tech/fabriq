@@ -686,7 +686,7 @@ export default function FabriQ() {
       const next = buildJobItem(n, type, w, h, qty, withShopChoices(meta));
       const old = prev.find((it) => it.id === id)?.meta ?? {};
       // the job's pipes, and this window's own 90° / 45° cutting, stay as they were
-      const own = Object.fromEntries((["joint", "sash"] as const).flatMap((k) => (old[k] ? [[k, old[k]]] : [])));
+      const own = Object.fromEntries((["joint", "sash", "doorSash"] as const).flatMap((k) => (old[k] ? [[k, old[k]]] : [])));
       const kept = { ...next, meta: { ...next.meta, ...jobMeta(prev), ...own } };
       return prev.map((it) => (it.id === id ? kept : it));
     });
@@ -3242,12 +3242,13 @@ function CuttingPanel({ list, shop, items, jobName, onItems }: {
     return { ...it, meta };
   }));
   const setJoint = setCorner("joint");
-  // at 90° the tracks fit between the sides, or run the full width: as each window was answered
-  const trackFull = normals.map((it) => list.pieces.some((p) => p.itemId.replace(/\.\d+$/, "") === it.id && p.role === "Top" && p.length === it.width));
-  const joint90 = trackFull.every(Boolean) ? "90°: top and bottom full width" : trackFull.some(Boolean) ? "90°: as set on each window" : "90°: top and bottom fit between the sides";
   // shutter corners (founder 2026-11-17): 45° = handle pipe on all four sides, mitred
   const sash = normals.length && normals.every((it) => cornerOf(it, "sash") === "45") ? "45" : "90";
   const setSash = setCorner("sash");
+  // a door's shutter, and the one in an SP/DP partition: the same choice (shop videos make both)
+  const isDoor = (it: JobItem) => it.system === "door_single" || (it.system === "partition" && it.meta.partDoor === "yes");
+  const doors = items.filter(isDoor), doorSash = doors.length && doors.every((it) => it.meta.doorSash === "45") ? "45" : "90";
+  const setDoorSash = (v: "90" | "45") => onItems(items.map((it) => (isDoor(it) ? { ...it, meta: { ...it.meta, doorSash: v } } : it)));
   const sectionGroups = useMemo(() => {
     const map = new Map<string, PackedBar[]>();
     for (const b of list.bars) map.set(b.sectionId, [...(map.get(b.sectionId) ?? []), b]);
@@ -3271,12 +3272,13 @@ function CuttingPanel({ list, shop, items, jobName, onItems }: {
 
   return (
     <div ref={sheetRef} className="print-sheet flex flex-col gap-3">
-      {normals.length > 0 && (
+      {(normals.length > 0 || doors.length > 0) && (
         <div className="no-print card flex flex-col px-4 py-1">
           {([
-            ["Track cutting", joint, setJoint, joint === "45" ? "45°: all four sides full length" : joint90],
-            ["Shutter cutting", sash, setSash, sash === "45" ? "45°: handle pipe on all four sides, full length" : "90°: bearings fit between handle and interlock"],
-          ] as const).map(([title, val, set, sub], i) => (
+            ...(normals.length ? [["Track cutting", joint, setJoint, joint === "45" ? "45°: all four sides full length" : "90°: top and bottom fit between the sides"],
+            ["Shutter cutting", sash, setSash, sash === "45" ? "45°: handle pipe on all four sides, full length" : "90°: bearings fit between handle and interlock"]] as const : []),
+            ...(doors.length ? [["Door shutter cutting", doorSash, setDoorSash, doorSash === "45" ? "45°: all four sides full length" : "90°: top and bottom fit between the sides"]] as const : []),
+          ] as [string, "90" | "45", (v: "90" | "45") => void, string][]).map(([title, val, set, sub], i) => (
             <div key={title} className="flex items-center justify-between gap-3 py-2.5" style={i ? { borderTop: "1px solid var(--line)" } : undefined}>
               <span className="min-w-0">
                 <span className="block text-sm font-bold">{title}</span>

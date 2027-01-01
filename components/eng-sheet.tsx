@@ -9,7 +9,7 @@
 import { formatFtInSut, toFeet, mm } from "@/lib/engine/units";
 import type { JobItem, MaterialList } from "@/lib/engine/types";
 import { getSection } from "@/lib/engine/sections";
-import { partitionLayout, zGeometry, domalFix, slidingShutterW, doorGeometry, doorFrameOf } from "@/lib/engine/estimator";
+import { partitionLayout, zGeometry, domalFix, slidingShutterW, doorGeometry, doorFrameOf, leafAngle } from "@/lib/engine/estimator";
 import { systemOfItem, studioJobOf } from "@/lib/studio/runtime";
 import { computeSizes } from "@/lib/studio/evaluate";
 import { SectionDrawing } from "./section-profiles";
@@ -131,6 +131,12 @@ export function DimensionedElevation({ item }: { item: JobItem }) {
       const d = doorGeometry(item), lx = (item.width - d.leafW) / 2, ly = doorFrameOf(item) ? lx : 0;
       cells.push(<rect key="leaf" x={x0 + lx * sx} y={y0 + ly * sy} width={d.leafW * sx} height={d.leafH * sy} fill="#eef1f5" stroke={INK} strokeWidth={1} />);
       for (let z = 0; z < zones; z++) cells.push(at(lx + d.face, ly + d.face + z * (d.paneH + d.face), d.railW, d.paneH, item.shutters[z]?.kind ?? "sheet", `d${z}`));
+      const line = (k: string, a: [number, number], b: [number, number]) => cells.push(<line key={k} x1={x0 + a[0] * sx} y1={y0 + a[1] * sy} x2={x0 + b[0] * sx} y2={y0 + b[1] * sy} stroke={INK} strokeWidth={0.8} />);
+      const R = lx + d.leafW, B = ly + d.leafH, f = d.face;
+      if (leafAngle(item) === 45) {
+        line("m1", [lx, ly], [lx + f, ly + f]); line("m2", [R, ly], [R - f, ly + f]); line("m3", [lx, B], [lx + f, B - f]); line("m4", [R, B], [R - f, B - f]);
+      } else { line("m1", [lx + f, ly], [lx + f, B]); line("m2", [R - f, ly], [R - f, B]); }
+      if (doorFrameOf(item)) { line("f1", [0, 0], [lx, ly]); line("f2", [item.width, 0], [R, ly]); }
       note = `Shutter ${formatFtInSut(d.leafW)} × ${formatFtInSut(d.leafH)}`;
     } else for (let z = 0; z < zones; z++)
       cells.push(panelFill(ix + 0.5, iy + z * zh + 0.5, iw - 1, zh - 1, item.shutters[z]?.kind ?? "sheet", `d${z}`));

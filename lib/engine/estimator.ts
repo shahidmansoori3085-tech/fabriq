@@ -101,11 +101,13 @@ interface DomalFix {
   fixedGlassH: Um;
 }
 
-/** The fixed-top band: a full SP frame on the window's frame top, glazing clip on all 4 sides. */
+/** The fixed-top band: a full SP frame on the window's frame top, glazing clip on all 4 sides. SP is
+ *  joined at 90° (founder 2026-11-08, partitions): its top and bottom run the full width and its two
+ *  sides stand between them, one SP face shorter at each end. */
 function fixTopPieces(width: Um, fx: DomalFix): [string, Um, string][] {
   return [
     [DOMAL_SP, width, "Fix Top (SP)"], [DOMAL_SP, width, "Fix Bottom (SP)"],
-    [DOMAL_SP, fx.fixRaw, "Fix Left (SP)"], [DOMAL_SP, fx.fixRaw, "Fix Right (SP)"],
+    [DOMAL_SP, fx.fixRaw - 2 * DOMAL_SP_FACE, "Fix Left (SP)"], [DOMAL_SP, fx.fixRaw - 2 * DOMAL_SP_FACE, "Fix Right (SP)"],
     ["glazing_clip", fx.fixedGlassW, "Fix Clip Top"], ["glazing_clip", fx.fixedGlassW, "Fix Clip Bottom"],
     ["glazing_clip", fx.fixedGlassH, "Fix Clip Left"], ["glazing_clip", fx.fixedGlassH, "Fix Clip Right"],
   ];
@@ -170,6 +172,10 @@ export function doorGeometry(item: JobItem): DoorLeaf {
   const f = doorFrameOf(item) ?? LEAF_GAP;
   return doorLeaf(item.width - f.w, item.height - f.h, pallaKey(item.meta.palla), item.shutters.length - 1);
 }
+/** A shutter is made two ways (shop video pqRKi9lTyv8), chosen on the cutting sheet: 90°, its top and bottom
+ *  between the uprights, or 45°, all four full length and mitred (the founder's 30 × 84 shutter: 218″ of
+ *  pipe round 27½ × 81½). The center rails stand between the uprights either way. */
+export const leafAngle = (item: JobItem): 90 | 45 => (item.meta.doorSash === "45" ? 45 : 90);
 /** the center rails of a partition's door: one, unless the shop says otherwise (none in a Z-section door) */
 const partDoorRails = (item: JobItem) => {
   const n = parseInt(item.meta.partDoorCenters ?? "", 10);
@@ -781,25 +787,27 @@ function expandDoorItem(item: JobItem): CutPiece[] {
   for (let q = 0; q < item.qty; q++) {
     const wId = `${item.id}${item.qty > 1 ? `.${q + 1}` : ""}`;
     const sizeLabel = `${formatFtInSut(item.width)}×${formatFtInSut(item.height)}`;
-    const push = (sectionId: string, length: Um, role: string) =>
+    const push = (sectionId: string, length: Um, role: string, angle?: 90 | 45) =>
       pieces.push({
-        sectionId, length, itemId: wId, role,
+        sectionId, length, itemId: wId, role, angle,
         label: `${wId} ${sizeLabel} — ${role}`,
       });
 
     if (frame) {
-      push(frame.section, item.width, "Frame Top");
-      push(frame.section, item.height, "Frame Left");
-      push(frame.section, item.height, "Frame Right");
+      // the stepped frame is mitred at its two top corners, so all three run full length (the
+      // thick-frame and the 2″×1″ frame videos both cut it at 45°)
+      push(frame.section, item.width, "Frame Top", 45);
+      push(frame.section, item.height, "Frame Left", 45);
+      push(frame.section, item.height, "Frame Right", 45);
       // no bottom: a chokhat goes on 3 sides only — a rail across the
       // doorway trips people (fabricator-confirmed 2026-11-08)
     }
 
-    // top, bottom and center rails all stand between the two uprights
-    push(pallaSection, d.railW, "Shutter Top");
-    push(pallaSection, d.railW, "Shutter Bottom");
-    push(pallaSection, d.leafH, "Shutter Left");
-    push(pallaSection, d.leafH, "Shutter Right");
+    const a = leafAngle(item), topW = a === 45 ? d.leafW : d.railW;
+    push(pallaSection, topW, "Shutter Top", a);
+    push(pallaSection, topW, "Shutter Bottom", a);
+    push(pallaSection, d.leafH, "Shutter Left", a);
+    push(pallaSection, d.leafH, "Shutter Right", a);
 
     for (let r = 0; r < d.rails; r++) {
       push(centerSection, d.railW, `Center Rail ${r + 1}`);
@@ -835,7 +843,7 @@ interface PartPanel { kind: "glass" | "sheet"; w: Um; h: Um; }
  *  borders. Clip is cut panel by panel (a crossing member or a door breaks the
  *  groove), so it never needs a run longer than one cell, however long the
  *  partition: one full-length clip used to exceed the 12' clip bar at 13 ft. */
-interface PartPiece { section: string; length: Um; role: string; clips: Um[] }
+interface PartPiece { section: string; length: Um; role: string; clips: Um[]; angle?: 90 | 45 }
 
 /**
  * Split a run that is longer than one pipe into pieces that each fit, putting
@@ -884,8 +892,8 @@ export function partitionGeometry(item: JobItem): PartGeom {
 
   const pieces: PartPiece[] = [];
   const panels: PartPanel[] = [];
-  const P = (section: string, length: Um, role: string, clips: Um[] = []) =>
-    pieces.push({ section, length, role, clips });
+  const P = (section: string, length: Um, role: string, clips: Um[] = [], angle?: 90 | 45) =>
+    pieces.push({ section, length, role, clips, angle });
   const maxLen = feet(getSection("partition_frame").barLengthFt ?? 16);
   /** A member that may be longer than a pipe: joined on a divider when it is. */
   const RUN = (section: string, total: Um, role: string, joints: Um[], clips: Um[]) => {
@@ -955,10 +963,11 @@ export function partitionGeometry(item: JobItem): PartGeom {
     // 2 sut in width. It used to take a whole face + ¾" off the height (~2" short).
     const key = pallaKey(item.meta.partDoorPalla);
     const d = doorLeaf(doorW - LEAF_GAP.w, door.openH - LEAF_GAP.h, key, partDoorRails(item));
-    P(`door_palla_${key}`, d.railW, "Door Top");
-    P(`door_palla_${key}`, d.railW, "Door Bottom");
-    P(`door_palla_${key}`, d.leafH, "Door Left");
-    P(`door_palla_${key}`, d.leafH, "Door Right");
+    const a = leafAngle(item), topW = a === 45 ? d.leafW : d.railW;
+    P(`door_palla_${key}`, topW, "Door Top", [], a);
+    P(`door_palla_${key}`, topW, "Door Bottom", [], a);
+    P(`door_palla_${key}`, d.leafH, "Door Left", [], a);
+    P(`door_palla_${key}`, d.leafH, "Door Right", [], a);
     for (let r = 0; r < d.rails; r++) P(`door_center_${key}`, d.railW, d.rails > 1 ? `Door Middle ${r + 1}` : "Door Middle");
     // Its panels: glass on top, sheet below (founder-confirmed 2026-10-28: "upar glass niche
     // sheet"); with no center rail the one panel is glass.
@@ -995,7 +1004,7 @@ function expandPartitionItem(item: JobItem): CutPiece[] {
     const wId = `${item.id}${item.qty > 1 ? `.${q + 1}` : ""}`;
     const sizeLabel = `${formatFtInSut(item.width)}×${formatFtInSut(item.height)}`;
     for (const pc of g.pieces) {
-      pieces.push({ sectionId: pc.section, length: pc.length, itemId: wId, role: pc.role,
+      pieces.push({ sectionId: pc.section, length: pc.length, itemId: wId, role: pc.role, angle: pc.angle,
         label: `${wId} ${sizeLabel} — ${pc.role}` });
       // Glazing clip, one piece per panel edge this member borders (SP = one
       // side, DP = both). The "(part n of m)" of a joined member is dropped.

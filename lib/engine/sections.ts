@@ -257,7 +257,7 @@ export function usualBarFt(id: string): number {
  *  window of the job), to keep on an item that is added or edited. */
 export function jobMeta(items: { meta: Record<string, string> }[]): Record<string, string> {
   const m = pipeMeta(items);
-  for (const k of ["joint", "sash"]) {
+  for (const k of ["joint", "sash", "doorSash"]) {
     const v = [...new Set(items.map((it) => it.meta[k]).filter(Boolean))];
     if (v.length === 1) m[k] = v[0];
   }

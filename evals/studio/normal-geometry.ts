@@ -8,7 +8,7 @@
  *  up      the 9 mm roller stands on the rail; the shutter must go into the top channel and still
  *          have room to run.
  *  glass   it must be held in the 10 mm groove on every side and never touch the groove's floor.
- *  ways    the track full width, and an interlock on both sides of a shutter that meets one on both.
+ *  ways    the frame at 90° and 45°, and an interlock on both sides of a shutter that meets one on both.
  */
 import { readFileSync } from "node:fs";
 import { buildJobItem } from "../../lib/engine/quick-item";
@@ -86,21 +86,17 @@ for (const [w, h] of [[3, 3], [4, 4], [5, 4], [6, 5], [8, 6]]) for (const tracks
   const { variantsOf } = await import("../../components/check-window");
   const tpl = withJoint(TEMPLATES.find((t) => t.id === "normal-18")!), lib = loadLibrary();
   const job = { id: "W", W: 5 * FT, H: 4 * FT, qty: 1, tracks: 3, mix: "GGJ" };
-  const at = (kind: "track" | "mesh", s = tpl) => variantsOf({ draft: s, tpl, lib, job, mix: "GGJ" }, kind === "track" ? { kind: "track" } : { kind: "shutter", index: 2 });
-  // the track: between the sides, or full width. Nothing else changes
-  const t = at("track");
-  check(t.length === 2 && t[0].on(tpl) && !t[1].on(tpl), "track: two ways, FabriQ's own is between the sides");
-  const key = (s: typeof tpl) => evaluate(s, job).pieces.map((p) => `${p.sectionId} ${p.length} ${p.role}`);
-  const full = t[1].apply(tpl), was = key(tpl), now = key(full);
-  check(now.filter((x) => !was.includes(x)).sort().join() === [`3t_bottom ${job.W} Bottom`, `3t_top ${job.W} Top`].join(), `full width changes only the two tracks: ${now.filter((x) => !was.includes(x))}`);
-  check(JSON.stringify(evaluate(full, job).panels) === JSON.stringify(evaluate(tpl, job).panels), "full width: same glass");
-  check(t[1].on(full) && key(t[0].apply(full)).join() === was.join(), "back to between the sides: FabriQ's own cut again");
-  // a shop that set its own (8 sut less) keeps it
-  const own = { ...tpl, sizes: tpl.sizes.map((x) => (x.id === "trackW" ? { ...x, cases: x.cases.map((c) => (c.when ? c : { ...c, add: -25400 })) } : x)) };
-  check(key(at("track", own)[0].apply(own)).includes(`3t_top ${job.W - 25400} Top`), "a shop's own track cut is kept");
-  check(evaluate(full, { ...job, switches: { joint: "45" } }).pieces.find((p) => p.role === "Top")!.angle === 45, "45° frame still 45°");
+  const at = () => variantsOf({ draft: tpl, tpl, lib, job, mix: "GGJ" }, { kind: "shutter", index: 2 });
+  // the frame's two degrees: at 90° the tracks stand between the sides (W − 6 sut), at 45° all four
+  // run full length. Nothing else in the window changes (founder 2027-01-01)
+  const key = (joint: string) => evaluate(tpl, { ...job, switches: { joint } }), k9 = key("90"), k4 = key("45");
+  const of = (r: typeof k9, role: string) => r.pieces.find((p) => p.role === role)!;
+  check(of(k9, "Top").length === job.W - 19050 && of(k9, "Left Side").length === job.H && of(k9, "Top").angle === 90, "90°: tracks between the sides");
+  check(["Top", "Bottom"].every((r) => of(k4, r).length === job.W && of(k4, r).angle === 45) && of(k4, "Left Side").length === job.H && of(k4, "Left Side").angle === 45, "45°: all four full length");
+  const rest = (r: typeof k9) => JSON.stringify([r.pieces.filter((p) => /^S\d/.test(p.role)).map((p) => [p.role, p.length]), r.panels]);
+  check(rest(k9) === rest(k4), "the same shutters and glass at either degree");
   // the mesh shutter: handle + interlock, or handle on both sides; never an interlock on both (founder 2027-01-01)
-  const m = at("mesh"), count = (s: typeof tpl) => { const p = evaluate(s, job).pieces; return [p.filter((x) => x.sectionId === "handle_std").length, p.filter((x) => x.sectionId === "interlock").length].join("+"); };
+  const m = at(), count = (s: typeof tpl) => { const p = evaluate(s, job).pieces; return [p.filter((x) => x.sectionId === "handle_std").length, p.filter((x) => x.sectionId === "interlock").length].join("+"); };
   check(m.map((v) => count(v.apply(tpl))).join(" ") === "3+3 4+2", `mesh shutter: ${m.map((v) => `${v.title} ${count(v.apply(tpl))}`).join(", ")}`);
   for (const v of m) for (const w of m) { const s = w.apply(v.apply(tpl)); check(m.filter((x) => x.on(s)).length === 1 && w.on(s) && count(s) === count(w.apply(tpl)), `mesh: ${v.key} then ${w.key}`); }
   check(evaluate(m[1].apply(tpl), job).pieces.some((p) => p.role === "S3 Handle 2 (Mesh)"), "a piece is named by the section it is cut from");

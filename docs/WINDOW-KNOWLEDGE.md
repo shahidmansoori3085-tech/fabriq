@@ -137,8 +137,11 @@ H − 13 sut (1.8 mm at H − 12 sut, which some shops cut; at H − 11 sut it d
 a side in width and 3.3 in height.
 
 Shops differ, so the add flow asks (founder rule: ask, never assume):
-- **Track length at 90°:** between the sides (W − 6 sut, the founder's job) or **full width W**, corners
-  notched: 13 of the first 14 shops that set their own Normal 18 cut it full. Nothing else changes.
+- **The degree decides the track's length** (founder 2027-01-01), chosen on the cutting sheet: 90° = between
+  the sides, W − 6 sut; 45° = all four pipes full length. A shop whose track is the full width cuts at 45°.
+  The same law holds everywhere (`evals/engine/corners.ts`): 45° → all full length, 90° → one pair between
+  the other. So the SP band of a fixed top has its sides 2 × 38.1 shorter, a door's stepped frame is mitred,
+  and a door's shutter is offered at both (45°: top and bottom full width; center rails between either way).
 - **Mesh shutter's uprights:** handle + interlock (3 + 3 in a 2 glass + 1 mesh window, founder), or handle
   on both sides (4 + 2). Never an interlock on both sides: 2 + 4 belongs to the 66% window only (founder).
 - **Three glass sharing the width (66%):** the middle shutter meets one on both sides, so it takes an

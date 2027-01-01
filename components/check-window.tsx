@@ -25,7 +25,7 @@ import { rememberWay, setWay, usualWay } from "@/lib/studio/ways";
 // what phones kept until 2026-12-26 (which questions to skip): only cleared now, every question is asked
 const KEY = "fabriq.checkSeries.v2";
 /** A series' questions: the frame's, the glass shutter's and the mesh shutter's. */
-export type Group = "frame" | "track" | "glass" | "mesh";
+export type Group = "frame" | "glass" | "mesh";
 /** Ask this series' questions again, as on a new phone. */
 export function clearCheck(base: string) {
   try { const all = JSON.parse(localStorage.getItem(KEY) ?? "{}"); delete all[base]; localStorage.setItem(KEY, JSON.stringify(all)); } catch { /* fine */ }
@@ -45,8 +45,7 @@ const WHERE: Record<string, string> = {
 
 interface Variant { key: string; title: string; apply: (s: StudioSystem) => StudioSystem; on: (s: StudioSystem) => boolean }
 
-/** "track": the frame again, for how long its top and bottom track are cut */
-type Page = { kind: "frame" } | { kind: "track" } | { kind: "shutter"; index: number };
+type Page = { kind: "frame" } | { kind: "shutter"; index: number };
 
 /** What a page's choices are worked out from. */
 interface Ctx { draft: StudioSystem; tpl?: StudioSystem; lib: StudioLibrary; job: StudioJob; mix: string; perShutter?: Record<string, string>[] }
@@ -65,21 +64,6 @@ export function variantsOf({ draft, tpl, lib, job, mix, perShutter }: Ctx, at: P
   const lockId = lock?.profile[caseOf(lock, vars)]?.id;
   const set = (s: StudioSystem, id: string, patch: Partial<PartDef>) => ({ ...s, parts: s.parts.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
   const bombay = kind(lock) === "handle" && kind(meet) === "interlock";
-  if (at.kind === "track") {
-    // Normal, 90°: the tracks fit between the sides (the founder's job, W − 6 sut), or run the full
-    // width with the corners notched: 13 of the 14 shops that set their own Normal 18 cut them so
-    // (2027-01-01). The window, its shutters and its glass stay the same size either way.
-    const size = draft.sizes.find((x) => x.id === "trackW"), tplSize = tpl?.sizes.find((x) => x.id === "trackW");
-    if (draft.family !== "sliding" || !top || kind(top) !== "track" || !size || !tplSize || vars.joint === "45") return [];
-    const std = tplSize.cases.find((c) => !c.when), full = (s: StudioSystem) => computeSizes(s, job).values.trackW === job.W;
-    if (!std?.add) return [];
-    const cut = (s: StudioSystem, add: number, keep: (a: number) => boolean) => ({ ...s, sizes: s.sizes.map((x) => (x.id !== "trackW" ? x : { ...x, cases: x.cases.map((c) => (c.when?.joint === "45" || c.add === null || keep(c.add) ? c
-      : { ...c, base: "W", num: undefined, pre: undefined, den: undefined, add, evidence: add ? std.evidence : { status: "observed" as const, source: "Shops' own Normal 18 cuts: top and bottom track full width, corners notched" } })) })) });
-    return [
-      { key: "between", title: "Between the sides, 6 sut less", apply: (s) => cut(s, std.add!, (a) => a !== 0), on: (s) => !full(s) },
-      { key: "full", title: "Full width", apply: (s) => cut(s, 0, () => false), on: full },
-    ];
-  }
   if (at.kind === "frame") {
     // Normal: some shops put the bottom section on top as well (the sides stay the top section)
     if (draft.family === "sliding" && top && bottom && tplTop && kind(top) === "track" && JSON.stringify(tplTop.profile) !== JSON.stringify(bottom.profile)) return [
@@ -125,7 +109,6 @@ export function variantsOf({ draft, tpl, lib, job, mix, perShutter }: Ctx, at: P
 /** What a page asks, plainly: its own question where shops differ, else "are these right?" */
 function questionOf(variants: Variant[], at: Page, mix: string): string {
   const keys = variants.map((v) => v.key).join(",");
-  if (at.kind === "track") return "Upar-neeche ka track kitna lamba kaatte ho?";
   if (at.kind === "frame") return keys ? "Frame ke upar kaunsa section lagta hai?" : "Frame me yahi section lagte hain?";
   const n = at.index + 1;
   if (mix[at.index] === "J") {
@@ -143,7 +126,7 @@ export function checkQuestions(sys: StudioSystem, base: string, lib: StudioLibra
   const t = TEMPLATES.find((x) => x.id === base);
   const ctx: Ctx = { draft: withJoint(structuredClone(sys)), tpl: t && withJoint(t), lib, job, mix: job.mix, perShutter: job.perShutter };
   const glass = [...job.mix].findIndex((k) => k !== "J"), mesh = job.mix.indexOf("J");
-  const pages: [Group, Page][] = [["frame", { kind: "frame" }], ["track", { kind: "track" }]];
+  const pages: [Group, Page][] = [["frame", { kind: "frame" }]];
   if (glass >= 0) pages.push(["glass", { kind: "shutter", index: glass }]);
   if (mesh >= 0) pages.push(["mesh", { kind: "shutter", index: mesh }]);
   return pages.flatMap(([group, at]) => {
@@ -157,7 +140,7 @@ function withLast(sys: StudioSystem, base: string, lib: StudioLibrary, job: Stud
   const t = TEMPLATES.find((x) => x.id === base);
   let draft = withJoint(structuredClone(sys));
   const glass = [...job.mix].findIndex((k) => k !== "J"), mesh = job.mix.indexOf("J");
-  const pages: [Group, Page][] = [["frame", { kind: "frame" }], ["track", { kind: "track" }], ...(glass >= 0 ? [["glass", { kind: "shutter", index: glass }] as [Group, Page]] : []), ...(mesh >= 0 ? [["mesh", { kind: "shutter", index: mesh }] as [Group, Page]] : [])];
+  const pages: [Group, Page][] = [["frame", { kind: "frame" }], ...(glass >= 0 ? [["glass", { kind: "shutter", index: glass }] as [Group, Page]] : []), ...(mesh >= 0 ? [["mesh", { kind: "shutter", index: mesh }] as [Group, Page]] : [])];
   for (const [g, at] of pages) {
     const pick = usualWay(base, `check:${g}`);
     draft = (pick && variantsOf({ draft, tpl: t && withJoint(t), lib, job, mix: job.mix, perShutter: job.perShutter }, at).find((v) => v.key === pick)?.apply(draft)) || draft;
@@ -207,9 +190,9 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
   const isMesh = (i: number) => mix[i] === "J";
   const firstGlass = [...mix].findIndex((k) => k !== "J");
   /** the question a page carries: the frame's, the first glass shutter's, a mesh shutter's */
-  const groupOf = (p: Page): Group | null => p.kind !== "shutter" ? p.kind : isMesh(p.index) ? "mesh" : p.index === firstGlass ? "glass" : null;
+  const groupOf = (p: Page): Group | null => p.kind === "frame" ? "frame" : isMesh(p.index) ? "mesh" : p.index === firstGlass ? "glass" : null;
   const variantsFor = (p: Page, of = draft) => variantsOf({ draft: of, tpl, lib, job, mix, perShutter }, p);
-  const every: Page[] = [{ kind: "frame" }, { kind: "track" }, ...[...mix].map((_, i) => ({ kind: "shutter" as const, index: i }))];
+  const every: Page[] = [{ kind: "frame" }, ...[...mix].map((_, i) => ({ kind: "shutter" as const, index: i }))];
   // only pages that ask something, and only what is not fixed (founder 2026-12-23: a page with
   // nothing to choose, one per shutter, was only in the way)
   const asking = every.filter((p) => { const g = groupOf(p); return !!g && variantsFor(p).length > 0; });
@@ -223,7 +206,7 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
   const next = last ? "Next: naap daaliye" : "Next";
 
   /** the pieces drawn on this page */
-  const pieces = (s: StudioSystem): PartDef[] => at.kind !== "shutter"
+  const pieces = (s: StudioSystem): PartDef[] => at.kind === "frame"
     ? s.parts.filter((p) => p.enabled !== false && p.place?.startsWith("frame"))
     : s.parts.filter((p) => p.enabled !== false && (p.place?.startsWith("sash")
       // the interlock clip: on a glass shutter, and on a mesh one only where the shop clips it
@@ -260,7 +243,7 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
     onDone(sysId, text(draft) === text(shop) ? null : { ...draft, id: use.id, basedOn: use.basedOn });
   };
 
-  const title = at.kind !== "shutter" ? (draft.family === "casement" ? "Frame" : `Frame · ${tracks}-track`)
+  const title = at.kind === "frame" ? (draft.family === "casement" ? "Frame" : `Frame · ${tracks}-track`)
     : `Shutter ${at.index + 1} · ${mix[at.index] === "J" ? "Mesh" : mix[at.index] === "S" ? "Sheet" : "Glass"}`;
   /** the section a piece takes on this page (a mesh shutter: its mesh section) */
   const profOf = (p: PartDef, s: StudioSystem) => {
@@ -278,7 +261,7 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
     const v = look(s);
     const ps = pieces(s);
     const by = (pl: string) => ps.find((p) => p.place === pl);
-    const frame = at.kind !== "shutter";
+    const frame = at.kind === "frame";
     const sh = at.kind === "shutter" ? v.geo.shutters[at.index] : undefined;
     const lockLeft = sh?.lockSide !== "right";
     const T = frame ? by("frame-top") : by("sash-top"), B = frame ? by("frame-bottom") : by("sash-bottom");
@@ -344,7 +327,7 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
           </defs>
           <g transform={`translate(${x0} ${y0}) scale(${k})`}>
             <Built frame={frame} fill={fill} lockLeft={lockLeft} meshClip={extra.length > 0 && !frame} at={{ x: 0, y: 0 }}
-              mitreTB={mitre(T, s)} mitreLR={mitre(L, s)} sidesFull={frame ? !mitre(T, s) && !(at.kind === "track" && computeSizes(s, job).values.trackW === job.W) : true} />
+              mitreTB={mitre(T, s)} mitreLR={mitre(L, s)} sidesFull={frame ? !mitre(T, s) : true} />
           </g>
           {block(T, VW / 2, 0, "below", [VW / 2, y0 + t / 2])}
           {block(L, side, sideY, [side + sw / 2, sideY + shh / 2], [x0 + t / 2, sideY + shh / 2])}
@@ -379,8 +362,7 @@ export function CheckWindow({ sys: start, base, tracks, mix, switches, perShutte
                 {(() => {
                   const mine = v.apply(draft), other = variants.find((x) => x !== v)!.apply(draft);
                   const otherIds = new Map(pieces(other).map((p) => [p.id, profOf(p, other).id]));
-                  const long = (s: StudioSystem, p: PartDef) => computeSizes(s, job).values[s.parts.find((x) => x.id === p.id)?.length ?? ""];
-                  const diff = new Set(pieces(mine).filter((p) => otherIds.get(p.id) !== profOf(p, mine).id || long(mine, p) !== long(other, p)).map((p) => p.id));
+                  const diff = new Set(pieces(mine).filter((p) => otherIds.get(p.id) !== profOf(p, mine).id).map((p) => p.id));
                   return <Board s={mine} compact mark={diff} />;
                 })()}
                 <span className="flex items-start gap-1.5">

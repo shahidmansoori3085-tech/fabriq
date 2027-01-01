@@ -37,9 +37,9 @@ for (const [n, f] of Object.entries(FRAMES)) check(f.seat >= 25, `${n} frame: it
 const FACE = { "50": 50, "60": 63, "75": 75 } as const;
 
 // —— every door stands in its frame ——
-for (const [w, h] of [[24, 72], [26, 78], [30, 84], [36, 84], [37, 79], [42, 90]]) for (const palla of ["50", "60", "75"] as const) for (const mix of ["S", "SS", "GS", "SSS", "SSSS"]) for (const frame of ["63", "50", "existing"] as const) {
-  const it = buildJobItem(1, "door", w * IN, h * IN, 1, { palla, zonemix: mix, rails: String(mix.length - 1), chokhat: frame === "existing" ? "existing" : "needed", ...(frame !== "existing" && { chokhatSize: frame }) });
-  const l = estimate([it]), d = doorGeometry(it), tag = `${w}×${h} ${palla} ${mix} ${frame}`;
+for (const [w, h] of [[24, 72], [26, 78], [30, 84], [36, 84], [37, 79], [42, 90]]) for (const palla of ["50", "60", "75"] as const) for (const mix of ["S", "SS", "GS", "SSS", "SSSS"]) for (const frame of ["63", "50", "existing"] as const) for (const cut of ["90", "45"]) {
+  const it = buildJobItem(1, "door", w * IN, h * IN, 1, { doorSash: cut, palla, zonemix: mix, rails: String(mix.length - 1), chokhat: frame === "existing" ? "existing" : "needed", ...(frame !== "existing" && { chokhatSize: frame }) });
+  const l = estimate([it]), d = doorGeometry(it), tag = `${w}×${h} ${palla} ${mix} ${frame} ${cut}°`;
   built++;
   const wall = frame === "existing" ? 0 : FRAMES[frame].wall;
   const gapW = (w * IN - d.leafW) / MM / 2 - wall, gapH = (h * IN - d.leafH) / MM - wall;
@@ -47,7 +47,10 @@ for (const [w, h] of [[24, 72], [26, 78], [30, 84], [36, 84], [37, 79], [42, 90]
   check(gapH >= 8 && gapH <= 37, `${tag}: ${gapH.toFixed(1)} mm for the top gap and the floor`);
   const len = (re: RegExp) => l.pieces.filter((p) => re.test(p.role)).map((p) => p.length);
   // the rails close the leaf: upright + rail + upright = its width; rails and panes its height
-  check(len(/Shutter (Top|Bottom)|Center Rail/).length === mix.length + 1 && len(/Shutter (Top|Bottom)|Center Rail/).every((x) => x + 2 * FACE[palla] * MM === d.leafW), `${tag}: a rail does not fit between the uprights`);
+  const between = cut === "45" ? /Center Rail/ : /Shutter (Top|Bottom)|Center Rail/;
+  check(len(between).length === mix.length + (cut === "45" ? -1 : 1) && len(between).every((x) => x + 2 * FACE[palla] * MM === d.leafW), `${tag}: a rail does not fit between the uprights`);
+  // mitred: all four run the leaf's full size
+  if (cut === "45") check(len(/Shutter (Top|Bottom)/).every((x) => x === d.leafW), `${tag}: a mitred top is the leaf's width`);
   check(len(/Shutter (Left|Right)/).every((x) => x === d.leafH), `${tag}: uprights`);
   check(Math.abs(mix.length * d.paneH + (mix.length + 1) * FACE[palla] * MM - d.leafH) <= mix.length, `${tag}: rails and panes do not add up to the height`);
   const panels = [...l.glass, ...l.sheet.panels];
@@ -66,6 +69,9 @@ const made = (w: number, h: number, meta: Record<string, string>) => { const l =
   near("30 × 72, uprights", t.side, 71); near("30 × 72, rails", t.rail, 24.5);
   const f = made(30, 84, { palla: "75", chokhatSize: "63" }); // the founder's job: a 27½″ × 81½″ shutter
   near("30 × 84, uprights", f.side, 81.5); near("30 × 84, shutter", f.rail + 150 * MM, 27.5);
+  // mitred, as he bought it: 218″ of pipe round the shutter
+  const round = estimate([buildJobItem(1, "door", 30 * IN, 84 * IN, 1, { chokhat: "needed", chokhatSize: "63", palla: "75", zonemix: "SSS", doorSash: "45" })]).pieces.filter((p) => /^Shutter/.test(p.role)).reduce((a, p) => a + p.length, 0);
+  near("30 × 84, pipe round the shutter", round, 218);
 }
 
 // —— a partition's door, SP/DP and Z ——
