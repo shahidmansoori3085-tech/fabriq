@@ -58,6 +58,22 @@ export async function familyPages(): Promise<Guide[]> {
   const { SERIES } = await import("@/lib/guide-math");
   const { SHAPES } = await import("@/lib/shapes-weight");
   const { LANG_PAGES } = await import("@/lib/guide-langs");
-  return [...Object.values(HUBS), ...TOOLS, ...WINDOW_SIZES.map(windowSizePage), ...DOOR_SIZES.map(doorSizePage), ...PARTITION_SIZES.map(partitionSizePage), ...SERIES.map(seriesPage), ...SHAPES.map(weightPage),
+  return [...SOFTWARE, ...Object.values(HUBS), ...TOOLS, ...WINDOW_SIZES.map(windowSizePage), ...DOOR_SIZES.map(doorSizePage), ...PARTITION_SIZES.map(partitionSizePage), ...SERIES.map(seriesPage), ...SHAPES.map(weightPage),
     ...LANG_PAGES.map((p) => ({ slug: p.slug, title: p.title, description: p.description, label: p.h1, sub: p.native }))];
 }
+
+/* ——— what people search who want the tool itself (2027-01-01: 56 kinds of "aluminium … software / app") ——— */
+export const SOFTWARE: Guide[] = [
+  { slug: "aluminium-fabrication-software", label: "Aluminium fabrication software", sub: "Sizes in, material, cutting, costing and quotation out", title: "Aluminium Fabrication Software for Windows, Doors, Partitions: free | FabriQ",
+    description: "Aluminium fabrication software made for Indian workshops: Normal, Domal, Euro, Gulf and Z section windows, doors and partitions. Material list, cutting sheet, costing, GST quotation. Free, on any phone." },
+  { slug: "aluminium-window-cutting-software", label: "Aluminium window cutting software", sub: "Cutting sizes and a plan for every pipe", title: "Aluminium Window Cutting Software: cutting list and pipe plan, free | FabriQ",
+    description: "Aluminium window cutting software: enter the window size and get every cutting size in inch-sut, 45° or 90°, glass size, and which piece to cut from which pipe. Free, no download needed." },
+  { slug: "aluminium-window-quotation-software", label: "Aluminium window quotation software", sub: "GST and simple quotations as a PDF on WhatsApp", title: "Aluminium Window Quotation Software, free: GST quotation PDF for WhatsApp | FabriQ",
+    description: "Free aluminium window quotation software: sizes, rate per sq ft, GST or without, advance, terms and your shop's name, as a PDF on WhatsApp. For windows, doors, partitions and railing." },
+  { slug: "aluminium-window-design-software", label: "Aluminium window design software", sub: "See the window in 3D before it is made", title: "Aluminium Window Design Software, free: 3D view and drawing from the size | FabriQ",
+    description: "Free aluminium window design software: choose the series, track, glass or mesh and size, and see the window drawn to scale and in 3D with its real sections, colour and cutting sizes." },
+  { slug: "aluminium-window-app", label: "Aluminium window app", sub: "For Android and iPhone, works without internet", title: "Aluminium Window App for Fabricators: Android and iPhone, free | FabriQ",
+    description: "Aluminium window and door app for fabricators: measure at site, get pipes, glass, cutting and quotation on the phone. Opens in the browser, works without internet, for Android and iPhone." },
+  { slug: "aluminium-window-software-free-download", label: "Free aluminium window software", sub: "What is free, and how to put it on your phone or computer", title: "Aluminium Window Software Free Download: for phone and computer | FabriQ",
+    description: "Aluminium window software free, without an exe or APK download: open FabriQ in the browser on a phone or computer and add it to the home screen. What is free and what it does not do." },
+];

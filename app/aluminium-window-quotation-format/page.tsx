@@ -14,7 +14,7 @@ export default function Page() {
   return (
     <GuidePage slug={SLUG} h1="Aluminium window quotation format" action="Make my quotation" actionHref="/quote"
       intro={<p>A clear quotation tells the customer what he gets, in which size, at what rate, and how he pays. Here is the format in two kinds: a simple one without GST, and a GST quotation.</p>}
-      end={{ h: "Your quotation in two minutes", p: "Sizes and rate go in, a clean PDF with your shop's name comes out, ready for WhatsApp. When the customer says yes, the same quotation becomes the material list." }}>
+      end={{ h: "Make yours from the sizes", p: "Sizes and rate go in, a clean PDF with your shop's name comes out, ready for WhatsApp. When the customer says yes, the same quotation becomes the material list." }}>
       <Part title="Without GST">
         <QuoteSample gst={false} rows={rows} />
         <p className="text-sm" style={{ color: "var(--ink-3)" }}>The rates are only to fill the sample. Put your own.</p>
