@@ -50,6 +50,9 @@ const PARAM = "j";
 /** the "use once without login" visit goes on in Chrome: it is still the same visit */
 const FREE_PARAM = "free";
 
+/** where this phone first came from (lib/track.ts keepCame), for its login in Chrome */
+export const CAME_PARAM = "came";
+
 function encode(job: CarriedJob): string {
   const bytes = new TextEncoder().encode(JSON.stringify(job));
   let bin = "";
@@ -86,6 +89,10 @@ export function chromeLink(job: CarriedJob | null, opts?: { install?: boolean })
   }
   if (url.searchParams.get("utm_source")) url.searchParams.set("utm_campaign", "open-in-chrome");
   else url.searchParams.set("utm_source", "open-in-chrome");
+  try {
+    const c = localStorage.getItem("fabriq.came");
+    if (c) url.searchParams.set(CAME_PARAM, c);
+  } catch { /* storage blocked */ }
   if (job) url.searchParams.set(PARAM, encode(job));
   if (!isAndroid()) return url.toString();
   // Android: an intent link opens Chrome itself, out of Instagram's browser

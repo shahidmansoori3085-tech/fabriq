@@ -22,7 +22,7 @@ import { cloudOn } from "@/lib/cloud/client";
 import { currentUser, enter, myShop, profileDone, saveProfile, touchLogin } from "@/lib/cloud/run";
 import { freeLeft, isIn, mayEnter, setIn, setPass, startFree } from "@/lib/cloud/local";
 import { loadShop } from "@/lib/shop";
-import { markNews } from "@/lib/track";
+import { keepCame, markNews } from "@/lib/track";
 import { PhoneLogin, codeOnItsWay } from "@/components/phone-login";
 import { openJob, useInApp } from "@/components/open-in-browser";
 import { chromeLink, isAndroid, takeFreeVisit } from "@/lib/inapp";
@@ -70,6 +70,7 @@ export function LoginGate() {
 
   useEffect(() => {
     if (!gated) return;
+    keepCame();
     if (!isIn()) takeFreeVisit();
     if (mayEnter()) {
       // eslint-disable-next-line react-hooks/set-state-in-effect

@@ -11,6 +11,7 @@ import { cloudOn } from "@/lib/cloud/client";
 import { adminShops, currentUser, signOut, type AdminShop } from "@/lib/cloud/run";
 import { PhoneLogin } from "@/components/phone-login";
 import { AdminShopView } from "@/components/admin-shop";
+import { sourceName } from "@/lib/track";
 
 type View = { kind: "loading" } | { kind: "off" } | { kind: "out" } | { kind: "denied"; who: string } | { kind: "list"; shops: AdminShop[]; week: number } | { kind: "error"; msg: string };
 
@@ -19,8 +20,9 @@ const day = (s: string | null) => (s ? new Date(s).toLocaleDateString("en-GB", {
 /** The whole list as a sheet Excel opens. Cells that start like a formula are kept as plain text. */
 function download(shops: AdminShop[]) {
   const cell = (x: unknown) => { const t = String(x ?? ""); return `"${(/^[=+\-@\t]/.test(t) ? "'" + t : t).replace(/"/g, '""')}"`; };
-  const rows = [["Name", "Firm", "City", "Mobile", "Joined", "Last used", "Jobs", "Quotations"],
-    ...shops.map((s) => [s.person, s.name, s.city || s.address, s.mobile, day(s.created_at), day(s.last_active), s.jobs, s.quotes])];
+  const rows = [["Name", "Firm", "City", "Mobile", "Joined", "Last used", "Jobs", "Quotations", "Came from", "Link", "First page", "First visit", "Phone", "Browser"],
+    ...shops.map((s) => [s.person, s.name, s.city || s.address, s.mobile, day(s.created_at), day(s.last_active), s.jobs, s.quotes,
+      ...(s.came ? [sourceName(s.came.from), s.came.link, s.came.page, day(new Date(Number(s.came.at)).toISOString()), s.came.phone, s.came.browser] : [])])];
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["\ufeff" + rows.map((r) => r.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
   a.download = `fabriq-users-${new Date().toISOString().slice(0, 10)}.csv`;
@@ -53,8 +55,15 @@ export default function AdminPage() {
   const shown = useMemo(() => {
     if (v.kind !== "list") return [];
     const t = q.trim().toLowerCase();
-    return t ? v.shops.filter((s) => `${s.person} ${s.name} ${s.mobile} ${s.address} ${s.city}`.toLowerCase().includes(t)) : v.shops;
+    return t ? v.shops.filter((s) => `${s.person} ${s.name} ${s.mobile} ${s.address} ${s.city} ${s.came ? sourceName(s.came.from) : ""}`.toLowerCase().includes(t)) : v.shops;
   }, [v, q]);
+
+  /** new logins by where they came from, most first */
+  const sources = useMemo(() => {
+    const n = new Map<string, number>();
+    if (v.kind === "list") for (const s of v.shops) if (s.came) n.set(s.came.from, (n.get(s.came.from) ?? 0) + 1);
+    return [...n].sort((x, y) => y[1] - x[1]);
+  }, [v]);
 
   return (
     <main className="mx-auto w-full max-w-xl flex-1 px-4 pb-16 pt-3">
@@ -95,7 +104,22 @@ export default function AdminPage() {
               </div>
             ))}
           </div>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, number, city"
+          {sources.length > 0 && (
+            <div className="card mt-3 px-4 py-3">
+              <div className="text-sm font-bold">Where new logins came from</div>
+              <div className="text-xs" style={{ color: "var(--ink-3)" }}>Counted since January 2027</div>
+              <ul className="mt-2 flex flex-col">
+                {sources.map(([from, n]) => (
+                  <li key={from}>
+                    <button type="button" onClick={() => setQ(sourceName(from))} className="flex min-h-[40px] w-full items-center justify-between text-left text-sm">
+                      <span className="font-semibold">{sourceName(from)}</span><span className="font-bold tabnum">{n}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, number, city, source"
             className="dim-input mt-3 w-full px-3 py-2.5 text-base" aria-label="Search" />
           <button type="button" onClick={() => download(v.shops)} disabled={!v.shops.length} className="btn-ghost mt-2 w-full py-2.5 text-sm">Download list (Excel)</button>
           <div className="card mt-3 overflow-hidden">
@@ -106,7 +130,7 @@ export default function AdminPage() {
                   <span className="block truncate text-[15px] font-bold">{s.person || s.name || "Details not filled"} <span className="text-xs font-semibold" style={{ color: "var(--accent)" }}>›</span></span>
                   <span className="block truncate text-xs" style={{ color: "var(--ink-3)" }}>{[s.person ? s.name : "", s.city || s.address].filter(Boolean).join(" · ") || "Only the number"}</span>
                   <span className="block text-xs tabnum" style={{ color: "var(--ink-3)" }}>
-                    Joined {day(s.created_at)} · last used {day(s.last_active)} · {s.jobs} jobs · {s.quotes} quotations
+                    {s.came ? `${sourceName(s.came.from)} · ` : ""}Joined {day(s.created_at)} · last used {day(s.last_active)} · {s.jobs} jobs · {s.quotes} quotations
                   </span>
                 </button>
                 {s.mobile && (

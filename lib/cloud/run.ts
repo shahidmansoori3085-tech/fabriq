@@ -7,6 +7,7 @@ import { fbDeleteMe, fbLogout, fbUser } from "./firebase";
 import { reconcile, type Row } from "./sync";
 import { loadTrimmed } from "@/lib/trimmed";
 import { loadShop, saveShop } from "@/lib/shop";
+import { came, type Came } from "@/lib/track";
 import { snapshot, applyRows, loadCloudLocal, saveCloudLocal, clearCloudLocal, clearRecords, setIn } from "./local";
 
 /** One login on record: the person, the firm (optional), the city, the number the SMS proved. */
@@ -50,6 +51,9 @@ export async function touchLogin(): Promise<void> {
   const c = cloud(); if (!c) return;
   const { error } = await c.rpc("touch_login");
   if (error) throw new Error("Could not reach FabriQ. Check the internet and try again.");
+  // where a new login came from; the database notes it once and only for a new one. Never in the way of logging in
+  const from = came();
+  if (from) void c.rpc("note_source", { p_came: from }).then(() => {}, () => {});
 }
 
 export async function saveProfile(d: { person: string; firm: string; city: string }): Promise<void> {
@@ -128,6 +132,8 @@ export async function deleteMyData(): Promise<void> {
 export interface AdminShop {
   shop_id: string; person: string; name: string; mobile: string; address: string; city: string; created_at: string;
   members: number; jobs: number; systems: number; quotes: number; last_active: string | null;
+  /** how a login since 2 Jan 2027 came to FabriQ */
+  came?: Came;
 }
 
 /** The admin list, or null when this login is not an admin. */
@@ -137,7 +143,10 @@ export async function adminShops(): Promise<AdminShop[] | null> {
   if (!ok) return null;
   const { data, error } = await c.rpc("admin_shops");
   if (error) throw error;
-  return (data ?? []) as AdminShop[];
+  // where each came from is a list of its own: without it the users still show
+  const { data: src } = await c.rpc("admin_came");
+  const by = new Map(((src ?? []) as { shop_id: string; came: Came }[]).map((r) => [r.shop_id, r.came]));
+  return ((data ?? []) as AdminShop[]).map((s) => ({ ...s, came: by.get(s.shop_id) }));
 }
 
 export interface AdminRecord { kind: "project" | "quote" | "pref"; id: string; data: unknown; updated_at: string }

@@ -6,6 +6,7 @@
  */
 import { pageview } from "@vercel/analytics";
 import { loadProjects } from "@/lib/projects";
+import { CAME_PARAM, inAppBrowser } from "@/lib/inapp";
 
 export type Step =
   | "material-list"
@@ -63,12 +64,82 @@ export function aiSource(utm: string | null, referrer: string): string | null {
 }
 
 /**
+ * Where a visitor came from, in one word, for the login (founder 2027-01-02: "21 came from Google, how
+ * many logged in?"): the link's own tag, else the app or site they left, else the built-in browser they
+ * are in, else "direct". Only the site's name: never the page, or what was searched.
+ */
+export function cameFrom(utm: string | null, referrer: string, inApp: string | null, own = ""): string {
+  const ai = aiSource(utm, referrer);
+  if (ai) return ai;
+  const tag = (utm ?? "").toLowerCase().replace(/[^a-z0-9._-]/g, "").slice(0, 40);
+  if (tag && tag !== "open-in-chrome") return tag;
+  let host = "";
+  try { host = new URL(referrer).hostname.toLowerCase().replace(/^www\./, ""); } catch { /* typed in, or the app hides it */ }
+  if (host && host !== own.replace(/^www\./, "")) {
+    if (/youtube/.test(host) || host === "youtu.be") return "youtube";
+    if (/(^|\.)instagram\.|^com\.instagram/.test(host)) return "instagram";
+    if (/(^|\.)(facebook|fb)\.com$|^com\.facebook/.test(host)) return "facebook";
+    if (/whatsapp/.test(host)) return "whatsapp";
+    if (/^google\.[a-z.]+$/.test(host) || host === "com.google.android.googlequicksearchbox") return "google";
+    return host.slice(0, 40);
+  }
+  return inApp && inApp !== "this app" ? inApp.toLowerCase() : "direct";
+}
+
+/** All that is noted of a new login's arrival: the source, the link's own name (which post or QR), the
+ *  first page opened and when. The phone and browser are added at the login (founder 2027-01-02). */
+export interface Came { from: string; link?: string; page: string; at: number; phone?: string; browser?: string }
+
+const CAME_KEY = "fabriq.came";
+/** what a link or the storage held, or null when it is not one of ours */
+export function readCame(raw: string | null): Came | null {
+  try {
+    const c = JSON.parse(raw ?? "null") as Came | null;
+    return c && typeof c.from === "string" && c.from && typeof c.page === "string" && typeof c.at === "number" ? c : null;
+  } catch { return null; }
+}
+/** The first place this phone came from, kept until its login ("direct" gives way to a real one). */
+export function keepCame(): void {
+  try {
+    const url = new URL(window.location.href), raw = url.searchParams.get(CAME_PARAM), carried = readCame(raw);
+    if (raw !== null) {
+      url.searchParams.delete(CAME_PARAM);
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    }
+    const had = readCame(localStorage.getItem(CAME_KEY));
+    if (had && had.from !== "direct") return;
+    const from = cameFrom(url.searchParams.get("utm_source") || via(), document.referrer, inAppBrowser(), window.location.hostname);
+    if (had && !carried && from === "direct") return;
+    const link = (url.searchParams.get("utm_campaign") ?? "").slice(0, 60);
+    const now: Came = carried ?? { from, page: url.pathname.slice(0, 80), at: had?.at ?? Date.now(), ...(link && link !== "open-in-chrome" ? { link } : {}) };
+    localStorage.setItem(CAME_KEY, JSON.stringify(now));
+  } catch { /* storage blocked: the login simply has no source */ }
+}
+/** the kind of phone and the browser, in a word each */
+export function deviceOf(ua: string, inApp: string | null): { phone: string; browser: string } {
+  return {
+    phone: /iPhone|iPad|iPod/.test(ua) ? "iPhone" : /Android/.test(ua) ? "Android" : "Computer",
+    browser: inApp && inApp !== "this app" ? `${inApp} app` : /SamsungBrowser/.test(ua) ? "Samsung" : /EdgA?\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Firefox|FxiOS/.test(ua) ? "Firefox"
+      : /HeyTap|VivoBrowser|MiuiBrowser|UCBrowser/.test(ua) ? "Phone's own" : /Chrome|CriOS/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "Other",
+  };
+}
+export function came(): Came | null {
+  try {
+    const c = readCame(localStorage.getItem(CAME_KEY));
+    return c && { ...c, ...deviceOf(navigator.userAgent, inAppBrowser()) };
+  } catch { return null; }
+}
+const NAMES: Record<string, string> = { google: "Google", instagram: "Instagram", facebook: "Facebook", youtube: "YouTube", whatsapp: "WhatsApp", direct: "Direct", "ai-chatgpt": "ChatGPT", "ai-gemini": "Gemini", "ai-perplexity": "Perplexity", "ai-copilot": "Copilot", "ai-claude": "Claude", "ai-grok": "Grok", "ai-meta": "Meta AI" };
+export const sourceName = (from: string): string => NAMES[from] ?? from;
+
+/**
  * Where the visitor came from — the `utm_source` on the link or QR (e.g. the
  * Diwali sweet-box QR carries `diwali_box`). The free plan cannot break
  * visits down by UTM, so the source is counted as a view of "/from/<source>"
  * (and "/from/<source>/<campaign>" when a campaign is set), once per visit.
  */
 export function markSource(): void {
+  keepCame();
   try {
     const q = new URLSearchParams(window.location.search);
     const ai = aiSource(q.get("utm_source"), document.referrer);

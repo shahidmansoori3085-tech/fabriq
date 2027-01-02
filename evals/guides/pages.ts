@@ -37,6 +37,17 @@ const m: Record<string, string> = {};
   const { aiSource } = await import("../../lib/track");
   const from: [string | null, string, string | null][] = [["chatgpt.com", "", "ai-chatgpt"], [null, "https://chatgpt.com/", "ai-chatgpt"], [null, "https://www.perplexity.ai/", "ai-perplexity"], [null, "https://gemini.google.com/app", "ai-gemini"], [null, "https://www.google.com/", null], [null, "", null], ["instagram", "https://chatgpt.com/", null], [null, "https://notclaude.ai/", null]];
   for (const [u, r, want] of from) check(aiSource(u, r) === want, `came from ${u ?? r}: ${aiSource(u, r)}`);
+  const { cameFrom, deviceOf, readCame } = await import("../../lib/track");
+  check(readCame("instagram") === null && readCame("{}") === null && readCame('{"from":"google","page":"/","at":1}')?.from === "google", "a broken note of the source is dropped");
+  check(JSON.stringify([deviceOf("Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile Safari/537.36", null), deviceOf("Mozilla/5.0 (iPhone) Version/17 Safari/604", null), deviceOf("Mozilla/5.0 (Linux; Android 14; wv) Chrome/130 Instagram 300", "Instagram"), deviceOf("Mozilla/5.0 (Windows NT 10.0) Chrome/130 Safari/537.36", null)].map((d) => [d.phone, d.browser]))
+    === JSON.stringify([["Android", "Chrome"], ["iPhone", "Safari"], ["Android", "Instagram app"], ["Computer", "Chrome"]]), "the phone and browser of a login");
+  for (const [u, r, app, want] of [
+    [null, "https://www.google.com/", null, "google"], [null, "https://www.google.co.in/", null, "google"], [null, "android-app://com.google.android.googlequicksearchbox/", null, "google"],
+    [null, "https://l.instagram.com/", "Instagram", "instagram"], [null, "", "Instagram", "instagram"], [null, "https://lm.facebook.com/", null, "facebook"], [null, "https://facebook.com/", null, "facebook"],
+    [null, "android-app://com.google.android.youtube/", null, "youtube"], [null, "https://www.youtube.com/", null, "youtube"], [null, "android-app://com.whatsapp/", null, "whatsapp"], [null, "https://chatgpt.com/", null, "ai-chatgpt"],
+    [null, "https://gemini.google.com/", null, "ai-gemini"], ["diwali_box", "https://www.google.com/", null, "diwali_box"], ["open-in-chrome", "", null, "direct"], ["facebook", "", null, "facebook"],
+    [null, "https://fabriqapp.in/guides", null, "direct"], [null, "", "this app", "direct"], [null, "", null, "direct"], [null, "https://www.bing.com/", null, "bing.com"], [null, "https://notgoogle.com/", null, "notgoogle.com"],
+  ] as [string | null, string, string | null, string][]) check(cameFrom(u, r, app, "fabriqapp.in") === want, `login from ${u ?? r} ${app ?? ""}: ${cameFrom(u, r, app, "fabriqapp.in")}`);
   const ping = readFileSync("scripts/indexnow.mjs", "utf8").match(/KEY = "([0-9a-f]{32})"/)?.[1];
   check(!!ping && existsSync(`public/${ping}.txt`) && readFileSync(`public/${ping}.txt`, "utf8") === ping, "the IndexNow key has its file");
   for (const s of [ABOUT, ...SOFTWARE, ...MAKING, ...CHOOSING]) check(existsSync(`app/${s.slug}/page.tsx`), `${s.slug}: has its page`);

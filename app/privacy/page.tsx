@@ -12,8 +12,8 @@ export const metadata: Metadata = {
 
 const ROWS: { hi: string; en: string }[] = [
   {
-    hi: "App kholne ke liye mobile number se login hota hai. Hum aapka number, naam, firm ka naam (agar diya) aur city apne record me rakhte hain.",
-    en: "You log in with your mobile number to open the app. We keep your number, name, firm name (if given) and city on record.",
+    hi: "App kholne ke liye mobile number se login hota hai. Hum aapka number, naam, firm ka naam (agar diya) aur city apne record me rakhte hain. Naye login par yeh bhi: aap FabriQ par kahan se aaye (jaise Google ya Instagram), pehla page aur samay, aur phone / browser ka prakar.",
+    en: "You log in with your mobile number to open the app. We keep your number, name, firm name (if given) and city on record. For a new login, also where you came to FabriQ from (such as Google or Instagram), the first page and time, and the type of phone and browser.",
   },
   {
     hi: "Aapke jobs, quotation, window series, maal ke rate aur dukaan ki details (address, GST number, bank aur UPI agar bhare ho) online save hote hain — taaki doosre phone par bhi mile aur phone kho jaye to kaam na khoye.",

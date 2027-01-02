@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { adminShopRecords, type AdminRecord, type AdminShop } from "@/lib/cloud/run";
 import { formatFtIn } from "@/lib/engine/units";
+import { sourceName } from "@/lib/track";
 import { gstOf, inr, quickKind, quickPricing, quoteTotals, unitShort, type QuickItem, type QuoteDefaults, type SavedQuote } from "@/lib/quote";
 
 interface Job {
@@ -45,6 +46,14 @@ export function AdminShopView({ shop, onBack }: { shop: AdminShop; onBack: () =>
           </div>
         )}
         <div className="mt-2 text-xs tabnum" style={{ color: "var(--ink-3)" }}>Joined {day(shop.created_at)} · last used {day(shop.last_active ?? undefined)}</div>
+        {shop.came && (
+          <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-t pt-3 text-sm" style={{ borderColor: "var(--line)" }}>
+            {([["Came from", sourceName(shop.came.from)], ["Link", shop.came.link], ["First page", shop.came.page === "/" ? "Home" : shop.came.page], ["First visit", new Date(Number(shop.came.at)).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit" })], ["Phone", shop.came.phone], ["Browser", shop.came.browser]] as const)
+              .filter(([, x]) => x).map(([l, x]) => (
+                <div key={l} className="contents"><dt style={{ color: "var(--ink-3)" }}>{l}</dt><dd className="min-w-0 break-words font-semibold">{x}</dd></div>
+              ))}
+          </dl>
+        )}
       </div>
 
       <div role="tablist" className="grid grid-cols-2 gap-1 rounded-[var(--radius)] p-1" style={{ background: "var(--surface-3)" }}>
